@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import { Button, Field, Input, Select } from '@/components/UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
 import { useStore } from '@/store/useStore';
-import { navigate } from '@/router/routes';
+import { navigate, routeQuery } from '@/router/routes';
+import { listAllZones } from '@/api/zones';
+import { contributesToOccupancy, freshnessLimit } from '@/dashboard/overview';
 import { usePendingChanges } from '@/router/pendingChanges';
 import {
   formatZoneLocationType,
@@ -130,6 +132,9 @@ export default function ZonesAdminPage() {
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
+  const query = routeQuery();
+  const requestedZone = useRef(query.get('zoneId'));
+  const [freshOnly, setFreshOnly] = useState(query.get('attention') === 'fresh');
   const [zones, setZones] = useState<ParkingZone[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -140,7 +145,7 @@ export default function ZonesAdminPage() {
   const [selectedZoneIds, setSelectedZoneIds] = useState<Set<string>>(() => new Set());
   const [filters, setFilters] = useState<ZoneFilters>({
     cameraId: '',
-    status: 'all',
+    status: query.get('status') === 'inactive' ? 'inactive' : 'all',
     zoneType: 'all',
     locationType: 'all',
     payMode: 'all',
@@ -150,8 +155,13 @@ export default function ZonesAdminPage() {
   });
 
   const visibleZones = useMemo(
-    () => zones.filter(zone => matchesClientFilters(zone, filters)),
-    [zones, filters]
+    () => {
+      const now = Date.now();
+      const maxAge = freshnessLimit(import.meta.env.VITE_ANALYTICS_STALE_MINUTES);
+      return zones.filter(zone => matchesClientFilters(zone, filters)
+        && (!freshOnly || contributesToOccupancy(zone, now, maxAge)));
+    },
+    [zones, filters, freshOnly]
   );
   const visibleZoneIds = useMemo(
     () => visibleZones.map(zone => String(zone.id)),
@@ -178,15 +188,20 @@ export default function ZonesAdminPage() {
     setLoading(true);
     setError(undefined);
     try {
-      const nextZones = await api.listZones({
+      const listFilters = {
         camera_id: filters.cameraId ? Number(filters.cameraId) : undefined,
         partner_id: currentPartnerId,
         is_active: filters.status === 'all' ? undefined : filters.status === 'active',
         max_pay: filters.maxPay ? Number(filters.maxPay) : undefined
-      });
+      };
+      const nextZones = query.size ? await listAllZones(listFilters) : await api.listZones(listFilters);
+      const preferred = requestedZone.current;
+      requestedZone.current = null;
       setZones(nextZones);
       setSelectedZoneId(current =>
-        current && nextZones.some(zone => String(zone.id) === current)
+        preferred && nextZones.some(zone => String(zone.id) === preferred)
+          ? preferred
+          : current && nextZones.some(zone => String(zone.id) === current)
           ? current
           : store.activeZoneId && nextZones.some(zone => String(zone.id) === String(store.activeZoneId))
             ? String(store.activeZoneId)
@@ -525,6 +540,7 @@ export default function ZonesAdminPage() {
           />
         </Field>
         <Button type="submit" variant="ghost" disabled={loading}>Применить</Button>
+        {freshOnly && <Button type="button" variant="ghost" onClick={() => setFreshOnly(false)}>Свежие данные · сбросить</Button>}
         <Button
           type="button"
           variant="ghost"

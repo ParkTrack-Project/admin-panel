@@ -15,7 +15,7 @@ import ProfilePage from '@/pages/ProfilePage';
 import SourcesPage from '@/pages/SourcesPage';
 import UsersAdminPage from '@/pages/UsersAdminPage';
 import ZonesAdminPage from '@/pages/ZonesAdminPage';
-import { AppRoute, useHashRoute } from '@/router/routes';
+import { AppRoute, routeFromHash, useHashLocation } from '@/router/routes';
 import { useSessionStore } from '@/auth/sessionStore';
 import { api, apiConfig } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
@@ -31,7 +31,8 @@ const ZoneMapSelector = lazy(() => import('@/components/ZoneMapSelector'));
 const ImageViewport = lazy(() => import('@/components/ImageViewport'));
 
 export default function App() {
-  const route = useHashRoute();
+  const hash = useHashLocation();
+  const route = routeFromHash(hash);
   const sessionUser = useSessionStore(state => state.user);
   const sessionAccessToken = useSessionStore(state => state.accessToken);
   const sessionValidating = useSessionStore(state => state.validating);
@@ -170,7 +171,7 @@ export default function App() {
         <AdminShell route={route}>
           <AppErrorBoundary>
             <Suspense fallback={<DataState tone="loading">Загрузка раздела…</DataState>}>
-              {renderRoute(route, viewMode)}
+              {renderRoute(route, viewMode, hash)}
             </Suspense>
           </AppErrorBoundary>
         </AdminShell>
@@ -186,18 +187,18 @@ export default function App() {
   );
 }
 
-function renderRoute(route: AppRoute, viewMode: ViewMode) {
+function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
   if (route === 'dashboard') return <DashboardPage />;
   if (route === 'profile') return <ProfilePage />;
   if (route === 'users') return <UsersAdminPage />;
   if (route === 'partners') return <PartnersAdminPage />;
   if (route === 'analytics') return <AnalyticsPage />;
-  if (route === 'zones') return <ZonesAdminPage />;
+  if (route === 'zones') return <ZonesAdminPage key={hash} />;
   if (route === 'sources') return <SourcesPage />;
   if (route === 'cameras') {
     return (
       <div className="legacy-map-grid camera-map-grid">
-        <CamerasPage />
+        <CamerasPage key={hash} />
       </div>
     );
   }

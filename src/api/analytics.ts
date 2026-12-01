@@ -416,8 +416,8 @@ export const analyticsApi = {
     return request<AnalyticsObservationsRate>('GET', `/admin/analytics/observations-rate${analyticsQuery(query)}`);
   },
 
-  async detectorHealth(query?: AnalyticsQuery) {
-    return request<AnalyticsDetectorHealth>('GET', `/admin/analytics/detector-health${analyticsQuery(query)}`);
+  async detectorHealth(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsDetectorHealth>('GET', `/admin/analytics/detector-health${analyticsQuery(query)}`, undefined, signal);
   },
 
   async forecastQuality(query?: AnalyticsQuery) {
