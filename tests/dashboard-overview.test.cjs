@@ -75,7 +75,9 @@ test('zone normalization retains incomplete geometry and paginates beyond 100 re
         const query = new URLSearchParams(url.split('?')[1]);
         queries.push(query.get('offset'));
         assert.equal(query.get('partner_id'), '42');
-        return query.get('offset') === '0' ? Array.from({ length: 100 }, (_, i) => dto(i + 1)) : [dto(101)];
+        return query.get('offset') === '0'
+          ? { items: Array.from({ length: 100 }, (_, i) => dto(i + 1)) }
+          : [dto(101)];
       }
     }
   });
@@ -85,4 +87,21 @@ test('zone normalization retains incomplete geometry and paginates beyond 100 re
   assert.equal(incomplete.free_count, undefined);
   assert.equal((await listAllZones({ partner_id: 42 })).length, 101);
   assert.deepEqual(queries, ['0', '100']);
+});
+
+test('changing zone status does not serialize missing geometry or overwrite occupancy', async () => {
+  const { zonesApi } = loadTypeScript('api/zones.ts', {
+    './http': {
+      request: async (method, path, body) => {
+        assert.equal(method, 'PUT');
+        assert.equal(path, '/zones/42');
+        assert.deepEqual(body, { is_active: false });
+        return { zone_id: 42, camera_id: 7, capacity: 10, occupied: 3, is_active: false };
+      }
+    }
+  });
+  const zone = await zonesApi.update(42, { is_active: false });
+  assert.equal(zone.geometry, undefined);
+  assert.equal(zone.is_active, false);
+  assert.equal(zone.occupied, 3);
 });
