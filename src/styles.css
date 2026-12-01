@@ -1539,6 +1539,25 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
   overflow: hidden;
 }
 
+.legacy-labeler-grid[hidden] { display: none; }
+.legacy-labeler-grid.labeler-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "topbar" "canvas";
+}
+.legacy-labeler-grid.labeler-collapsed > .sidebar { display: none; }
+.legacy-labeler-grid > .sidebar, .labeler-map-grid > .sidebar { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.legacy-labeler-grid .topbar > .button { margin-bottom: var(--space-2); }
+.geometry-controls { flex-wrap: wrap; }
+.geometry-controls h3, .labeler-map-grid h3 { margin: 0; }
+.geometry-controls [aria-pressed='true'] { border-color: var(--link); color: var(--link); }
+.labeler-zones .item { width: 100%; text-align: start; color: var(--text); font: inherit; background: var(--panel); cursor: pointer; }
+.labeler-zones .item > span { display: block; }
+.labeler-zones .item[aria-pressed='true'] { border-color: var(--link); }
+.labeler-zone-fields, .geometry-vertex-fields form { display: grid; gap: var(--space-2); min-width: 0; }
+.labeler-zone-fields { margin: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.geometry-shortcuts { padding-inline-start: 1.5em; }
+.image-viewport > .toolbar { flex-wrap: wrap; max-width: calc(100% - 16px); background: var(--panel); }
+
 .legacy-map-grid {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -2217,6 +2236,11 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
       "sidebar"
       "canvas";
   }
+
+  .legacy-labeler-grid { grid-template-areas: "topbar" "sidebar" "canvas"; grid-template-rows: auto auto minmax(360px, 1fr); height: auto; }
+  .legacy-labeler-grid > .sidebar { max-height: min(52vh, 440px); }
+  .legacy-labeler-grid.labeler-collapsed { grid-template-rows: auto minmax(360px, 1fr); }
+  .labeler-map-grid { grid-template-rows: auto minmax(360px, 1fr); height: auto; }
 
   .admin-content-cameras {
     overflow: auto;

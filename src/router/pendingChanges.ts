@@ -2,6 +2,19 @@ import { useEffect } from 'react';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 
 const pendingForms = new Set<symbol>();
+let confirmedHash: string | undefined;
+
+export function setConfirmedHash(hash: string) {
+  if (window.location.hash === hash) return;
+  confirmedHash = hash;
+  window.location.hash = hash;
+}
+
+export function consumeConfirmedHash(hash: string) {
+  const confirmed = confirmedHash === hash;
+  confirmedHash = undefined;
+  return confirmed;
+}
 
 function beforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();

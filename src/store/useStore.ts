@@ -8,10 +8,14 @@ import {
   GeoPoint,
   Id
 } from '@/types';
-import { clockwiseSort } from '@/geometry/poly';
 import { api, Camera } from '@/api/client';
+import { listAllZones, zonesApi } from '@/api/zones';
+import { changedZoneFields, isMapQuad, mapVertices, zoneHasEdits } from '@/geometry/zoneEdits';
+import { isZoneQuad } from '@/geometry/zoneGeometry';
+import { useSessionStore } from '@/auth/sessionStore';
 
 let tmpZoneId = -1;
+let zoneRead: AbortController | undefined;
 
 function detectDefaultApiBase() {
   const configuredBase = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -30,17 +34,24 @@ function detectDefaultApiBase() {
 }
 
 const toGeo = (p: PxPoint): GeoPoint => ({ x: p.x, y: p.y, longitude: null, latitude: null });
-const hasCoordinates = (latitude?: number | null, longitude?: number | null) => (
-  typeof latitude === 'number'
-  && Number.isFinite(latitude)
-  && typeof longitude === 'number'
-  && Number.isFinite(longitude)
-);
 const revokeImage = (image?: ImageMeta) => {
   if (image?.url.startsWith('blob:')) {
     URL.revokeObjectURL(image.url);
   }
 };
+
+type GeometrySnapshot = Pick<State, 'zones' | 'activeZoneId' | 'zoneDraft' | 'redrawZoneId' | 'tool'>;
+
+function geometrySnapshot({ zones, activeZoneId, zoneDraft, redrawZoneId, tool }: State): GeometrySnapshot {
+  return { zones, activeZoneId, zoneDraft, redrawZoneId, tool };
+}
+
+function restoreGeometry(snapshot: GeometrySnapshot, current: ParkingZone[]): GeometrySnapshot {
+  return { ...snapshot, zones: snapshot.zones.map(zone => {
+    const edited = current.find(item => item.id === zone.id);
+    return edited ? { ...edited, image_quad: zone.image_quad, image_polygon: zone.image_polygon, points: zone.points } : zone;
+  }) };
+}
 
 type State = {
   apiBase: string;
@@ -54,7 +65,12 @@ type State = {
   viewMode: ViewMode;
   tool: ToolMode;
   zones: ParkingZone[];
+  savedZones: ParkingZone[];
   activeZoneId?: Id;
+  redrawZoneId?: Id;
+  geometryUndo: GeometrySnapshot[];
+  geometryRedo: GeometrySnapshot[];
+  hideOtherZones: boolean;
 
   zoneDraft: PxPoint[] | null;
 
@@ -85,11 +101,14 @@ type State = {
 
   loadZones(): Promise<boolean>;
 
-  addZone(): void;
+  addZone(replaceId?: Id): void;
   createZoneFromDraft(): void;
 
   updateZone(id: Id, patch: Partial<ParkingZone>): void;
-  ensureZoneClockwise(id: Id): void;
+  recordGeometryEdit(): void;
+  undoGeometry(): void;
+  redoGeometry(): void;
+  discardZoneEdits(): void;
   removeZone(id: Id): Promise<boolean>;
   saveZone(id: Id): Promise<boolean>;
 
@@ -107,6 +126,10 @@ export const useStore = create<State>((set, get) => ({
   viewMode: 'cameras',
   tool: 'select',
   zones: [],
+  savedZones: [],
+  geometryUndo: [],
+  geometryRedo: [],
+  hideOtherZones: false,
   zoneDraft: null,
   scale: 1,
   offsetX: 0,
@@ -119,6 +142,7 @@ export const useStore = create<State>((set, get) => ({
       if (state.cameraId === id) {
         return { cameraId: id };
       }
+      zoneRead?.abort();
       revokeImage(state.image);
       return {
         cameraId: id,
@@ -126,6 +150,10 @@ export const useStore = create<State>((set, get) => ({
         imageCameraId: undefined,
         cameraMeta: undefined,
         zones: [],
+        savedZones: [],
+        geometryUndo: [],
+        geometryRedo: [],
+        redrawZoneId: undefined,
         activeZoneId: undefined,
         zoneDraft: null,
         tool: 'select',
@@ -183,39 +211,60 @@ export const useStore = create<State>((set, get) => ({
 
   async loadZones() {
     const cameraId = get().cameraId;
+    const partnerId = useSessionStore.getState().currentPartnerId;
+    zoneRead?.abort();
+    const controller = new AbortController();
+    zoneRead = controller;
     set({ loading: true, error: undefined });
     try {
       const cid = cameraId ? parseInt(cameraId, 10) : undefined;
-      const zones = await api.listZones(cid);
-      if (get().cameraId !== cameraId) return false;
+      const zones = await listAllZones({ camera_id: cid, partner_id: partnerId }, controller.signal);
+      if (controller.signal.aborted || get().cameraId !== cameraId || useSessionStore.getState().currentPartnerId !== partnerId) return false;
 
       if (zones.length === 0) {
         tmpZoneId = -1;
       }
 
-      set({ zones });
+      const state = get();
+      const edited = state.zones.filter(zone => zoneHasEdits(zone, state.savedZones));
+      const editedIds = new Set(edited.map(zone => zone.id));
+      const clean = zones.filter(zone => !editedIds.has(zone.id));
+      set({ zones: [...clean, ...edited], savedZones: [...clean, ...state.savedZones.filter(zone => editedIds.has(zone.id))],
+        geometryUndo: [], geometryRedo: [] });
       return true;
     } catch (e: any) {
-      if (get().cameraId === cameraId && e?.name !== 'AbortError') set({ error: String(e) });
+      if (!controller.signal.aborted && get().cameraId === cameraId && e?.name !== 'AbortError') set({ error: String(e) });
       return false;
     } finally {
-      if (get().cameraId === cameraId) set({ loading: false });
+      if (zoneRead === controller) {
+        zoneRead = undefined;
+        if (get().cameraId === cameraId) set({ loading: false });
+      }
     }
   },
 
 
-  addZone() {
-    set({ tool: 'drawZone', zoneDraft: [] });
+  addZone(redrawZoneId) {
+    const state = get();
+    if (state.loading || (state.tool === 'drawZone' && state.redrawZoneId === redrawZoneId)) return;
+    state.recordGeometryEdit();
+    set({ tool: 'drawZone', zoneDraft: [], redrawZoneId });
   },
 
   createZoneFromDraft() {
     const draft = get().zoneDraft;
-    if (!draft || draft.length !== 4) return;
+    if (!draft || !isZoneQuad(draft)) return;
 
     const { cameraId, zones, cameraMeta } = get();
     const cid = parseInt(cameraId || '0', 10) || 0;
 
-    const quad = clockwiseSort(draft as [PxPoint, PxPoint, PxPoint, PxPoint]) as [PxPoint, PxPoint, PxPoint, PxPoint];
+    const quad = draft;
+    const redrawZoneId = get().redrawZoneId;
+    if (redrawZoneId !== undefined) {
+      get().updateZone(redrawZoneId, { image_quad: quad });
+      set({ tool: 'editZone', zoneDraft: null, redrawZoneId: undefined });
+      return;
+    }
 
     const z: ParkingZone = {
       id: tmpZoneId--,
@@ -226,7 +275,7 @@ export const useStore = create<State>((set, get) => ({
       image_quad: quad,
       image_polygon: quad,
       points: quad.map(toGeo) as any,
-      partner_id: cameraMeta?.partner_id ?? null,
+      partner_id: useSessionStore.getState().currentPartnerId ?? cameraMeta?.partner_id ?? null,
       is_active: true,
       is_private: false,
       is_accessible: false
@@ -235,32 +284,51 @@ export const useStore = create<State>((set, get) => ({
     set({
       zones: [...zones, z],
       activeZoneId: z.id,
-      tool: 'select',
+      tool: 'editZone',
       zoneDraft: null
     });
   },
 
   updateZone(id, patch) {
+    if (get().loading) return;
     set((s) => ({
       zones: s.zones.map(z => {
         if (String(z.id) !== String(id)) return z;
         const next = { ...z, ...patch };
         if (patch.image_quad) {
           next.image_polygon = patch.image_quad;
+          next.points = next.points.map((point, index) => ({ ...point, ...patch.image_quad![index] })) as ParkingZone['points'];
         }
         return next;
       })
     }));
   },
 
-  ensureZoneClockwise(id) {
-    const z = get().zones.find(z => String(z.id) === String(id));
-    if (!z) return;
-    const sorted = clockwiseSort(z.image_quad);
-    if (sorted) {
-      const newPoints = z.points.map((pt, i) => ({ ...pt, x: sorted[i].x, y: sorted[i].y })) as any;
-      get().updateZone(id, { image_quad: sorted, image_polygon: sorted, points: newPoints });
-    }
+  recordGeometryEdit() {
+    const state = get();
+    if (state.loading) return;
+    set({ geometryUndo: [...state.geometryUndo.slice(-79), geometrySnapshot(state)], geometryRedo: [] });
+  },
+
+  undoGeometry() {
+    const state = get();
+    const previous = state.geometryUndo.at(-1);
+    if (!previous || state.loading) return;
+    set({ ...restoreGeometry(previous, state.zones), geometryUndo: state.geometryUndo.slice(0, -1),
+      geometryRedo: [...state.geometryRedo, geometrySnapshot(state)] });
+  },
+
+  redoGeometry() {
+    const state = get();
+    const next = state.geometryRedo.at(-1);
+    if (!next || state.loading) return;
+    set({ ...restoreGeometry(next, state.zones), geometryRedo: state.geometryRedo.slice(0, -1),
+      geometryUndo: [...state.geometryUndo, geometrySnapshot(state)] });
+  },
+
+  discardZoneEdits() {
+    set(state => ({ zones: state.savedZones, zoneDraft: null, redrawZoneId: undefined, activeZoneId: undefined,
+      geometryUndo: [], geometryRedo: [], tool: 'select' }));
   },
 
   async removeZone(id) {
@@ -278,6 +346,8 @@ export const useStore = create<State>((set, get) => ({
 
         return {
           zones: nextZones,
+          savedZones: s.savedZones.filter(zone => String(zone.id) !== String(id)),
+          geometryUndo: [], geometryRedo: [],
           activeZoneId: String(s.activeZoneId) === String(id) ? undefined : s.activeZoneId
         };
       });
@@ -292,85 +362,57 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async saveZone(id) {
-    let current = get().zones.find(z => String(z.id) === String(id));
-    if (!current) {
-      console.warn('saveZone: zone not found', id);
-      set({ error: 'Zone not found.' });
-      return false;
+    const state = get();
+    const current = state.zones.find(zone => zone.id === id);
+    if (state.loading || !current) return false;
+    const saved = state.savedZones.find(zone => zone.id === id);
+    const changes = saved && changedZoneFields(current, saved);
+    const reject = (error: string) => { set({ error }); return false; };
+    if (state.redrawZoneId === id || (!saved || changes?.frameChanged) && !isZoneQuad(current.image_quad)) {
+      return reject('На кадре нужны четыре вершины выпуклого контура.');
     }
-    
-    // Validate capacity before saving
-    if (current.capacity < 1) {
-      set({ error: 'Capacity must be at least 1. Please set capacity before saving.' });
-      return false;
+    if ((!saved || changes?.mapChanged) && !isMapQuad(mapVertices(current))) {
+      return reject('На карте нужны четыре вершины выпуклого контура.');
     }
-    
-    get().ensureZoneClockwise(id);
-    current = get().zones.find(z => String(z.id) === String(id)) ?? current;
+    if ((!saved || changes?.patch.capacity !== undefined) && (!Number.isSafeInteger(current.capacity) || current.capacity < 1)) {
+      return reject('Вместимость должна быть целым числом не меньше 1.');
+    }
+    if ((!saved || changes?.patch.pay !== undefined) && (!Number.isSafeInteger(current.pay) || current.pay < 0)) {
+      return reject('Цена должна быть целым неотрицательным числом.');
+    }
+    if (changes && !Object.keys(changes.patch).length) return true;
 
     set({ loading: true, info: undefined, error: undefined });
     try {
-      // New zones have negative IDs (temporary), existing zones have positive IDs from API
-      const isNewZone = typeof id === 'number' && id < 0;
-      
-      let zoneToSave = current;
-      if (isNewZone) {
-        // For new zones, use camera coordinates as default if points don't have geo coordinates
-        const cameraMeta = get().cameraMeta;
-        const fallbackLatitude = cameraMeta?.latitude;
-        const fallbackLongitude = cameraMeta?.longitude;
-        if (hasCoordinates(fallbackLatitude, fallbackLongitude)) {
-          const hasMissingCoords = current.points.some(p => p.latitude === null || p.longitude === null);
-          if (hasMissingCoords) {
-            zoneToSave = {
-              ...current,
-              points: current.points.map(p => ({
-                ...p,
-                latitude: p.latitude ?? fallbackLatitude,
-                longitude: p.longitude ?? fallbackLongitude
-              })) as any
-            };
-          }
-        } else {
-          throw new Error('Camera coordinates must be set first. Go to "Mark camera on map" and set coordinates.');
-        }
-      }
-
-      if (isNewZone) {
-        const resp = await api.createZone(zoneToSave);
-        const zone_id: Id = resp?.zone_id ?? resp?.id ?? resp;
-        set((s) => ({
-          zones: s.zones.map(zz => String(zz.id) === String(id) ? { ...zoneToSave, id: zone_id } : zz),
-          activeZoneId: zone_id,
-          info: 'zone-created'
-        }));
-      } else {
-        const updated = await api.updateZone(id, zoneToSave);
-        set((s) => ({
-          zones: s.zones.map(zz => String(zz.id) === String(id) ? { ...updated } : zz),
-          info: 'zone-updated'
-        }));
-      }
+      const updated = changes ? await zonesApi.update(id, changes.patch)
+        : { ...current, id: (await zonesApi.create(current)).zone_id };
+      if (get().cameraId !== state.cameraId || get().savedZones !== state.savedZones) return false;
+      set(s => ({
+        zones: s.zones.map(zone => zone.id === id ? updated : zone),
+        savedZones: [...s.savedZones.filter(zone => zone.id !== id), updated],
+        activeZoneId: s.activeZoneId === id ? updated.id : s.activeZoneId,
+        geometryUndo: [], geometryRedo: [], info: changes ? 'zone-updated' : 'zone-created'
+      }));
       return true;
     } catch (e: any) {
       console.error('saveZone error:', e);
-      set({ error: String(e) });
+      if (get().cameraId === state.cameraId) set({ error: String(e?.message || e) });
       return false;
     } finally {
-      set({ loading: false });
+      if (get().cameraId === state.cameraId) set({ loading: false });
     }
   },
 
   zoneDraftAddPoint(p) {
-    const cur = get().zoneDraft ?? [];
-    const next = [...cur, p];
-    if (next.length < 4) {
-      set({ zoneDraft: next });
-    } else if (next.length === 4) {
-      // Auto-complete zone when 4 points are added
-      set({ zoneDraft: next });
-      get().createZoneFromDraft();
-    }
+    const state = get();
+    if (state.loading || state.tool !== 'drawZone' || (state.zoneDraft?.length ?? 0) >= 4) return;
+    state.recordGeometryEdit();
+    set({ zoneDraft: [...(state.zoneDraft ?? []), p] });
+    get().createZoneFromDraft();
   },
-  zoneDraftClear() { set({ zoneDraft: null, tool: 'select' }); }
+  zoneDraftClear() {
+    if (get().zoneDraft === null) return;
+    get().recordGeometryEdit();
+    set({ zoneDraft: null, redrawZoneId: undefined, tool: 'select' });
+  }
 }));

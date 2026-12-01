@@ -42,9 +42,10 @@ export default function LinkedZoneWorkspace({ zoneId, geometry, from, children }
         signal.throwIfAborted();
         const viewMode: ViewMode = geometry === 'map' ? 'zoneMapSelector' : 'labeler';
         useStore.getState().setCamera(String(zone.camera_id));
+        const workspaceZones = [zone, ...zones.filter(item => String(item.id) !== zoneId)];
         useStore.setState({
           cameraMeta: camera,
-          zones: [zone, ...zones.filter(item => String(item.id) !== zoneId)],
+          zones: workspaceZones, savedZones: workspaceZones,
           activeZoneId: zone.id,
           labelerReturnRoute: 'zones',
           viewMode,

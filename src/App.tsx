@@ -5,7 +5,7 @@ import { DataState } from '@/components/UiKit';
 import { useStore } from '@/store/useStore';
 import AdminShell from '@/layout/AdminShell';
 import { canAccessRoute } from '@/router/appNavigation';
-import { usePendingChanges } from '@/router/pendingChanges';
+import { usePendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import AccessStatePage from '@/pages/AccessStatePage';
 import AuthPage from '@/pages/AuthPage';
 import DashboardPage from '@/pages/DashboardPage';
@@ -16,11 +16,12 @@ import SourcesPage from '@/pages/SourcesPage';
 import UsersAdminPage from '@/pages/UsersAdminPage';
 import ZonesAdminPage from '@/pages/ZonesAdminPage';
 import LinkedZoneWorkspace from '@/pages/LinkedZoneWorkspace';
-import { AppRoute, routeFromHash, routeQuery, useHashLocation } from '@/router/routes';
+import { AppRoute, routeFromHash, routeHref, routeQuery, useHashLocation } from '@/router/routes';
 import { useSessionStore } from '@/auth/sessionStore';
 import { api, apiConfig } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { zoneHasEdits } from '@/geometry/zoneEdits';
 import type { ViewMode } from '@/types';
 import { navigate } from '@/router/routes';
 import GlobalFeedbackHost from '@/feedback/GlobalFeedbackHost';
@@ -32,7 +33,7 @@ const ZoneMapSelector = lazy(() => import('@/components/ZoneMapSelector'));
 const ImageViewport = lazy(() => import('@/components/ImageViewport'));
 
 export default function App() {
-  const hash = useHashLocation();
+  const hash = useHashLocation(true);
   const route = routeFromHash(hash);
   const sessionUser = useSessionStore(state => state.user);
   const sessionAccessToken = useSessionStore(state => state.accessToken);
@@ -45,8 +46,14 @@ export default function App() {
   const apiBase = useStore(state => state.apiBase);
   const token = useStore(state => state.token);
   const setViewMode = useStore(state => state.setViewMode);
-  const hasPolygonDraft = useStore(state => Boolean(state.zoneDraft?.length));
+  const hasPolygonDraft = useStore(state => Boolean(state.zoneDraft?.length)
+    || state.zones.some(zone => zoneHasEdits(zone, state.savedZones)));
   usePendingChanges(route === 'labeler' && hasPolygonDraft);
+  const previousRoute = useRef(route);
+  useEffect(() => {
+    if (previousRoute.current === 'labeler' && route !== 'labeler') useStore.getState().discardZoneEdits();
+    previousRoute.current = route;
+  }, [route]);
   const validatedTokenRef = useRef<string | undefined>(undefined);
   const effectiveToken = sessionAccessToken || token;
   const shouldValidateSession = Boolean(
@@ -64,7 +71,7 @@ export default function App() {
   useEffect(() => {
     apiConfig.setUnauthorizedHandler(() => {
       sessionLogout();
-      navigate('login');
+      setConfirmedHash(routeHref('login'));
     });
     return () => apiConfig.setUnauthorizedHandler(undefined);
   }, [sessionLogout]);
@@ -207,35 +214,25 @@ function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
     const query = routeQuery(hash);
     const zoneId = query.get('zoneId');
     if (zoneId) return <LinkedZoneWorkspace key={hash} zoneId={zoneId} geometry={query.get('geometry') === 'map' ? 'map' : 'frame'} from={query.get('from')}>
-      {returnHref => renderLabeler(viewMode, returnHref)}
+      {returnHref => <LabelingWorkspace viewMode={viewMode} returnHref={returnHref} />}
     </LinkedZoneWorkspace>;
-    return renderLabeler(viewMode);
+    return <LabelingWorkspace viewMode={viewMode} />;
   }
 
   return <DashboardPage />;
 }
 
-function renderLabeler(viewMode: ViewMode, returnHref?: string) {
-  if (viewMode === 'cameraMapSelector') {
-    return (
-      <div className="legacy-map-grid">
-        <CameraMapSelector />
-      </div>
-    );
-  }
-  if (viewMode === 'zoneMapSelector') {
-    return (
-      <div className="legacy-map-grid">
-        <ZoneMapSelector returnHref={returnHref} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="legacy-labeler-grid">
-      <TopBar returnHref={returnHref} />
+function LabelingWorkspace({ viewMode, returnHref }: { viewMode: ViewMode; returnHref?: string }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [frameVisited, setFrameVisited] = useState(viewMode === 'labeler');
+  useEffect(() => { if (viewMode === 'labeler') setFrameVisited(true); }, [viewMode]);
+  return <>
+    {(frameVisited || viewMode === 'labeler') && <div className={`legacy-labeler-grid${collapsed ? ' labeler-collapsed' : ''}`} hidden={viewMode !== 'labeler'}>
+      <TopBar returnHref={returnHref} collapsed={collapsed} onTogglePanel={() => setCollapsed(value => !value)} />
       <Sidebar />
       <ImageViewport />
-    </div>
-  );
+    </div>}
+    {viewMode === 'zoneMapSelector' && <div className="legacy-map-grid labeler-map-grid"><ZoneMapSelector returnHref={returnHref} /></div>}
+    {viewMode === 'cameraMapSelector' && <div className="legacy-map-grid"><CameraMapSelector /></div>}
+  </>;
 }

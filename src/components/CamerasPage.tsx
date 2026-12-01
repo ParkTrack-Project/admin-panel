@@ -329,7 +329,7 @@ export default function CamerasPage() {
   const [zonesError, setZonesError] = useState(false);
   const [registryMode, setRegistryMode] = useState<'table' | 'map'>(() => readPreference('camera-view') === 'map' ? 'map' : 'table');
   const [mapOpened, setMapOpened] = useState(registryMode === 'map');
-  const [tab, setTab] = useState<(typeof cameraTabs)[number]>('Обзор');
+  const [tab, setTab] = useState<(typeof cameraTabs)[number]>(query.get('tab') === 'settings' ? 'Настройки' : 'Обзор');
   const [sort, setSort] = useState('name');
   const mapWorkspace = useRef<HTMLDivElement>(null);
   const canViewZones = useSessionStore(state => state.hasPermission('zones.view'));

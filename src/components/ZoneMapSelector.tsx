@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
+import { useSessionStore } from '@/auth/sessionStore';
+import { isMapQuad, mapVertices } from '@/geometry/zoneEdits';
+import { GeometryHistory, VertexFields } from './GeometryControls';
 import { Button } from './UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
@@ -50,6 +53,7 @@ export function YandexZoneGeometryMap({
   points,
   otherZones,
   fitVersion,
+  editable = true,
   onMapClick,
   onPointsCommit,
   onInteractionStart
@@ -58,6 +62,7 @@ export function YandexZoneGeometryMap({
   points: MapPoint[];
   otherZones: ZoneMapOverlay[];
   fitVersion: number;
+  editable?: boolean;
   onMapClick: (point: MapPoint) => void;
   onPointsCommit: (points: MapPoint[]) => void;
   onInteractionStart: () => void;
@@ -82,7 +87,7 @@ export function YandexZoneGeometryMap({
   }, [map, fitVersion]);
 
   useEffect(() => {
-    if (!map) return;
+    if (!map || !editable) return;
     const onClick = (event: any) => {
       const coords = event.get('coords') as YandexPoint | undefined;
       if (!coords) return;
@@ -92,7 +97,7 @@ export function YandexZoneGeometryMap({
     return () => {
       map.events.remove('click', onClick);
     };
-  }, [map, onMapClick]);
+  }, [map, onMapClick, editable]);
 
   useEffect(() => {
     if (!ymaps || !map) return;
@@ -213,7 +218,7 @@ export function YandexZoneGeometryMap({
             fillColor: '#ff7a453d',
             fillOpacity: 0.24,
             zIndex: 250,
-            draggable: true
+            draggable: editable
           }
         )
         : new ymaps.Polyline(
@@ -225,7 +230,7 @@ export function YandexZoneGeometryMap({
             strokeWidth: 2,
             strokeStyle: 'dash',
             zIndex: 250,
-            draggable: true
+            draggable: editable
           }
         );
 
@@ -238,7 +243,7 @@ export function YandexZoneGeometryMap({
           strokeWidth: 22,
           zIndex: 200,
           cursor: 'move',
-          draggable: true
+          draggable: editable
         }
       );
 
@@ -265,7 +270,7 @@ export function YandexZoneGeometryMap({
           zIndexHover: 1100,
           zIndexActive: 1200,
           cursor: 'move',
-          draggable: true
+          draggable: editable
         }
       );
 
@@ -281,7 +286,7 @@ export function YandexZoneGeometryMap({
       map.behaviors.enable(['drag']);
       map.geoObjects.remove(collection);
     };
-  }, [ymaps, map, points, otherZones, onInteractionStart, onMapClick, onPointsCommit]);
+  }, [ymaps, map, points, otherZones, onInteractionStart, onMapClick, onPointsCommit, editable]);
 
   return (
     <div className="yandex-map-host" ref={mapRef}>
@@ -291,198 +296,85 @@ export function YandexZoneGeometryMap({
   );
 }
 
-export default function ZoneMapSelector({ returnHref }: { returnHref?: string } = {}) {
-  const notifySuccess = useFeedbackStore(state => state.success);
-  const notifyError = useFeedbackStore(state => state.error);
-  const notifyInfo = useFeedbackStore(state => state.info);
-  const zones = useStore(state => state.zones);
-  const activeZoneId = useStore(state => state.activeZoneId);
-  const setViewMode = useStore(state => state.setViewMode);
-  const cameraMeta = useStore(state => state.cameraMeta);
-  const updateZone = useStore(state => state.updateZone);
-  const saveZone = useStore(state => state.saveZone);
-  const zone = zones.find(z => String(z.id) === String(activeZoneId));
-
-  const [points, setPoints] = useState<MapPoint[]>([]);
-  const [fitVersion, setFitVersion] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const suppressMapClickUntilRef = useRef(0);
-  const lastFittedZoneIdRef = useRef<string | undefined>();
-
-  useEffect(() => {
-    if (!zone) {
-      setPoints([]);
-      lastFittedZoneIdRef.current = undefined;
-      return;
-    }
-    const zoneId = String(zone.id);
-    const existing = zone.points
-      .filter(point => typeof point.latitude === 'number' && typeof point.longitude === 'number')
-      .slice(0, 4);
-    const uniqueCoords = new Set(existing.map(point => `${point.latitude},${point.longitude}`));
-
-    if (existing.length === 4 && uniqueCoords.size > 1) {
-      setPoints(existing.map(point => ({ lat: point.latitude!, lng: point.longitude! })));
-      if (lastFittedZoneIdRef.current !== zoneId) {
-        lastFittedZoneIdRef.current = zoneId;
-        setFitVersion(version => version + 1);
-      }
-    } else {
-      setPoints([]);
-      lastFittedZoneIdRef.current = zoneId;
-    }
-  }, [zone]);
-
-  const center = useMemo<YandexPoint>(() => {
-    if (points.length > 0) {
-      const lat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
-      const lng = points.reduce((sum, point) => sum + point.lng, 0) / points.length;
-      return yandexPoint(lat, lng);
-    }
-    if (hasCoordinates(cameraMeta?.latitude, cameraMeta?.longitude)) {
-      return yandexPoint(cameraMeta.latitude, cameraMeta.longitude);
-    }
+export default function ZoneMapSelector({ returnHref }: { returnHref?: string }) {
+  const state = useStore();
+  const { zones, activeZoneId, cameraMeta, loading, hideOtherZones } = state;
+  const zone = zones.find(item => item.id === activeZoneId);
+  const canCreate = useSessionStore(session => session.hasPermission('zones.create'));
+  const canUpdate = useSessionStore(session => session.hasPermission('zones.update'));
+  const editable = Boolean(zone && (Number(zone.id) < 0 ? canCreate : canUpdate));
+  const feedback = useFeedbackStore.getState();
+  const [fitVersion, setFitVersion] = useState(1);
+  const [error, setError] = useState<string>();
+  const ignoreClickUntil = useRef(0);
+  const points = useMemo(() => zone ? mapVertices(zone).map(({ x, y }) => ({ lng: x, lat: y })) : [], [zone]);
+  const center = useMemo(() => {
+    if (points[0]) return toYandexPoint(points[0]);
+    if (hasCoordinates(cameraMeta?.latitude, cameraMeta?.longitude)) return yandexPoint(cameraMeta.latitude, cameraMeta.longitude);
     return yandexPoint(59.9386, 30.3141);
   }, [points, cameraMeta]);
+  const overlays = useMemo<ZoneMapOverlay[]>(() => hideOtherZones ? [] : zones.flatMap(item => {
+    if (!zone || item.id === zone.id || item.camera_id !== zone.camera_id) return [];
+    const vertices = zoneGeoPoints(item);
+    return vertices ? [{ id: item.id, isActive: item.is_active, points: vertices }] : [];
+  }), [hideOtherZones, zones, zone]);
 
-  const otherZoneOverlays = useMemo<ZoneMapOverlay[]>(() => {
-    if (!zone) return [];
-    return zones
-      .filter(item => String(item.id) !== String(zone.id) && item.camera_id === zone.camera_id)
-      .reduce<ZoneMapOverlay[]>((acc, item) => {
-        const itemPoints = zoneGeoPoints(item);
-        if (itemPoints) {
-          acc.push({
-            id: item.id,
-            points: itemPoints,
-            isActive: item.is_active
-          });
-        }
-        return acc;
-      }, []);
-  }, [zones, zone?.id, zone?.camera_id]);
-
-  function onMapClick(pos: MapPoint) {
-    if (Date.now() < suppressMapClickUntilRef.current) return;
-    if (points.length >= 4) return;
-    setPoints(prev => [...prev, pos]);
+  function edit(next: MapPoint[]) {
+    if (!zone || !editable || useStore.getState().loading) return;
+    state.recordGeometryEdit();
+    const vertices = zone.points.map((point, index) => ({
+      ...point, latitude: next[index]?.lat ?? null, longitude: next[index]?.lng ?? null
+    })) as ParkingZone['points'];
+    state.updateZone(zone.id, { points: vertices });
+    setError(undefined);
   }
 
-  function suppressMapClick() {
-    suppressMapClickUntilRef.current = Date.now() + 350;
-  }
-
-  function syncZonePoints(nextPoints: MapPoint[]) {
-    if (!zone || nextPoints.length !== 4) return;
-    const updatedZonePoints = zone.points.map((point, index) => {
-      if (index < 4) {
-        const nextPoint = nextPoints[index];
-        return { ...point, latitude: nextPoint.lat, longitude: nextPoint.lng };
-      }
-      return point;
-    }) as any;
-    updateZone(zone.id, { points: updatedZonePoints });
-  }
-
-  function commitMapPoints(nextPoints: MapPoint[]) {
-    setPoints(nextPoints);
-    syncZonePoints(nextPoints);
-  }
-
-  function onReset() {
-    setPoints([]);
-    if (zone) {
-      const resetPoints = zone.points.map(point => {
-        return { ...point, latitude: null, longitude: null };
-      }) as any;
-      updateZone(zone.id, { points: resetPoints });
-    }
-    notifyInfo('Геометрия зоны на карте сброшена.');
-  }
-
-  async function onSave() {
-    if (!zone) return;
-    if (points.length !== 4) {
-      const message = 'Необходимо отметить все 4 точки на карте перед сохранением.';
-      setError(message);
-      notifyError(message);
+  async function save() {
+    if (!zone || !editable || useStore.getState().loading) return;
+    if (!await state.saveZone(zone.id)) {
+      setError(useStore.getState().error || 'Не удалось сохранить зону.');
       return;
     }
-    try {
-      setLoading(true);
-      setError(undefined);
-
-      const updatedPoints = zone.points.map((point, index) => {
-        if (index < 4) {
-          const nextPoint = points[index];
-          return { ...point, latitude: nextPoint.lat, longitude: nextPoint.lng };
-        }
-        return point;
-      }) as any;
-
-      updateZone(zone.id, { points: updatedPoints });
-      const ok = await saveZone(zone.id);
-      if (!ok) {
-        const message = useStore.getState().error || 'Не удалось сохранить геометрию зоны.';
-        setError(message);
-        notifyError(message);
-        return;
-      }
-
-      notifySuccess('Геометрия зоны сохранена.');
-      setViewMode('labeler');
-    } catch (e: any) {
-      const message = String(e?.message || e);
-      setError(message);
-      notifyError(message);
-    } finally {
-      setLoading(false);
-    }
+    feedback.success('Зона сохранена.');
+    state.setViewMode('labeler');
   }
 
-  function onCancel() {
-    setViewMode('labeler');
-  }
-
-  return (
-    <>
-      <div className="sidebar">
-        {returnHref && <a href={returnHref}>← К зоне</a>}
-        <h4>Отметить зону на карте</h4>
-        {!zone && <div className="small">Сначала выберите зону в списке.</div>}
-        {zone && (
-          <div className="small" style={{ marginBottom: 8 }}>
-            <div>Zone ID: {String(zone.id)}</div>
-            <div>Тип: {zone.zone_type}</div>
-            <div>Вместимость: {zone.capacity}</div>
-          </div>
-        )}
-        {loading && <div className="small">Сохранение...</div>}
-        {error && <div className="small" style={{ color: '#ff6b6b' }}>{error}</div>}
-
-        <div className="small" style={{ marginTop: 8 }}>
-          Кликните 4 точки на карте по часовой стрелке. После этого можно двигать точки, линии или перетащить всю зону.
+  return <>
+    <aside className="sidebar" aria-label="Редактор геометрии на карте">
+      {returnHref && <a href={returnHref}>← К зоне</a>}
+      <h3>Геометрия на карте</h3>
+      <Button variant="outline" onClick={() => state.setViewMode('labeler')}>К разметке кадра</Button>
+      {zone ? <p className="small">{Number(zone.id) < 0 ? 'Новая зона' : `Зона #${zone.id}`}</p>
+        : <p className="small" role="status">Сначала выберите зону в списке.</p>}
+      {zone && !editable && <p className="small" role="status">Недостаточно прав для редактирования зоны.</p>}
+      {editable && <>
+        <GeometryHistory enabled />
+        <label><input type="checkbox" checked={hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>
+        <p className="small" role="status">{points.length === 4 && !isMapQuad(points.map(({ lng, lat }) => ({ x: lng, y: lat })))
+          ? 'Контур на карте должен быть выпуклым.' : `Вершины контура (${points.length}/4)`}</p>
+        {!loading && <VertexFields map points={points.map(({ lng, lat }) => ({ x: lng, y: lat }))}
+          onChange={(index, { x, y }) => {
+            const next = [...points];
+            next[index] = { lng: x, lat: y };
+            edit(next);
+            setFitVersion(value => value + 1);
+          }} />}
+        <div className="labeler-action-stack">
+          <Button disabled={loading} onClick={save}>Сохранить зону</Button>
+          <Button variant="ghost" disabled={loading || !points.length} onClick={() => edit([])}>Сбросить контур</Button>
+          <Button variant="ghost" disabled={!points.length} onClick={() => setFitVersion(value => value + 1)}>Показать контур целиком</Button>
         </div>
-
-        <div className="labeler-action-grid compact">
-          <Button onClick={onSave} disabled={!zone || loading}>Сохранить</Button>
-          <Button variant="ghost" onClick={onCancel}>Отмена</Button>
-          <Button variant="ghost" onClick={onReset} disabled={!zone}>Сбросить</Button>
-        </div>
-      </div>
-
-      <div className="canvas">
-        <YandexZoneGeometryMap
-          center={center}
-          points={points}
-          otherZones={otherZoneOverlays}
-          fitVersion={fitVersion}
-          onMapClick={onMapClick}
-          onPointsCommit={commitMapPoints}
-          onInteractionStart={suppressMapClick}
-        />
-      </div>
-    </>
-  );
+      </>}
+      {error && <p className="notice error" role="alert">{error}</p>}
+    </aside>
+    <div className="canvas">
+      <YandexZoneGeometryMap center={center} points={points} otherZones={overlays} fitVersion={fitVersion}
+        editable={editable && !loading}
+        onMapClick={point => {
+          if (Date.now() >= ignoreClickUntil.current && points.length < 4) edit([...points, point]);
+        }}
+        onPointsCommit={edit}
+        onInteractionStart={() => { ignoreClickUntil.current = Date.now() + 350; }} />
+    </div>
+  </>;
 }
