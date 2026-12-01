@@ -11,7 +11,7 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     items: [
       { route: 'dashboard', label: 'Обзор', icon: 'layout-dashboard' },
       { route: 'cameras', label: 'Камеры', icon: 'video' },
-      { route: 'zones', label: 'Зоны', icon: 'panels-top-left' },
+      { route: 'zones', label: 'Парковки', icon: 'panels-top-left' },
       { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-combined' }
     ]
   },
@@ -20,7 +20,7 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     items: [
       { route: 'sources', label: 'Источники', icon: 'database' },
       { route: 'users', label: 'Пользователи', icon: 'users' },
-      { route: 'partners', label: 'Партнёры', icon: 'building' }
+      { route: 'partners', label: 'Организации', icon: 'building' }
     ]
   }
 ];
@@ -48,6 +48,7 @@ export function canAccessRoute(route: AppRoute, session: Session) {
 }
 
 export function routeLabel(route: AppRoute) {
+  if (route === 'zones') return 'Зоны';
   if (route === 'profile') return 'Профиль';
   if (route === 'labeler') return 'Разметка зон';
   return navigationGroups.flatMap(group => group.items).find(item => item.route === route)?.label ?? 'Обзор';

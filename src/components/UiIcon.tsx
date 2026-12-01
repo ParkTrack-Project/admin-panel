@@ -9,7 +9,9 @@ const icons = import.meta.glob<string>('./glyphs/*.svg', {
 export type IconName =
   | 'layout-dashboard' | 'video' | 'panels-top-left' | 'chart-no-axes-combined'
   | 'database' | 'users' | 'building' | 'panel-left' | 'sun' | 'moon'
-  | 'menu' | 'chevron-down' | 'search' | 'arrow-up-right';
+  | 'menu' | 'chevron-down' | 'search' | 'arrow-up-right'
+  | 'arrow-right' | 'chevron-left' | 'chevron-right' | 'plus' | 'x'
+  | 'columns' | 'circle-check' | 'circle-minus' | 'trash';
 
 export function UiIcon({ name }: { name: IconName }) {
   return (

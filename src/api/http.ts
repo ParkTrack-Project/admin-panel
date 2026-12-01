@@ -169,7 +169,7 @@ function normalizeServerMessage(message?: string) {
     'Missing or invalid access token': 'Сессия недействительна. Войдите снова.',
     'Token has expired': 'Срок действия сессии истёк. Войдите снова.',
     'User not found': 'Пользователь не найден.',
-    'Partner not found': 'Партнёр не найден.',
+    'Partner not found': 'Организация не найдена.',
     'Membership not found': 'Участник не найден.',
     'Source not found': 'Источник не найден.',
     'Camera not found': 'Камера не найдена.',

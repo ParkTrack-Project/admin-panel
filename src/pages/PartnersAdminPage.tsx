@@ -337,7 +337,7 @@ export default function PartnersAdminPage() {
     const contactPhone = editor.contactPhone.trim();
 
     if (!legalName || !slug || !contactEmail || !contactPhone) {
-      setSaveError('Заполните все обязательные поля партнёра.');
+      setSaveError('Заполните все обязательные поля организации.');
       return;
     }
 
@@ -360,7 +360,7 @@ export default function PartnersAdminPage() {
       setSelectedPartner(mapped);
       setEditor(partnerToEditor(mapped));
       setPartners(prev => prev.map(partner => partner.partner_id === mapped.partner_id ? mapped : partner));
-      notifySuccess('Партнёр сохранён.');
+      notifySuccess('Организация сохранена.');
     } catch (err: any) {
       setSaveError(String(err?.message || err));
     } finally {
@@ -404,7 +404,7 @@ export default function PartnersAdminPage() {
         contactPhone: '',
         isActive: true
       });
-      notifySuccess('Партнёр создан.');
+      notifySuccess('Организация создана.');
     } catch (err: any) {
       setCreateError(String(err?.message || err));
     } finally {
@@ -416,7 +416,7 @@ export default function PartnersAdminPage() {
     if (!selectedPartner) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить партнёра?',
+      title: 'Удалить организацию?',
       message: `Организация "${selectedPartner.name}" будет удалена без возможности восстановления.`,
       confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
@@ -427,7 +427,7 @@ export default function PartnersAdminPage() {
 
     try {
       await api.partners.remove(selectedPartner.partner_id);
-      notifySuccess('Партнёр удалён.');
+      notifySuccess('Организация удалена.');
       await loadPartners();
     } catch (err: any) {
       setSaveError(String(err?.message || err));
@@ -466,9 +466,9 @@ export default function PartnersAdminPage() {
         }
       }
       setSelectedPartnerIds(new Set());
-      notifySuccess(`Партнёры ${isActive ? 'активированы' : 'деактивированы'}.`);
+      notifySuccess(`Организации ${isActive ? 'активированы' : 'деактивированы'}.`);
     } catch (err: any) {
-      setError(`Ошибка массового обновления партнёров: ${String(err?.message || err)}`);
+      setError(`Ошибка массового обновления организаций: ${String(err?.message || err)}`);
     } finally {
       setBulkLoading(false);
     }
@@ -478,8 +478,8 @@ export default function PartnersAdminPage() {
     if (!selectedPartnerIds.size || !canManagePartners) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить выбранных партнёров?',
-      message: `Будет удалено партнёров: ${selectedPartnerIds.size}. Это действие нельзя отменить.`,
+      title: 'Удалить выбранные организации?',
+      message: `Будет удалено организаций: ${selectedPartnerIds.size}. Это действие нельзя отменить.`,
       confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
       tone: 'danger'
@@ -493,9 +493,9 @@ export default function PartnersAdminPage() {
       await Promise.all([...ids].map(partnerId => api.partners.remove(partnerId)));
       setPartners(prev => prev.filter(partner => !ids.has(partner.partner_id)));
       setSelectedPartnerIds(new Set());
-      notifySuccess('Выбранные партнёры удалены.');
+      notifySuccess('Выбранные организации удалены.');
     } catch (err: any) {
-      setError(`Ошибка массового удаления партнёров: ${String(err?.message || err)}`);
+      setError(`Ошибка массового удаления организаций: ${String(err?.message || err)}`);
     } finally {
       setBulkLoading(false);
     }
@@ -527,7 +527,7 @@ export default function PartnersAdminPage() {
         writeScope: 'own',
         deleteScope: 'own'
       });
-      notifySuccess('Сотрудник добавлен к партнёру.');
+      notifySuccess('Сотрудник добавлен в организацию.');
       const response = await api.partners.listMembers(selectedPartnerId);
       setMembers(response.items);
       setSelectedMemberUserId(response.items.at(-1)?.user_id);
@@ -564,7 +564,7 @@ export default function PartnersAdminPage() {
     if (!selectedPartnerId || !selectedMember) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить сотрудника из партнёра?',
+      title: 'Удалить сотрудника из организации?',
       message: `${selectedMember.email} будет отключён от организации.`,
       confirmLabel: 'Отключить',
       cancelLabel: 'Отмена',
@@ -575,7 +575,7 @@ export default function PartnersAdminPage() {
 
     try {
       await api.partners.removeMember(selectedPartnerId, selectedMember.user_id);
-      notifySuccess('Сотрудник отключён от партнёра.');
+      notifySuccess('Сотрудник отключён от организации.');
       const next = members.filter(member => member.user_id !== selectedMember.user_id);
       setMembers(next);
       setSelectedMemberUserId(next[0]?.user_id);
@@ -588,12 +588,12 @@ export default function PartnersAdminPage() {
     <section className="page-stack">
       <div className="page-heading">
         <div>
-          <h1>Партнёры</h1>
-          <p>Реальный список партнёрских организаций, редактирование карточки и работа с сотрудниками.</p>
+          <h1>Организации</h1>
+          <p>Карточки организаций и управление сотрудниками.</p>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <Button variant="ghost" onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
-            {showCreate ? 'Скрыть форму' : 'Создать партнёра'}
+            {showCreate ? 'Скрыть форму' : 'Создать организацию'}
           </Button>
           <Button variant="ghost" onClick={loadPartners} disabled={loading}>
             {loading ? 'Загрузка...' : 'Обновить'}
@@ -603,7 +603,7 @@ export default function PartnersAdminPage() {
 
       <div className="metric-grid">
         <div className="metric-card">
-          <div className="metric-label">Партнёров</div>
+          <div className="metric-label">Организаций</div>
           <div className="metric-value">{partners.length}</div>
         </div>
         <div className="metric-card">
@@ -646,7 +646,7 @@ export default function PartnersAdminPage() {
 
       {showCreate && (
         <div className="section-panel profile-form-panel">
-          <h2>Новый партнёр</h2>
+          <h2>Новая организация</h2>
           <div className="profile-form-grid">
             <Field label="Название">
               <Input value={createForm.legalName} onChange={e => setCreateForm(prev => ({ ...prev, legalName: e.target.value }))} />
@@ -664,7 +664,7 @@ export default function PartnersAdminPage() {
           {createError && <div className="notice error">{createError}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button onClick={onCreatePartner} disabled={createLoading || !canManagePartners}>
-              {createLoading ? 'Создание...' : 'Создать партнёра'}
+              {createLoading ? 'Создание...' : 'Создать организацию'}
             </Button>
           </div>
         </div>
@@ -679,7 +679,7 @@ export default function PartnersAdminPage() {
                   selectedCount={selectedPartnerIds.size}
                   totalCount={filteredPartnerIds.length}
                   busy={bulkLoading}
-                  label="Выбрать всех отфильтрованных партнёров"
+                  label="Выбрать все отфильтрованные организации"
                   onToggleAll={checked => setSelectedPartnerIds(checked ? new Set(filteredPartnerIds) : new Set())}
                 />
               </span>
@@ -709,7 +709,7 @@ export default function PartnersAdminPage() {
                       checked={selectedPartnerIds.has(partner.partner_id)}
                       onClick={e => e.stopPropagation()}
                       onChange={e => toggleSelectedPartner(partner.partner_id, e.target.checked)}
-                      aria-label={`Выбрать партнёра ${partner.name}`}
+                      aria-label={`Выбрать организацию ${partner.name}`}
                     />
                   </span>
                   <span>{partner.partner_id}</span>
@@ -720,13 +720,13 @@ export default function PartnersAdminPage() {
                   </span>
                 </div>
               ))}
-              {!loading && !filteredPartners.length && <div className="empty-state">Партнёры не найдены.</div>}
+              {!loading && !filteredPartners.length && <div className="empty-state">Организации не найдены.</div>}
             </div>
           </div>
         </div>
 
         <div className="section-panel contract-detail-panel">
-          {detailLoading && <div className="empty-state">Загрузка партнёра...</div>}
+          {detailLoading && <div className="empty-state">Загрузка организации...</div>}
           {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
           {!detailLoading && !detailError && selectedPartner && editor && (
             <>
@@ -823,16 +823,16 @@ export default function PartnersAdminPage() {
                   Сбросить
                 </Button>
                 <Button onClick={onSavePartner} disabled={saveLoading || !hasPartnerChanges || !canManagePartners}>
-                  {saveLoading ? 'Сохранение...' : 'Сохранить партнёра'}
+                  {saveLoading ? 'Сохранение...' : 'Сохранить организацию'}
                 </Button>
                 <Button variant="danger" onClick={onDeletePartner} disabled={saveLoading || !canManagePartners}>
-                  Удалить партнёра
+                  Удалить организацию
                 </Button>
               </div>
 
               <div className="contract-memberships">
                 <h3>Сотрудники и доступы</h3>
-                {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников партнёра.</div>}
+                {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников организации.</div>}
                 {membersError && <div className="notice warning">{membersError}</div>}
                 {membersLoading && <div className="empty-state">Загрузка сотрудников...</div>}
                 {!membersLoading && canViewMembers && (
@@ -859,7 +859,7 @@ export default function PartnersAdminPage() {
                           <span>{formatAccessScope(member.delete_scope)}</span>
                         </button>
                       ))}
-                      {!members.length && <div className="empty-state">У партнёра пока нет сотрудников.</div>}
+                      {!members.length && <div className="empty-state">У организации пока нет сотрудников.</div>}
                     </div>
                   </div>
                 )}
@@ -1010,7 +1010,7 @@ export default function PartnersAdminPage() {
             </>
           )}
           {!detailLoading && !detailError && !selectedPartner && (
-            <div className="empty-state">Выберите партнёра из списка, чтобы открыть карточку.</div>
+            <div className="empty-state">Выберите организацию из списка, чтобы открыть карточку.</div>
           )}
         </div>
       </div>

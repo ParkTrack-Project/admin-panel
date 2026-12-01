@@ -199,7 +199,7 @@ export default function UsersAdminPage() {
       .filter((membership, index, list) => list.findIndex(item => item.partner_id === membership.partner_id) === index)
       .map(membership => ({
         partner_id: membership.partner_id,
-        legal_name: `Партнёр #${membership.partner_id}`
+        legal_name: `Организация #${membership.partner_id}`
       }));
 
     if (!canViewPartners && !fallbackPartnerOptions.length) {
@@ -511,7 +511,7 @@ export default function UsersAdminPage() {
 
     const partnerId = parseInt(addPartnerForm.partnerId, 10);
     if (!Number.isFinite(partnerId) || partnerId < 1) {
-      setAddPartnerError('Выберите партнёра.');
+      setAddPartnerError('Выберите организацию.');
       return;
     }
 
@@ -525,7 +525,7 @@ export default function UsersAdminPage() {
         write_scope: addPartnerForm.writeScope,
         delete_scope: addPartnerForm.deleteScope
       });
-      notifySuccess('Пользователь добавлен к партнёру.');
+      notifySuccess('Пользователь добавлен в организацию.');
       setAddPartnerForm({
         partnerId: '',
         userRole: 'partner_viewer',
@@ -551,7 +551,7 @@ export default function UsersAdminPage() {
       <div className="page-heading">
         <div>
           <h1>Пользователи</h1>
-          <p>Пользователи, роли, статусы и доступы к партнёрским организациям.</p>
+          <p>Пользователи, роли, статусы и доступы к организациям.</p>
         </div>
         <Button
           onClick={() => {
@@ -578,7 +578,7 @@ export default function UsersAdminPage() {
           <div className="metric-value">{new Set(users.map(user => user.global_role)).size}</div>
         </div>
         <div className="metric-card">
-          <div className="metric-label">Доступы к партнёрам</div>
+          <div className="metric-label">Доступы к организациям</div>
           <div className="metric-value">{totalMemberships}</div>
         </div>
       </div>
@@ -788,7 +788,7 @@ export default function UsersAdminPage() {
                   <div className="detail-value">{selectedUser.is_email_verified ? 'Да' : 'Нет'}</div>
                 </div>
                 <div className="detail-card">
-                  <div className="metric-label">Доступы к партнёрам</div>
+                  <div className="metric-label">Доступы к организациям</div>
                   <div className="detail-value">{selectedMemberships.length}</div>
                 </div>
               </div>
@@ -857,15 +857,15 @@ export default function UsersAdminPage() {
               {saveError && <div className="notice error">{saveError}</div>}
 
               <div className="contract-memberships">
-                <h3>Доступы к партнёрам</h3>
+                <h3>Доступы к организациям</h3>
                 {!canViewPartnerMembers && (
-                  <div className="notice warning">Недостаточно прав для просмотра доступов к партнёрам.</div>
+                  <div className="notice warning">Недостаточно прав для просмотра доступов к организациям.</div>
                 )}
                 {membershipsLoading && <div className="empty-state">Загрузка доступов...</div>}
                 {!membershipsLoading && canViewPartnerMembers && (
                   <div className="table-scroll">
                     <div className="table-header memberships-contract">
-                      <span>Партнёр</span>
+                      <span>Организация</span>
                       <span>Роль</span>
                       <span>Чтение</span>
                       <span>Изменение</span>
@@ -874,7 +874,7 @@ export default function UsersAdminPage() {
                     <div className="table-list">
                       {selectedMemberships.map((membership, index) => (
                         <div className="table-row memberships-contract" key={`${membership.partner_id}-${membership.role}-${index}`}>
-                          <span>{partnerNameById.get(membership.partner_id) ?? `Партнёр #${membership.partner_id}`}</span>
+                          <span>{partnerNameById.get(membership.partner_id) ?? `Организация #${membership.partner_id}`}</span>
                           <span>{formatPartnerRole(membership.role)}</span>
                           <span>{formatAccessScope(membership.read_scope)}</span>
                           <span>{formatAccessScope(membership.write_scope)}</span>
@@ -883,7 +883,7 @@ export default function UsersAdminPage() {
                       ))}
                       {!selectedMemberships.length && (
                         <div className="empty-state">
-                          У пользователя пока нет доступов к партнёрам.
+                          У пользователя пока нет доступов к организациям.
                         </div>
                       )}
                     </div>
@@ -892,9 +892,9 @@ export default function UsersAdminPage() {
 
                 {canInvitePartnerMembers && partnerOptions.length > 0 && (
                   <div className="partner-attach-panel">
-                    <h3>Добавить к партнёру</h3>
+                    <h3>Добавить в организацию</h3>
                     <div className="profile-form-grid">
-                      <Field label="Партнёр">
+                      <Field label="Организация">
                         <Select
                           value={addPartnerForm.partnerId}
                           onChange={e => {
@@ -902,7 +902,7 @@ export default function UsersAdminPage() {
                             setAddPartnerForm(prev => ({ ...prev, partnerId: e.target.value }));
                           }}
                         >
-                          <option value="">Выберите партнёра</option>
+                          <option value="">Выберите организацию</option>
                           {partnerOptions.map(partner => (
                             <option key={partner.partner_id} value={partner.partner_id}>
                               {partner.legal_name} · #{partner.partner_id}
@@ -952,13 +952,13 @@ export default function UsersAdminPage() {
                         onClick={onAddUserToPartner}
                         disabled={addPartnerLoading || !addPartnerForm.partnerId || membershipsLoading}
                       >
-                        {addPartnerLoading ? 'Добавление...' : 'Добавить к партнёру'}
+                        {addPartnerLoading ? 'Добавление...' : 'Добавить в организацию'}
                       </Button>
                     </div>
                   </div>
                 )}
                 {canInvitePartnerMembers && partnerOptions.length === 0 && (
-                  <div className="notice warning">Нет доступных партнёров для добавления пользователя.</div>
+                  <div className="notice warning">Нет доступных организаций для добавления пользователя.</div>
                 )}
               </div>
 

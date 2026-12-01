@@ -6,7 +6,7 @@ import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
 import { useYandexMap } from '@/maps/useYandexMap';
 import type { ParkingZone } from '@/types';
 
-type MapPoint = {
+export type MapPoint = {
   lat: number;
   lng: number;
 };
@@ -45,7 +45,7 @@ function stopYandexEventPropagation(event: any) {
   if (typeof event?.stopPropagation === 'function') event.stopPropagation();
 }
 
-function YandexZoneGeometryMap({
+export function YandexZoneGeometryMap({
   center,
   points,
   otherZones,

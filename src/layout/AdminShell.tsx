@@ -53,10 +53,10 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
     }
   }
   for (const membership of activeMemberships) {
-    partnerOptions.set(membership.partner_id, partnerNameById.get(membership.partner_id) ?? 'Партнёр #' + membership.partner_id);
+    partnerOptions.set(membership.partner_id, partnerNameById.get(membership.partner_id) ?? 'Организация #' + membership.partner_id);
   }
   if (currentPartnerId !== undefined && !partnerOptions.has(currentPartnerId)) {
-    partnerOptions.set(currentPartnerId, partnerNameById.get(currentPartnerId) ?? 'Партнёр #' + currentPartnerId);
+    partnerOptions.set(currentPartnerId, partnerNameById.get(currentPartnerId) ?? 'Организация #' + currentPartnerId);
   }
   const username = session.user?.full_name || session.user?.email || 'Профиль';
   const detail = info.detail || (route === 'analytics' ? analyticsBreadcrumb(hash) : undefined);
@@ -185,10 +185,10 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
         <div className="admin-header-actions">
           {(isAdmin || partnerOptions.size > 0) && (
             <label className="admin-partner-switch">
-              <span>Партнёр</span>
-              <Select value={currentPartnerId ?? 'all'} aria-label="Партнёр"
+              <span>Организация</span>
+              <Select value={currentPartnerId ?? 'all'} aria-label="Организация"
                 onChange={event => void changePartner(event.target.value)}>
-                {isAdmin && <option value="all">Все партнёры</option>}
+                {isAdmin && <option value="all">Все организации</option>}
                 {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
               </Select>
             </label>
