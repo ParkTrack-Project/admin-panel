@@ -4,6 +4,7 @@ import { api, Camera, CameraSnapshot, CreateCameraRequest } from '@/api/client';
 import { Button, Field, Input, Select, Textarea } from './UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from './BulkActionBar';
 import { navigate } from '@/router/routes';
+import { usePendingChanges } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
 import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
@@ -334,6 +335,7 @@ export default function CamerasPage() {
     if (!selectedCamera || !editor) return false;
     return JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(cameraToEditor(selectedCamera)));
   }, [selectedCamera, editor]);
+  usePendingChanges(hasEditorChanges);
 
   useEffect(() => {
     return () => {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Button } from '@/components/UiKit';
 import { useFeedbackStore } from './feedbackStore';
 
@@ -9,6 +9,15 @@ export default function GlobalFeedbackHost() {
   const confirmDialog = useFeedbackStore(state => state.confirmDialog);
   const dismiss = useFeedbackStore(state => state.dismiss);
   const resolveConfirm = useFeedbackStore(state => state.resolveConfirm);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!confirmDialog || !dialog) return;
+    dialog.showModal();
+    dialog.querySelector('button')?.focus();
+    return () => { if (dialog.open) dialog.close(); };
+  }, [confirmDialog]);
 
   useEffect(() => {
     if (!notices.length) return;
@@ -41,28 +50,30 @@ export default function GlobalFeedbackHost() {
       </div>
 
       {confirmDialog && (
-        <div className="feedback-dialog-backdrop" role="presentation">
-          <div
-            className="feedback-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="feedback-dialog-title"
-          >
-            <h2 id="feedback-dialog-title">{confirmDialog.title}</h2>
-            <p>{confirmDialog.message}</p>
-            <div className="feedback-dialog-actions">
-              <Button variant="ghost" onClick={() => resolveConfirm(false)}>
-                {confirmDialog.cancelLabel ?? 'Отмена'}
-              </Button>
-              <Button
-                variant={confirmDialog.tone === 'danger' ? 'danger' : 'primary'}
-                onClick={() => resolveConfirm(true)}
-              >
-                {confirmDialog.confirmLabel ?? 'Подтвердить'}
-              </Button>
-            </div>
+        <dialog
+          ref={dialogRef}
+          className="feedback-dialog"
+          aria-labelledby="feedback-dialog-title"
+          aria-describedby="feedback-dialog-message"
+          onCancel={event => {
+            event.preventDefault();
+            resolveConfirm(false);
+          }}
+        >
+          <h2 id="feedback-dialog-title">{confirmDialog.title}</h2>
+          <p id="feedback-dialog-message">{confirmDialog.message}</p>
+          <div className="feedback-dialog-actions">
+            <Button variant="ghost" onClick={() => resolveConfirm(false)}>
+              {confirmDialog.cancelLabel ?? 'Отмена'}
+            </Button>
+            <Button
+              variant={confirmDialog.tone === 'danger' ? 'danger' : 'primary'}
+              onClick={() => resolveConfirm(true)}
+            >
+              {confirmDialog.confirmLabel ?? 'Подтвердить'}
+            </Button>
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );

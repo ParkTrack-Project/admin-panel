@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSessionStore } from '@/auth/sessionStore';
+import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type UserProfileResponse, type PartnerMemberResponse, type PartnerResponse } from '@/api/client';
 import { Button, Field, Input, Select } from '@/components/UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
@@ -167,6 +168,7 @@ export default function UsersAdminPage() {
     if (!selectedUser || !editor) return false;
     return JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(userToEditor(selectedUser)));
   }, [selectedUser, editor]);
+  usePendingChanges(hasEditorChanges);
 
   async function loadUsers() {
     setLoading(true);

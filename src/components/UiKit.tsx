@@ -1,7 +1,7 @@
 import { ComponentProps, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 
-export function Button(props: ComponentProps<'button'> & {variant?: 'primary'|'ghost'|'danger'}) {
+export function Button(props: ComponentProps<'button'> & {variant?: 'primary'|'outline'|'ghost'|'danger'}) {
   const { className, variant='primary', ...rest } = props;
   return <button className={clsx('button', variant, className)} {...rest} />;
 }
@@ -17,10 +17,33 @@ export function Textarea(props: ComponentProps<'textarea'>) {
   const { className, ...rest } = props;
   return <textarea className={clsx('input', className)} {...rest} />;
 }
-export function Field({label, children, hint}:{label:string; children:React.ReactNode; hint?:string}) {
+export function Field({ label, children, htmlFor }: {
+  label: string;
+  children: React.ReactNode;
+  hint?: string;
+  htmlFor?: string;
+}) {
   return (
     <div className="col">
-      <div className="small">{label}</div>
+      {htmlFor ? <label className="small" htmlFor={htmlFor}>{label}</label> : <div className="small">{label}</div>}
+      {children}
+    </div>
+  );
+}
+
+export function StatusPill({ tone = 'neutral', children }: {
+  tone?: 'neutral' | 'success' | 'warning' | 'error' | 'info';
+  children: React.ReactNode;
+}) {
+  return <span className={`status-pill status-${tone}`}>{children}</span>;
+}
+
+export function DataState({ tone, children }: {
+  tone: 'loading' | 'empty' | 'error';
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={tone === 'error' ? 'notice error' : 'empty-state'} role={tone === 'error' ? 'alert' : 'status'}>
       {children}
     </div>
   );

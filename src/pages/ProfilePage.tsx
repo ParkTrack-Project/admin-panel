@@ -5,6 +5,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { Button, Field, Input } from '@/components/UiKit';
 import { validateOptionalPhone } from '@/utils/phone';
 import { formatAccessScope, formatGlobalRole, formatPartnerRole } from '@/utils/accessLabels';
+import { usePendingChanges } from '@/router/pendingChanges';
 
 export default function ProfilePage() {
   const user = useSessionStore(s => s.user);
@@ -31,6 +32,7 @@ export default function ProfilePage() {
     profileForm.fullName.trim() !== (user?.full_name ?? '')
     || profileForm.phone.trim() !== (user?.phone ?? '')
   ), [profileForm, user?.full_name, user?.phone]);
+  usePendingChanges(hasProfileChanges || Object.values(passwordForm).some(Boolean));
 
   useEffect(() => {
     if (!user) return;

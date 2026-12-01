@@ -1,135 +1,255 @@
-import { Button, Field, Select } from '@/components/UiKit';
-import { useSessionStore } from '@/auth/sessionStore';
-import { AppRoute, navigate } from '@/router/routes';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { api, type PartnerResponse } from '@/api/client';
-import { useEffect, useMemo, useState } from 'react';
+import { useSessionStore } from '@/auth/sessionStore';
+import { UiIcon } from '@/components/UiIcon';
+import { Select } from '@/components/UiKit';
+import { useFeedbackStore } from '@/feedback/feedbackStore';
+import { readPreference, writePreference } from '@/preferences/localPreferences';
+import { useTheme } from '@/preferences/useTheme';
+import { canAccessRoute, navigationGroups, routeLabel } from '@/router/appNavigation';
+import { confirmPendingChanges } from '@/router/pendingChanges';
+import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
+import { formatGlobalRole } from '@/utils/accessLabels';
+import { PartnerNamesContext, ShellPageInfoContext } from './shellPageInfo';
 
-type NavItem = {
-  route: AppRoute;
-  label: string;
-  permissions?: string[];
-  analyticsAccess?: boolean;
-};
-
-const navItems: NavItem[] = [
-  { route: 'dashboard', label: 'Обзор' },
-  { route: 'cameras', label: 'Камеры', permissions: ['cameras.view'] },
-  { route: 'zones', label: 'Зоны', permissions: ['zones.view'] },
-  { route: 'sources', label: 'Источники', permissions: ['sources.view'] },
-  { route: 'users', label: 'Пользователи', permissions: ['admin.users.view', 'partner_members.view'] },
-  { route: 'partners', label: 'Партнёры', permissions: ['admin.partners.view'] },
-  { route: 'analytics', label: 'Аналитика', analyticsAccess: true },
-  { route: 'profile', label: 'Профиль' }
-];
-
-export function canViewAnalyticsSection(session: ReturnType<typeof useSessionStore.getState>) {
-  const activeMemberships = (session.user?.partner_memberships ?? []).filter(m => m.is_active !== false);
-  return session.isAdmin()
-    || session.hasPermission('admin.analytics.view')
-    || session.hasPermission('analytics.view')
-    || activeMemberships.length > 0;
+function analyticsBreadcrumb(hash: string) {
+  const query = new URLSearchParams(hash.split('?')[1]);
+  const detail = [
+    { view: 'camera', id: 'cameraId', label: 'Камера' },
+    { view: 'zone', id: 'zoneId', label: 'Зона' },
+    { view: 'detection', id: 'detectionRunId', label: 'Детекция' }
+  ].find(item => query.get('view') === item.view);
+  if (!detail) return undefined;
+  const id = query.get(detail.id);
+  return id && /^\d+$/.test(id) ? detail.label + ' #' + id : undefined;
 }
 
-export default function AdminShell({ route, children }: { route: AppRoute; children: React.ReactNode }) {
+function initialsOf(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru').slice(0, 2);
+}
+
+export default function AdminShell({ route, children }: { route: AppRoute; children: ReactNode }) {
   const session = useSessionStore();
-  const canViewPartners = useSessionStore(state => state.hasPermission('admin.partners.view'));
+  const { theme, toggleTheme } = useTheme();
+  const hash = useHashLocation();
+  const [collapsed, setCollapsed] = useState(() => readPreference('sidebar') === 'collapsed');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [partners, setPartners] = useState<PartnerResponse[]>([]);
-  const activeMemberships = (session.user?.partner_memberships ?? []).filter(m => m.is_active !== false);
-  const membershipOptions = activeMemberships.filter(
-    (membership, index, all) => all.findIndex(item => item.partner_id === membership.partner_id) === index
-  );
-  const partnerNameById = useMemo(
-    () => new Map(partners.map(partner => [partner.partner_id, partner.legal_name])),
-    [partners]
-  );
-  const canSwitchPartner = session.isAdmin() || membershipOptions.length > 0;
+  const [partnersLoaded, setPartnersLoaded] = useState(false);
+  const [info, setInfo] = useState<{ detail?: string; count?: number }>({});
+  const profileMenu = useRef<HTMLDetailsElement>(null);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const isAdmin = session.isAdmin();
+  const canListPartners = session.hasPermission('admin.partners.view');
+  const currentPartnerId = session.currentPartnerId;
+  const activeMemberships = session.user?.partner_memberships.filter(membership => membership.is_active !== false) ?? [];
+  const partnerNameById = useMemo(() => new Map(partners.map(p => [p.partner_id, p.legal_name])), [partners]);
+  const partnerOptions = new Map<number, string>();
+  if (isAdmin) {
+    for (const partner of partners) {
+      if (partner.is_active !== false) partnerOptions.set(partner.partner_id, partner.legal_name);
+    }
+  }
+  for (const membership of activeMemberships) {
+    partnerOptions.set(membership.partner_id, partnerNameById.get(membership.partner_id) ?? 'Партнёр #' + membership.partner_id);
+  }
+  if (currentPartnerId !== undefined && !partnerOptions.has(currentPartnerId)) {
+    partnerOptions.set(currentPartnerId, partnerNameById.get(currentPartnerId) ?? 'Партнёр #' + currentPartnerId);
+  }
+  const username = session.user?.full_name || session.user?.email || 'Профиль';
+  const detail = info.detail || (route === 'analytics' ? analyticsBreadcrumb(hash) : undefined);
+  const title = routeLabel(route);
 
   useEffect(() => {
-    let cancelled = false;
+    setMobileOpen(false);
+    if (profileMenu.current) profileMenu.current.open = false;
+  }, [hash]);
 
+  useEffect(() => {
+    if (!canListPartners || partnersLoaded) return;
+    const controller = new AbortController();
     async function loadPartners() {
-      if (!canViewPartners) {
-        setPartners([]);
-        return;
-      }
-
+      const all: PartnerResponse[] = [];
       try {
-        const response = await api.partners.list({ top: 200, offset: 0 });
-        if (!cancelled) {
-          setPartners(response.items);
+        while (true) {
+          const response = await api.partners.list({ top: 100, offset: all.length }, controller.signal);
+          all.push(...response.items);
+          if (!response.items.length || all.length >= response.total) break;
+        }
+        if (!controller.signal.aborted) {
+          setPartners(all);
+          setPartnersLoaded(true);
         }
       } catch {
-        if (!cancelled) {
-          setPartners([]);
-        }
+        // Session memberships still provide the selector when the directory is unavailable.
       }
     }
+    void loadPartners();
+    return () => controller.abort();
+  }, [canListPartners, partnersLoaded, currentPartnerId]);
 
-    loadPartners();
-    return () => {
-      cancelled = true;
-    };
-  }, [canViewPartners]);
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const menu = profileMenu.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed(!collapsed);
+    writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
+  }
+
+  async function followNavigation(event: MouseEvent<HTMLAnchorElement>, destination: AppRoute) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
+    setMobileOpen(false);
+    if (profileMenu.current) profileMenu.current.open = false;
+    navigate(destination);
+    if (mobileOpen) requestAnimationFrame(() => document.getElementById('admin-main')?.focus());
+  }
+
+  async function changePartner(value: string) {
+    const nextPartner = value === 'all' ? undefined : Number(value);
+    if (nextPartner === currentPartnerId || !await confirmPendingChanges()) return;
+    session.setCurrentPartnerId(nextPartner);
+    if (route === 'labeler') navigate('cameras');
+  }
+
+  async function signOut() {
+    if (signingOut || !await confirmPendingChanges()) return;
+    setSigningOut(true);
+    try {
+      await api.auth.logout();
+    } catch (error) {
+      if (!(error && typeof error === 'object' && 'status' in error && error.status === 401)) {
+        useFeedbackStore.getState().warning('Не удалось завершить сессию на сервере.');
+      }
+    } finally {
+      session.logout();
+      navigate('login');
+    }
+  }
 
   return (
-    <div className="admin-app">
-      <aside className="admin-sidebar">
-        <div className="brand-block">
-          <div className="brand-mark"></div>
-          <div>
-            <div className="brand-name">ParkTrack</div>
-            <div className="brand-subtitle">Admin</div>
-          </div>
-        </div>
-
-        <nav className="admin-nav">
-          {navItems
-            .filter(item => {
-              if (item.analyticsAccess) return canViewAnalyticsSection(session);
-              return !item.permissions || item.permissions.some(permission => session.hasPermission(permission));
-            })
-            .map(item => (
-              <button
-                key={item.route}
-                className={`admin-nav-item ${route === item.route ? 'active' : ''}`}
-                onClick={() => navigate(item.route)}
-              >
-                {item.label}
-              </button>
-            ))}
-        </nav>
-      </aside>
+    <div
+      className="admin-app"
+      data-sidebar={collapsed ? 'collapsed' : 'expanded'}
+      data-mobile-nav={mobileOpen ? 'open' : 'closed'}
+      onKeyDown={event => {
+        if (event.key !== 'Escape') return;
+        if (profileMenu.current?.open) {
+          profileMenu.current.open = false;
+          profileMenu.current.querySelector('summary')?.focus();
+        } else if (mobileOpen) {
+          setMobileOpen(false);
+          mobileToggle.current?.focus();
+        }
+      }}
+    >
+      <a className="admin-skip-link" href="#admin-main" onClick={event => {
+        event.preventDefault();
+        document.getElementById('admin-main')?.focus();
+      }}>Перейти к содержимому</a>
 
       <header className="admin-header">
-        <div className="admin-header-left">
-          {canSwitchPartner && (
-            <Field label="Партнёр">
-              <Select
-                value={session.currentPartnerId === undefined ? 'all' : String(session.currentPartnerId)}
-                onChange={e => {
-                  const value = e.target.value;
-                  session.setCurrentPartnerId(value === 'all' ? undefined : Number(value));
-                }}
-              >
-                {session.isAdmin() && <option value="all">Все партнёры</option>}
-                {membershipOptions.map(m => (
-                  <option key={m.partner_id} value={m.partner_id}>
-                    {partnerNameById.get(m.partner_id) ?? `#${m.partner_id}`} · {m.role}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
+        <div className="admin-header-location">
+          <button type="button" className="shell-icon-button shell-desktop-toggle"
+            aria-controls="admin-sidebar" aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'}
+            title={collapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'} onClick={toggleCollapsed}>
+            <UiIcon name="panel-left" />
+          </button>
+          <button ref={mobileToggle} type="button" className="shell-icon-button shell-mobile-toggle"
+            aria-controls="admin-sidebar" aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'}
+            onClick={() => setMobileOpen(!mobileOpen)}>
+            <UiIcon name="menu" />
+          </button>
+          <div className="admin-breadcrumb">
+            {detail ? (
+              <>
+                <a href={routeHref(route)} onClick={event => void followNavigation(event, route)}>{title}</a>
+                <span aria-hidden="true">/</span>
+                <strong title={detail}>{detail}</strong>
+              </>
+            ) : <strong>{title}</strong>}
+            {info.count !== undefined && <span className="admin-route-count" aria-label={'Записей: ' + info.count}>{info.count}</span>}
+          </div>
         </div>
-
-        <div className="admin-header-user">
-          <div className="admin-user-name">{session.user?.full_name || session.user?.email}</div>
-          <Button variant="ghost" onClick={() => session.logout()}>Выйти</Button>
+        <div className="admin-header-actions">
+          {(isAdmin || partnerOptions.size > 0) && (
+            <label className="admin-partner-switch">
+              <span>Партнёр</span>
+              <Select value={currentPartnerId ?? 'all'} aria-label="Партнёр"
+                onChange={event => void changePartner(event.target.value)}>
+                {isAdmin && <option value="all">Все партнёры</option>}
+                {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+              </Select>
+            </label>
+          )}
+          <button type="button" className="shell-icon-button shell-theme-toggle"
+            aria-label={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'}
+            title={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'} onClick={toggleTheme}>
+            <UiIcon name={theme === 'light' ? 'moon' : 'sun'} />
+          </button>
         </div>
       </header>
 
-      <main className={`admin-content admin-content-${route}`}>
-        {children}
+      <aside className="admin-sidebar" id="admin-sidebar">
+        <a className="brand-block" href={routeHref('dashboard')} aria-label="ParkTrack — обзор"
+          onClick={event => void followNavigation(event, 'dashboard')}>
+          <img className="brand-mark" src="/parktrack.png" alt="" width="32" height="32" />
+          <span className="brand-name">ParkTrack</span>
+        </a>
+        <nav className="admin-nav" aria-label="Основная навигация">
+          {navigationGroups.map(group => {
+            const items = group.items.filter(item => canAccessRoute(item.route, session));
+            if (!items.length) return null;
+            return (
+              <div className="admin-nav-group" key={group.label}>
+                <div className="admin-nav-heading">{group.label}</div>
+                {items.map(item => (
+                  <a
+                    className="admin-nav-item" key={item.route} href={routeHref(item.route)}
+                    data-label={item.label} aria-label={item.label}
+                    aria-current={route === item.route ? 'page' : undefined}
+                    onClick={event => void followNavigation(event, item.route)}
+                  >
+                    <UiIcon name={item.icon} />
+                    <span className="admin-nav-label">{item.label}</span>
+                  </a>
+                ))}
+              </div>
+            );
+          })}
+        </nav>
+        <details ref={profileMenu} className="admin-profile">
+          <summary aria-label={'Меню профиля — ' + username} title={username}>
+            <span className="admin-avatar" aria-hidden="true">{initialsOf(username)}</span>
+            <span className="admin-profile-label">
+              <strong>{username}</strong>
+              <span>{formatGlobalRole(session.user?.global_role)}</span>
+            </span>
+            <span className="admin-profile-chevron"><UiIcon name="chevron-down" /></span>
+          </summary>
+          <div className="admin-profile-actions">
+            <a href={routeHref('profile')} onClick={event => void followNavigation(event, 'profile')}>Мой профиль</a>
+            <button type="button" disabled={signingOut} onClick={() => void signOut()}>Выйти</button>
+          </div>
+        </details>
+      </aside>
+
+      <main id="admin-main" tabIndex={-1} className={'admin-content admin-content-' + route}
+        key={(session.user?.user_id ?? '') + ':' + (currentPartnerId ?? 'all')}>
+        <PartnerNamesContext.Provider value={partnerNameById}>
+          <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>
+        </PartnerNamesContext.Provider>
       </main>
     </div>
   );

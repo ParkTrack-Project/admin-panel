@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSessionStore } from '@/auth/sessionStore';
+import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type PartnerMemberResponse, type PartnerResponse, type UserProfileResponse } from '@/api/client';
 import { Button, Field, Input, Select } from '@/components/UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
@@ -181,6 +182,7 @@ export default function PartnersAdminPage() {
     if (!selectedMember || !memberEditor) return false;
     return JSON.stringify(normalizeMemberEditor(memberEditor)) !== JSON.stringify(normalizeMemberEditor(memberToEditor(selectedMember)));
   }, [selectedMember, memberEditor]);
+  usePendingChanges(hasPartnerChanges || hasMemberChanges);
 
   async function loadPartners() {
     setLoading(true);
