@@ -4,6 +4,7 @@ import { ApiRequestError } from '@/api/http';
 import { zonesApi } from '@/api/zones';
 import { Button, DataState, Field, Input, Select, StatusPill } from '@/components/UiKit';
 import { routeHref, routeQuery } from '@/router/routes';
+import { analyticsReturnHref } from '@/router/analyticsViewState';
 import { canAccessRoute } from '@/router/appNavigation';
 import { confirmPendingChanges, usePendingChanges } from '@/router/pendingChanges';
 import { formatZoneLocationType, parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
@@ -214,7 +215,7 @@ function ZoneDetails({ zoneId, registryHref }: { zoneId: string; registryHref: s
                 <h1 style={{ margin: 0 }}>Зона #{selectedZone.id}</h1>
                 <div className="zone-geometry-actions">
                   {canViewCameras && cameraId ? <a href={routeHref('cameras', { cameraId: String(cameraId) })} onClick={followLink}>{cameraName}</a> : <span>{cameraName}</span>}
-                  {canViewAnalytics && <a href={routeHref('analytics', { view: 'zone', zoneId })} onClick={followLink}>Аналитика зоны</a>}
+                  {canViewAnalytics && <a href={analyticsReturnHref(routeQuery().get('fromAnalytics')) ?? routeHref('analytics', { view: 'zone', zoneId })} onClick={followLink}>Аналитика зоны</a>}
                 </div>
               </div>
               <StatusPill tone={selectedZone.is_active === false ? 'neutral' : 'success'}>{selectedZone.is_active === false ? 'Отключена' : 'Активна'}</StatusPill>

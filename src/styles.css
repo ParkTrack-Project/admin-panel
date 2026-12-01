@@ -78,6 +78,56 @@ body { background: var(--bg); color: var(--text); font-family: Inter, system-ui,
   gap: 18px;
 }
 
+.analytics-section-tabs, .analytics-filter-fields, .analytics-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.analytics-section-tabs button {
+  min-height: 40px;
+  padding: var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.analytics-section-tabs button[aria-selected='true'] { border-bottom-color: var(--link); color: var(--link); }
+.analytics-page .analytics-filter-bar { background: var(--panel); box-shadow: var(--shadow); }
+.analytics-filter-fields > .select { width: auto; max-width: 100%; }
+.analytics-filter-chips:empty { display: none; }
+.analytics-filter-chips .button { height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.analytics-filter-disclosure { position: relative; }
+.analytics-filter-disclosure summary { list-style: none; cursor: pointer; }
+.analytics-filter-disclosure summary::-webkit-details-marker { display: none; }
+.analytics-filter-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  width: min(290px, calc(100vw - 2rem));
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.analytics-filter-menu input { min-width: 0; }
+.analytics-filter-menu label { min-height: 28px; }
+.analytics-result-title { margin: 0; }
+.chart-legend .forecast-legend-line { height: 0; border-top: 2px dashed currentColor; border-radius: 0; }
+@media (max-width: 720px) {
+  .analytics-filter-bar { max-height: 48dvh; overflow: auto; }
+  .analytics-filter-disclosure[open] { flex: 1 1 100%; }
+  .analytics-filter-menu { position: static; width: 100%; margin-top: var(--space-1); box-shadow: none; }
+  .analytics-page .analytics-chart svg { min-height: 0; }
+}
+
 .analytics-filters {
   display: grid;
   gap: 16px;

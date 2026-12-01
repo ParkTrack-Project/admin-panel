@@ -4,6 +4,7 @@ import { api, Camera, CameraSnapshot, CreateCameraRequest } from '@/api/client';
 import { Button, Field, Input, Select, Textarea } from './UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from './BulkActionBar';
 import { navigate, routeHref, routeQuery } from '@/router/routes';
+import { analyticsReturnHref } from '@/router/analyticsViewState';
 import { cameraHasCoordinates, freshnessLimit } from '@/dashboard/overview';
 import { listAllZones } from '@/api/zones';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
@@ -318,6 +319,7 @@ export default function CamerasPage() {
   const canEditCamera = useSessionStore(state => state.hasPermission('cameras.update'));
   const canDeleteCamera = useSessionStore(state => state.hasPermission('cameras.delete'));
   const query = routeQuery();
+  const backToAnalytics = analyticsReturnHref(query.get('fromAnalytics'));
   const requestedCamera = useRef(Number(query.get('cameraId')) || undefined);
   const [withoutCoordinates, setWithoutCoordinates] = useState(query.get('attention') === 'coordinates');
   const [cameras, setCameras] = useState<Camera[]>([]);
@@ -882,6 +884,7 @@ export default function CamerasPage() {
               <div>
                 <h2 style={{ margin: 0 }}>{selectedCamera.title}</h2>
                 <div className="small">ID: {selectedCamera.camera_id}</div>
+                {backToAnalytics && <a href={backToAnalytics}>← К аналитике</a>}
               </div>
               <span className={`status-pill ${selectedCamera.is_active === false ? 'paused' : 'active'}`}>
                 {selectedCamera.is_active === false ? 'Неактивна' : 'Активна'}
