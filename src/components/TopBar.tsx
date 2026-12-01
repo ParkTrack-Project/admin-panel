@@ -4,6 +4,7 @@ import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, FilePicker } from './UiKit';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { navigate } from '@/router/routes';
+import { confirmPendingChanges } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import type { CameraSnapshotMode } from '@/api/cameras';
 import {
@@ -13,7 +14,7 @@ import {
   defaultCameraSnapshotMode
 } from './CameraSnapshotModeSelector';
 
-export default function TopBar() {
+export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
   const { apiBase, token, cameraId, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore();
   const sessionAccessToken = useSessionStore(state => state.accessToken);
   const canViewStoredSnapshots = useSessionStore(state => state.hasPermission('analytics.view'));
@@ -195,9 +196,14 @@ export default function TopBar() {
 
   const isLabeler = viewMode === 'labeler';
 
-  function backToOrigin() {
+  async function backToOrigin() {
+    if (!await confirmPendingChanges()) return;
     setImage(undefined);
     clearSnapshotCache();
+    if (returnHref) {
+      window.location.hash = returnHref;
+      return;
+    }
     if (labelerReturnRoute === 'zones') {
       navigate('zones');
       return;

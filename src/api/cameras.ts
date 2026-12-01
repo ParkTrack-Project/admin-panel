@@ -89,16 +89,17 @@ export type CameraSnapshotMode = 'latest' | 'detection' | 'annotated';
 
 async function getStoredCameraSnapshot(
   cameraId: number,
-  mode: Extract<CameraSnapshotMode, 'detection' | 'annotated'>
+  mode: Extract<CameraSnapshotMode, 'detection' | 'annotated'>,
+  signal?: AbortSignal
 ): Promise<CameraSnapshot> {
-  const response = await analyticsApi.cameraDetections(cameraId, { limit: 1 });
+  const response = await analyticsApi.cameraDetections(cameraId, { limit: 1 }, signal);
   const latestDetection = response.items[0];
 
   if (!latestDetection) {
     throw new ApiRequestError('Для камеры пока нет сохранённых распознаваний.', 404);
   }
 
-  const detection = await analyticsApi.detection(latestDetection.detection_run_id);
+  const detection = await analyticsApi.detection(latestDetection.detection_run_id, signal);
   const annotatedUrl = detection.annotated_snapshot_url?.trim();
   const rawUrl = detection.raw_snapshot_url?.trim();
   const imageUrl = mode === 'annotated' ? annotatedUrl : rawUrl;
@@ -148,8 +149,8 @@ export const camerasApi = {
     return request<CameraMapItem[]>('GET', `/cameras${cameraListQuery({ ...filters, view: 'map' })}`);
   },
 
-  async get(cameraId: number) {
-    return request<Camera>('GET', `/cameras/${encodeURIComponent(cameraId)}`);
+  async get(cameraId: number, signal?: AbortSignal) {
+    return request<Camera>('GET', `/cameras/${encodeURIComponent(cameraId)}`, undefined, signal);
   },
 
   async create(data: CreateCameraRequest) {
@@ -168,13 +169,13 @@ export const camerasApi = {
     return request<CamerasNextResponse>('GET', '/cameras/next');
   },
 
-  async getSnapshot(cameraId: number, mode: CameraSnapshotMode = 'latest'): Promise<CameraSnapshot> {
+  async getSnapshot(cameraId: number, mode: CameraSnapshotMode = 'latest', signal?: AbortSignal): Promise<CameraSnapshot> {
     if (mode !== 'latest') {
-      return getStoredCameraSnapshot(cameraId, mode);
+      return getStoredCameraSnapshot(cameraId, mode, signal);
     }
 
     const { blob, headers } = await requestBlob(
-      `/admin/cameras/${encodeURIComponent(cameraId)}/snapshot`
+      `/admin/cameras/${encodeURIComponent(cameraId)}/snapshot`, signal
     );
     return {
       image_url: URL.createObjectURL(blob),

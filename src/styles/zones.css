@@ -42,6 +42,20 @@
 .zone-pagination .ui-icon { width: 20px; height: 20px; }
 .zone-page-number { display: inline-flex; align-items: center; gap: var(--space-2); }
 .zone-detail-panel { overflow-wrap: anywhere; }
+.zone-detail-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.zone-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); }
+.zone-preview { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.zone-preview h3 { margin: 0; }
+.zone-preview a { justify-self: start; }
+.zone-preview-frame, .zone-preview-map { position: relative; }
+.zone-preview-frame img { display: block; width: 100%; height: auto; }
+.zone-preview-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zone-preview-frame polygon { fill: #11a66b60; stroke: #c4ffdd; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.zone-readonly-map, .zone-preview-placeholder { min-height: 180px; height: 240px; }
+.zone-preview-placeholder { display: grid; place-items: center; background: var(--surface-muted, var(--panel)); }
+.zone-preview-map .zone-preview-placeholder { position: absolute; inset: 0; }
+.zone-schematic { height: 80%; width: 80%; }
+.zone-schematic polygon { fill: #11a66b60; stroke: var(--link); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
 .zone-create-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
 .zone-create-tabs button {
@@ -80,3 +94,5 @@
 }
 .zone-create-map { min-height: 300px; height: min(52vh, 560px); overflow: hidden; border-radius: var(--radius-control); }
 .zone-create-map .yandex-map-host { height: 100%; }
+.zone-coordinate-entry summary { width: fit-content; padding-block: var(--space-2); cursor: pointer; }
+.zone-coordinate-form { flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { camerasApi, type Camera } from '@/api/cameras';
 import { listAllZones, zonesApi } from '@/api/zones';
 import { useSessionStore } from '@/auth/sessionStore';
@@ -6,6 +6,7 @@ import { BulkSelectionCheckbox } from '@/components/BulkActionBar';
 import { Button, Input, Select, StatusPill } from '@/components/UiKit';
 import { UiIcon } from '@/components/UiIcon';
 import { freshnessLimit } from '@/dashboard/overview';
+import { zoneGeometry } from '@/geometry/zoneGeometry';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import { routeHref } from '@/router/routes';
@@ -31,6 +32,11 @@ const columns = [
   { key: 'status', label: 'Состояние' }
 ] as const;
 type Column = typeof columns[number]['key'];
+type RegistryView = {
+  search: string; filters: Filters; sort: string; hidden: Column[]; page: number; pageSize: number;
+  scrollTop: number; scrollLeft: number;
+};
+const registryViews = new Map<string, RegistryView>();
 
 const GEOMETRY_LABELS = { complete: 'Кадр и карта', frame: 'Только кадр', map: 'Только карта', empty: '—' };
 const pageSizes = [10, 25, 50, 100, 200];
@@ -38,11 +44,7 @@ const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
 function zoneFacts(zone: ParkingZone, now: number) {
-  const image = zone.image_polygon ?? zone.image_quad;
-  const hasFrame = new Set(image.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-    .map(point => `${point.x},${point.y}`)).size === 4;
-  const hasMap = new Set(zone.points.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude))
-    .map(point => `${point.latitude},${point.longitude}`)).size === 4;
+  const { frame: hasFrame, map: hasMap } = zoneGeometry(zone);
   const observedAt = Date.parse(zone.occupancy_updated_at ?? '');
   return {
     status: zone.is_active === false ? 'inactive' : 'active',
@@ -69,6 +71,11 @@ function searchRank(zone: ParkingZone, cameraName: string, query: string) {
 
 export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
   const partnerId = useSessionStore(state => state.currentPartnerId);
+  const userId = useSessionStore(state => state.user?.user_id);
+  const canViewCameras = useSessionStore(state => state.hasPermission('cameras.view'));
+  const registryHref = window.location.hash;
+  const registryKey = JSON.stringify([userId, partnerId, registryHref]);
+  const savedView = registryViews.get(registryKey);
   const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const canEdit = useSessionStore(state => state.hasPermission('zones.update'));
   const canDelete = useSessionStore(state => state.hasPermission('zones.delete'));
@@ -79,18 +86,48 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [cameraError, setCameraError] = useState(false);
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState<Filters>(() => ({
+  const [search, setSearch] = useState(savedView?.search ?? '');
+  const [filters, setFilters] = useState<Filters>(() => savedView?.filters ?? ({
     status: query.get('status') === 'inactive' ? 'inactive' : undefined,
     freshness: query.get('attention') === 'fresh' ? 'fresh' : undefined
   }));
-  const [sort, setSort] = useState('relevance');
-  const [hidden, setHidden] = useState<Column[]>([]);
+  const [sort, setSort] = useState(savedView?.sort ?? 'relevance');
+  const [hidden, setHidden] = useState<Column[]>(savedView?.hidden ?? []);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [page, setPage] = useState(savedView?.page ?? 1);
+  const [pageSize, setPageSize] = useState(savedView?.pageSize ?? 25);
   const [refresh, setRefresh] = useState(0);
   const columnMenu = useRef<HTMLDetailsElement>(null);
+  const tableScroll = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const previous = registryViews.get(registryKey);
+    registryViews.set(registryKey, { search, filters, sort, hidden, page, pageSize,
+      scrollTop: previous?.scrollTop ?? 0, scrollLeft: previous?.scrollLeft ?? 0 });
+  }, [registryKey, search, filters, sort, hidden, page, pageSize]);
+
+  useLayoutEffect(() => {
+    if (loading) return;
+    const main = document.getElementById('admin-main');
+    const table = tableScroll.current;
+    const view = registryViews.get(registryKey);
+    if (!main || !table || !view) return;
+    main.scrollTop = view.scrollTop;
+    table.scrollLeft = view.scrollLeft;
+    function recordScroll() {
+      const current = registryViews.get(registryKey);
+      if (main && table && current) {
+        current.scrollTop = main.scrollTop;
+        current.scrollLeft = table.scrollLeft;
+      }
+    }
+    main.addEventListener('scroll', recordScroll);
+    table.addEventListener('scroll', recordScroll);
+    return () => {
+      main.removeEventListener('scroll', recordScroll);
+      table.removeEventListener('scroll', recordScroll);
+    };
+  }, [registryKey, loading]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,13 +141,13 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
-    camerasApi.list({ partner_id: partnerId }, controller.signal).then(data => {
+    if (canViewCameras) camerasApi.list({ partner_id: partnerId }, controller.signal).then(data => {
       if (!controller.signal.aborted) setCameras(data);
     }).catch(() => {
       if (!controller.signal.aborted) setCameraError(true);
     });
     return () => controller.abort();
-  }, [partnerId, refresh]);
+  }, [partnerId, refresh, canViewCameras]);
 
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
@@ -245,7 +282,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
       {error && <div className="notice error" role="alert">{error} <Button variant="ghost" disabled={loading || busy}
         onClick={() => setRefresh(value => value + 1)}>Обновить</Button></div>}
       <div className="registry-panel">
-        <div className="registry-table-scroll">
+        <div className="registry-table-scroll" ref={tableScroll}>
           <table className="registry-table zone-table" aria-label="Парковочные зоны" aria-busy={loading || busy}>
             <thead>
               <tr className={hasSelection ? 'zone-selection-header' : undefined}>
@@ -269,9 +306,11 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
             <tbody>
               {pageRows.map(row => {
                 const id = String(row.zone.id);
-                const href = routeHref('zones', { zoneId: id });
+                const href = routeHref('zones', { zoneId: id, ...(registryHref !== routeHref('zones') && { from: registryHref }) });
+                const cameraLabel = row.cameraName ? `${row.cameraName} · #${row.zone.camera_id}` : `#${row.zone.camera_id}`;
                 const cells = {
-                  camera: row.cameraName ? `${row.cameraName} · #${row.zone.camera_id}` : `#${row.zone.camera_id}`,
+                  camera: canViewCameras ? <a href={routeHref('cameras', { cameraId: String(row.zone.camera_id) })}
+                    onClick={event => event.stopPropagation()}>{cameraLabel}</a> : cameraLabel,
                   occupancy: `${row.zone.occupied ?? '—'} из ${row.zone.capacity}`,
                   geometry: GEOMETRY_LABELS[row.geometry],
                   freshness: Number.isFinite(row.observedAt) ? <time dateTime={new Date(row.observedAt).toISOString()}
@@ -300,7 +339,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
                 </tr>;
               })}
               {!pageRows.length && <tr><td colSpan={colSpan}><div className="empty-state" role="status">
-                {loading ? 'Загрузка зон…' : 'Зоны не найдены.'}
+                {loading ? 'Загрузка зон…' : error ? 'Список зон недоступен.' : zones.length ? 'По заданным условиям зоны не найдены.' : 'Зон пока нет.'}
               </div></td></tr>}
             </tbody>
           </table>

@@ -291,7 +291,7 @@ export function YandexZoneGeometryMap({
   );
 }
 
-export default function ZoneMapSelector() {
+export default function ZoneMapSelector({ returnHref }: { returnHref?: string } = {}) {
   const notifySuccess = useFeedbackStore(state => state.success);
   const notifyError = useFeedbackStore(state => state.error);
   const notifyInfo = useFeedbackStore(state => state.info);
@@ -448,6 +448,7 @@ export default function ZoneMapSelector() {
   return (
     <>
       <div className="sidebar">
+        {returnHref && <a href={returnHref}>← К зоне</a>}
         <h4>Отметить зону на карте</h4>
         {!zone && <div className="small">Сначала выберите зону в списке.</div>}
         {zone && (

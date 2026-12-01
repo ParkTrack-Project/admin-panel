@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { api } from '@/api/client';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { camerasApi, type Camera } from '@/api/cameras';
+import { ApiRequestError } from '@/api/http';
 import { zonesApi } from '@/api/zones';
-import { Button, Field, Input, Select } from '@/components/UiKit';
-import { useStore } from '@/store/useStore';
-import { navigate, routeHref, routeQuery } from '@/router/routes';
+import { Button, DataState, Field, Input, Select, StatusPill } from '@/components/UiKit';
+import { routeHref, routeQuery } from '@/router/routes';
+import { canAccessRoute } from '@/router/appNavigation';
 import { confirmPendingChanges, usePendingChanges } from '@/router/pendingChanges';
 import { formatZoneLocationType, parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -11,6 +12,7 @@ import { useSessionStore } from '@/auth/sessionStore';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import ZonesRegistry from './ZonesRegistry';
 import ZoneCreatePage from './ZoneCreatePage';
+import ZoneGeometryPreviews from './ZoneGeometryPreviews';
 import '@/styles/zones.css';
 
 type ZoneEditorState = {
@@ -24,25 +26,13 @@ type ZoneEditorState = {
 };
 
 function formatDate(dateStr?: string) {
-  if (!dateStr) return '—';
-  try {
-    return new Date(dateStr).toLocaleString('ru-RU');
-  } catch {
-    return dateStr;
-  }
+  const value = Date.parse(dateStr ?? '');
+  return Number.isFinite(value) ? <time dateTime={dateStr}>{new Date(value).toLocaleString('ru-RU')}</time> : '—';
 }
 
-function polygonSummary(zone: ParkingZone) {
-  const imagePolygon = zone.image_polygon ?? zone.image_quad;
-  const imageVertices = new Set(imagePolygon.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-    .map(point => `${point.x},${point.y}`)).size;
-  const geoVertices = new Set(zone.points.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude))
-    .map(point => `${point.latitude},${point.longitude}`)).size;
-  return {
-    imageVertices: imageVertices > 1 ? imageVertices : 0,
-    geoVertices
-  };
-}
+const zoneTypes: Record<ParkingZone['zone_type'], string> = {
+  standard: 'Стандартная', parallel: 'Параллельная', disabled: 'Для людей с инвалидностью'
+};
 
 function zoneToEditor(zone: ParkingZone): ZoneEditorState {
   return {
@@ -72,101 +62,104 @@ export default function ZonesAdminPage() {
   const query = routeQuery();
   if (query.has('create')) return <ZoneCreatePage />;
   const zoneId = query.get('zoneId');
-  return zoneId ? <ZoneDetails zoneId={zoneId} /> : <ZonesRegistry query={query} />;
+  const from = query.get('from');
+  const registryHref = from?.startsWith('#/zones?') && !routeQuery(from).has('zoneId') && !routeQuery(from).has('create')
+    ? from : routeHref('zones');
+  return zoneId ? <ZoneDetails zoneId={zoneId} registryHref={registryHref} /> : <ZonesRegistry query={query} />;
 }
 
-function ZoneDetails({ zoneId }: { zoneId: string }) {
-  const store = useStore();
+function ZoneDetails({ zoneId, registryHref }: { zoneId: string; registryHref: string }) {
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const canEdit = useSessionStore(state => state.hasPermission('zones.update'));
   const canDelete = useSessionStore(state => state.hasPermission('zones.delete'));
+  const canViewCameras = useSessionStore(state => canAccessRoute('cameras', state));
+  const canViewAnalytics = useSessionStore(state => canAccessRoute('analytics', state));
   const [selectedZone, setSelectedZone] = useState<ParkingZone>();
+  const [camera, setCamera] = useState<Camera>();
   const [editor, setEditor] = useState<ZoneEditorState>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [loadError, setLoadError] = useState<{ message: string; retryable: boolean }>();
+  const [retry, setRetry] = useState(0);
+  const saving = useRef(false);
+  const cameraId = selectedZone?.camera_id;
   useShellPageInfo({ detail: `Зона #${zoneId}` });
 
   useEffect(() => {
-    let current = true;
-    api.getZone(zoneId).then(zone => {
-      if (!current) return;
-      if (currentPartnerId !== undefined && zone.partner_id !== currentPartnerId) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(undefined);
+    zonesApi.get(zoneId, controller.signal).then(zone => {
+      if (controller.signal.aborted) return;
+      if (currentPartnerId !== undefined && zone.partner_id !== currentPartnerId) {
+        setLoadError({ message: 'Зона недоступна в выбранной организации.', retryable: false });
+        return;
+      }
       setSelectedZone(zone);
       setEditor(zoneToEditor(zone));
     }).catch(err => {
-      if (current) setError(String(err?.message || err));
+      if (controller.signal.aborted) return;
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      if (status === 403) setLoadError({ message: 'Недостаточно прав для просмотра зоны.', retryable: false });
+      else if (status === 404) setLoadError({ message: 'Зона не найдена.', retryable: false });
+      else setLoadError({ message: 'Не удалось загрузить зону.', retryable: true });
     }).finally(() => {
-      if (current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     });
-    return () => { current = false; };
-  }, [zoneId, currentPartnerId]);
+    return () => controller.abort();
+  }, [zoneId, currentPartnerId, retry]);
+
+  useEffect(() => {
+    if (!cameraId || !canViewCameras) return;
+    const controller = new AbortController();
+    camerasApi.get(cameraId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setCamera(result);
+    }).catch(() => {
+      // The camera ID still identifies the linked object if its name is unavailable.
+    });
+    return () => controller.abort();
+  }, [cameraId, canViewCameras]);
 
   const hasEditorChanges = Boolean(selectedZone && editor &&
     JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(zoneToEditor(selectedZone))));
   usePendingChanges(hasEditorChanges);
 
-  async function prepareZoneWorkspace(zone: ParkingZone) {
-    store.setLabelerReturnRoute('zones');
-    store.setCamera(String(zone.camera_id));
-    store.selectZone(zone.id);
-    await Promise.all([
-      store.loadCameraMeta(zone.camera_id),
-      store.loadZones()
-    ]);
-  }
-
-  async function openZoneImageGeometry(zone: ParkingZone) {
-    setError(undefined);
-    try {
-      await prepareZoneWorkspace(zone);
-      store.setTool('editZone');
-      store.setViewMode('labeler');
-      navigate('labeler');
-    } catch (err: any) {
-      setError(`Не удалось открыть геометрию зоны: ${String(err?.message || err)}`);
-    }
-  }
-
-  async function openZoneMapGeometry(zone: ParkingZone) {
-    setError(undefined);
-    try {
-      await prepareZoneWorkspace(zone);
-      store.setTool('select');
-      navigate('labeler');
-      window.setTimeout(() => {
-        store.setViewMode('zoneMapSelector');
-      }, 0);
-    } catch (err: any) {
-      setError(`Не удалось открыть карту зоны: ${String(err?.message || err)}`);
-    }
+  async function followLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const href = event.currentTarget.hash;
+    if (!saving.current && await confirmPendingChanges()) window.location.hash = href;
   }
 
   async function onSaveZone() {
-    if (!selectedZone || !editor || busy || !canEdit) return;
+    if (!selectedZone || !editor || saving.current || !canEdit) return;
+    const previous = normalizeEditor(zoneToEditor(selectedZone));
+    const draft = normalizeEditor(editor);
     const capacity = Number(editor.capacity);
     const pay = Number(editor.pay);
-    if (!editor.capacity.trim() || !Number.isSafeInteger(capacity) || capacity < 1) {
+    if (draft.capacity !== previous.capacity && (!draft.capacity || !Number.isSafeInteger(capacity) || capacity < 1)) {
       setError('Вместимость зоны должна быть целым числом не меньше 1.');
       return;
     }
-    if (!editor.pay.trim() || !Number.isSafeInteger(pay) || pay < 0) {
+    if (draft.pay !== previous.pay && (!draft.pay || !Number.isSafeInteger(pay) || pay < 0)) {
       setError('Цена зоны должна быть целым неотрицательным числом.');
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(undefined);
     try {
       const updated = await zonesApi.update(selectedZone.id, {
-        zone_type: editor.zoneType,
-        capacity,
-        pay,
-        location_type: parseZoneLocationType(editor.locationType),
-        is_active: editor.isActive,
-        is_private: editor.isPrivate,
-        is_accessible: editor.isAccessible
+        zone_type: draft.zoneType !== previous.zoneType ? draft.zoneType : undefined,
+        capacity: draft.capacity !== previous.capacity ? capacity : undefined,
+        pay: draft.pay !== previous.pay ? pay : undefined,
+        location_type: draft.locationType !== previous.locationType ? parseZoneLocationType(draft.locationType) : undefined,
+        is_active: draft.isActive !== previous.isActive ? draft.isActive : undefined,
+        is_private: draft.isPrivate !== previous.isPrivate ? draft.isPrivate : undefined,
+        is_accessible: draft.isAccessible !== previous.isAccessible ? draft.isAccessible : undefined
       });
       setSelectedZone(updated);
       setEditor(zoneToEditor(updated));
@@ -174,12 +167,13 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
     } catch (err) {
       setError(String(err instanceof Error ? err.message : err));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
   async function onDeleteZone() {
-    if (!selectedZone || busy || !canDelete) return;
+    if (!selectedZone || saving.current || !canDelete) return;
     if (!await confirmAction({
       title: 'Удалить зону?',
       message: `Зона #${selectedZone.id} будет удалена. Это действие нельзя отменить.`,
@@ -187,44 +181,53 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
       cancelLabel: 'Отмена',
       tone: 'danger'
     })) return;
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     try {
-      await api.deleteZone(selectedZone.id);
+      await zonesApi.delete(selectedZone.id);
       notifySuccess(`Зона #${selectedZone.id} удалена.`);
-      navigate('zones');
+      window.location.hash = registryHref;
     } catch (err) {
       setError(String(err instanceof Error ? err.message : err));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
-  if (loading) return <div className="empty-state">Загрузка зоны…</div>;
+  const cameraName = camera?.title?.trim() || (cameraId ? `Камера #${cameraId}` : '—');
+  const linkToEditor = (mode: 'frame' | 'map', label: string) => canEdit && <a href={routeHref('labeler', {
+    zoneId, geometry: mode, ...(registryHref !== routeHref('zones') && { from: registryHref })
+  })} onClick={followLink}>{label}</a>;
   return (
     <section className="page-stack">
-      <div><a href={routeHref('zones')} onClick={async event => {
-        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-        event.preventDefault();
-        if (await confirmPendingChanges()) navigate('zones');
-      }}>← К списку зон</a></div>
+      <div><a href={registryHref} onClick={followLink}>← К списку зон</a></div>
+      {loading && <DataState tone="loading">Загрузка зоны…</DataState>}
+      {loadError && <DataState tone={loadError.retryable ? 'error' : 'empty'}>{loadError.message}{' '}
+        {loadError.retryable && <Button variant="ghost" onClick={() => setRetry(value => value + 1)}>Повторить</Button>}
+      </DataState>}
       {error && <div className="notice error" role="alert">{error}</div>}
-      <div className="section-panel zone-detail-panel">
-        {selectedZone ? (
-          <>
+      {selectedZone && <div className="section-panel zone-detail-panel">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <h2 style={{ margin: 0 }}>Зона #{selectedZone.id}</h2>
-                <div className="small">Камера: {selectedZone.camera_id}</div>
+                <h1 style={{ margin: 0 }}>Зона #{selectedZone.id}</h1>
+                <div className="zone-geometry-actions">
+                  {canViewCameras && cameraId ? <a href={routeHref('cameras', { cameraId: String(cameraId) })} onClick={followLink}>{cameraName}</a> : <span>{cameraName}</span>}
+                  {canViewAnalytics && <a href={routeHref('analytics', { view: 'zone', zoneId })} onClick={followLink}>Аналитика зоны</a>}
+                </div>
               </div>
-              <span className={`status-pill ${selectedZone.is_active === false ? 'paused' : 'active'}`}>
-                {selectedZone.is_active === false ? 'Неактивна' : 'Активна'}
-              </span>
+              <StatusPill tone={selectedZone.is_active === false ? 'neutral' : 'success'}>{selectedZone.is_active === false ? 'Отключена' : 'Активна'}</StatusPill>
             </div>
 
             <div className="details-grid zone-details-grid">
               <div className="detail-card">
                 <div className="metric-label">Тип</div>
-                <div className="detail-value">{selectedZone.zone_type}</div>
+                <div className="detail-value">{zoneTypes[selectedZone.zone_type] ?? selectedZone.zone_type}</div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Занято</div>
+                <div className="detail-value">{selectedZone.occupied ?? '—'}</div>
               </div>
               <div className="detail-card">
                 <div className="metric-label">Вместимость</div>
@@ -244,7 +247,7 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
 
             <div className="details-grid zone-meta-grid">
               <div className="detail-card">
-                <div className="metric-label">Confidence</div>
+                <div className="metric-label">Уверенность распознавания</div>
                 <div className="detail-value">
                   {typeof selectedZone.confidence === 'number'
                     ? `${selectedZone.confidence.toFixed(2)}${selectedZone.confidence_level ? ` (${selectedZone.confidence_level})` : ''}`
@@ -264,39 +267,33 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
             </div>
 
             <div className="zone-geometry-summary">
-              <div className="small">Вершины на изображении: {polygonSummary(selectedZone).imageVertices}</div>
-              <div className="small">Вершины на карте: {polygonSummary(selectedZone).geoVertices}</div>
               <div className="small">Создано: {formatDate(selectedZone.created_at)}</div>
               <div className="small">Обновлено: {formatDate(selectedZone.updated_at)}</div>
-              <div className="small">Данные занятости: {formatDate(selectedZone.occupancy_updated_at)}</div>
+              <div className="small">Время наблюдения занятости: {formatDate(selectedZone.occupancy_updated_at)}</div>
             </div>
 
-            {canEdit && <div className="zone-geometry-actions">
-              <Button onClick={() => openZoneImageGeometry(selectedZone)}>
-                Редактировать полигон
-              </Button>
-              <Button variant="ghost" onClick={() => openZoneMapGeometry(selectedZone)}>
-                Геометрия на карте
-              </Button>
-            </div>}
+            <ZoneGeometryPreviews zone={selectedZone} camera={camera}
+              frameLink={linkToEditor('frame', 'Редактировать контур на кадре')} mapLink={linkToEditor('map', 'Редактировать геометрию на карте')} />
 
             {canEdit && editor && (
-              <div className="zone-settings-grid">
-                <Field label="Тип зоны">
+              <fieldset className="zone-settings-grid zone-detail-fields" disabled={busy}>
+                <Field label="Тип зоны" htmlFor="zone-detail-type">
                   <Select
+                    id="zone-detail-type"
                     value={editor.zoneType}
                     onChange={e => {
                       setError(undefined);
                       setEditor(prev => prev ? ({ ...prev, zoneType: e.target.value as ParkingZone['zone_type'] }) : prev);
                     }}
                   >
-                    <option value="standard">standard</option>
-                    <option value="parallel">parallel</option>
-                    <option value="disabled">disabled</option>
+                    <option value="standard">{zoneTypes.standard}</option>
+                    <option value="parallel">{zoneTypes.parallel}</option>
+                    {selectedZone.zone_type === 'disabled' && <option value="disabled">{zoneTypes.disabled}</option>}
                   </Select>
                 </Field>
-                <Field label="Вместимость">
+                <Field label="Вместимость" htmlFor="zone-detail-capacity">
                   <Input
+                    id="zone-detail-capacity"
                     type="number"
                     min={1}
                     value={editor.capacity}
@@ -306,8 +303,9 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
                     }}
                   />
                 </Field>
-                <Field label="Цена">
+                <Field label="Цена" htmlFor="zone-detail-pay">
                   <Input
+                    id="zone-detail-pay"
                     type="number"
                     min={0}
                     value={editor.pay}
@@ -317,8 +315,9 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
                     }}
                   />
                 </Field>
-                <Field label="Тип расположения">
+                <Field label="Тип расположения" htmlFor="zone-detail-location">
                   <Select
+                    id="zone-detail-location"
                     value={editor.locationType}
                     onChange={e => {
                       setError(undefined);
@@ -368,7 +367,7 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
                     </label>
                   </div>
                 </Field>
-              </div>
+              </fieldset>
             )}
 
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -377,11 +376,7 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
               </Button>}
               {canDelete && <Button variant="danger" onClick={onDeleteZone} disabled={busy}>Удалить зону</Button>}
             </div>
-          </>
-        ) : (
-          <div className="empty-state">Зона не найдена.</div>
-        )}
-      </div>
+      </div>}
     </section>
   );
 }

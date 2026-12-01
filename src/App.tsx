@@ -15,7 +15,8 @@ import ProfilePage from '@/pages/ProfilePage';
 import SourcesPage from '@/pages/SourcesPage';
 import UsersAdminPage from '@/pages/UsersAdminPage';
 import ZonesAdminPage from '@/pages/ZonesAdminPage';
-import { AppRoute, routeFromHash, useHashLocation } from '@/router/routes';
+import LinkedZoneWorkspace from '@/pages/LinkedZoneWorkspace';
+import { AppRoute, routeFromHash, routeQuery, useHashLocation } from '@/router/routes';
 import { useSessionStore } from '@/auth/sessionStore';
 import { api, apiConfig } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
@@ -126,10 +127,10 @@ export default function App() {
   }, [route, viewMode, setViewMode]);
 
   useEffect(() => {
-    if (route === 'labeler' && !useStore.getState().cameraId) {
+    if (route === 'labeler' && !routeQuery(hash).get('zoneId') && !useStore.getState().cameraId) {
       navigate('cameras');
     }
-  }, [route]);
+  }, [route, hash]);
 
   let content: React.ReactNode;
 
@@ -203,29 +204,38 @@ function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
     );
   }
   if (route === 'labeler') {
-    if (viewMode === 'cameraMapSelector') {
-      return (
-        <div className="legacy-map-grid">
-          <CameraMapSelector />
-        </div>
-      );
-    }
-    if (viewMode === 'zoneMapSelector') {
-      return (
-        <div className="legacy-map-grid">
-          <ZoneMapSelector />
-        </div>
-      );
-    }
+    const query = routeQuery(hash);
+    const zoneId = query.get('zoneId');
+    if (zoneId) return <LinkedZoneWorkspace key={hash} zoneId={zoneId} geometry={query.get('geometry') === 'map' ? 'map' : 'frame'} from={query.get('from')}>
+      {returnHref => renderLabeler(viewMode, returnHref)}
+    </LinkedZoneWorkspace>;
+    return renderLabeler(viewMode);
+  }
 
+  return <DashboardPage />;
+}
+
+function renderLabeler(viewMode: ViewMode, returnHref?: string) {
+  if (viewMode === 'cameraMapSelector') {
     return (
-      <div className="legacy-labeler-grid">
-        <TopBar />
-        <Sidebar />
-        <ImageViewport />
+      <div className="legacy-map-grid">
+        <CameraMapSelector />
+      </div>
+    );
+  }
+  if (viewMode === 'zoneMapSelector') {
+    return (
+      <div className="legacy-map-grid">
+        <ZoneMapSelector returnHref={returnHref} />
       </div>
     );
   }
 
-  return <DashboardPage />;
+  return (
+    <div className="legacy-labeler-grid">
+      <TopBar returnHref={returnHref} />
+      <Sidebar />
+      <ImageViewport />
+    </div>
+  );
 }
