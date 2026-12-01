@@ -25,8 +25,13 @@ export function routeFromHash(hash = window.location.hash): AppRoute {
   return routeSet.has(raw) ? raw as AppRoute : 'dashboard';
 }
 
-export function routeHref(route: AppRoute) {
-  return route === 'dashboard' ? '#/' : `#/${route}`;
+export function routeHref(route: AppRoute, query?: Record<string, string>) {
+  const path = route === 'dashboard' ? '#/' : `#/${route}`;
+  return query ? `${path}?${new URLSearchParams(query)}` : path;
+}
+
+export function routeQuery(hash = window.location.hash) {
+  return new URLSearchParams(hash.split('?')[1]);
 }
 
 export function navigate(route: AppRoute) {
@@ -44,8 +49,4 @@ export function useHashLocation() {
   }, []);
 
   return hash;
-}
-
-export function useHashRoute() {
-  return routeFromHash(useHashLocation());
 }

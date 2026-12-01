@@ -498,8 +498,8 @@ export const api = {
   },
 
   // --- Cameras ---
-  async listCameras(filters?: CameraListFilters) {
-    return camerasApi.list(filters);
+  async listCameras(filters?: CameraListFilters, signal?: AbortSignal) {
+    return camerasApi.list(filters, signal);
   },
   
   async getCamera(cameraId: number) {

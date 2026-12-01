@@ -31,7 +31,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useYandexMap } from '@/maps/useYandexMap';
 import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
 import { useStore } from '@/store/useStore';
-import { navigate } from '@/router/routes';
+import { navigate, routeHref, routeQuery, useHashLocation } from '@/router/routes';
 import { type CameraSnapshotMode } from '@/api/cameras';
 import {
   availableCameraSnapshotModes,
@@ -2230,6 +2230,8 @@ function ZoneGeometryPreview({ zone }: { zone: ParkingZone }) {
 }
 
 function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
+  const hash = useHashLocation();
+  const historyRegion = useRef<HTMLDivElement>(null);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const setLabelerReturnRoute = useStore(state => state.setLabelerReturnRoute);
   const setLabelerCamera = useStore(state => state.setCamera);
@@ -2283,8 +2285,12 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
     };
   }, [numericCameraId, currentPartnerId, query]);
 
+  useEffect(() => {
+    if (routeQuery(hash).get('section') === 'detections') historyRegion.current?.focus();
+  }, [hash]);
+
   function openCameraAdmin() {
-    navigate('cameras');
+    window.location.hash = routeHref('cameras', { cameraId });
   }
 
   function openCameraLabeler() {
@@ -2352,7 +2358,9 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
         </Block>
       </div>
 
-      <DetectionHistory key={currentPartnerId ?? 'all'} cameraId={numericCameraId} query={query} />
+      <div ref={historyRegion} tabIndex={-1} aria-label="История распознаваний">
+        <DetectionHistory key={currentPartnerId ?? 'all'} cameraId={numericCameraId} query={query} />
+      </div>
     </section>
   );
 }

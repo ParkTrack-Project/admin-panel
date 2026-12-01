@@ -140,8 +140,8 @@ function cameraListQuery(filters: CameraListFilters = {}) {
 }
 
 export const camerasApi = {
-  async list(filters?: CameraListFilters) {
-    return request<Camera[]>('GET', `/cameras${cameraListQuery(filters)}`);
+  async list(filters?: CameraListFilters, signal?: AbortSignal) {
+    return request<Camera[]>('GET', `/cameras${cameraListQuery(filters)}`, undefined, signal);
   },
 
   async listMap(filters?: Omit<CameraListFilters, 'view'>) {

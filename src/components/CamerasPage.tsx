@@ -3,7 +3,8 @@ import { useStore } from '@/store/useStore';
 import { api, Camera, CameraSnapshot, CreateCameraRequest } from '@/api/client';
 import { Button, Field, Input, Select, Textarea } from './UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from './BulkActionBar';
-import { navigate } from '@/router/routes';
+import { navigate, routeQuery } from '@/router/routes';
+import { cameraHasCoordinates } from '@/dashboard/overview';
 import { usePendingChanges } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
@@ -296,19 +297,23 @@ export default function CamerasPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const canViewStoredSnapshots = useSessionStore(state => state.hasPermission('analytics.view'));
   const canViewLiveSnapshot = useSessionStore(state => state.hasPermission('admin.monitoring.view'));
+  const canCreateCamera = useSessionStore(state => state.hasPermission('cameras.create'));
+  const query = routeQuery();
+  const requestedCamera = useRef(Number(query.get('cameraId')) || undefined);
+  const [withoutCoordinates, setWithoutCoordinates] = useState(query.get('attention') === 'coordinates');
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [selectedId, setSelectedId] = useState<number | undefined>();
   const [hoverId, setHoverId] = useState<number | undefined>();
   const [zoneCounts, setZoneCounts] = useState<Record<number, number>>({});
-  const [showAddCamera, setShowAddCamera] = useState(false);
+  const [showAddCamera, setShowAddCamera] = useState(canCreateCamera && query.get('create') === '1');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [bulkLoading, setBulkLoading] = useState(false);
   const [selectedCameraIds, setSelectedCameraIds] = useState<Set<number>>(() => new Set());
   const [filters, setFilters] = useState({
     q: '',
-    isActive: 'all'
+    isActive: query.get('status') === 'inactive' ? 'inactive' : query.get('status') === 'active' ? 'active' : 'all'
   });
   const snapshotPreviewRef = useRef<HTMLDivElement | null>(null);
   const snapshotCacheRef = useRef<Map<string, CameraSnapshot>>(new Map());
@@ -402,17 +407,21 @@ export default function CamerasPage() {
     setSnapshotReloadKey(key => key + 1);
   }
 
-  async function loadCameras() {
+  async function loadCameras(coordinatesFilter = withoutCoordinates) {
     setLoading(true);
     setError(undefined);
     try {
-      const list = await api.listCameras({
+      const loaded = await api.listCameras({
         q: filters.q || undefined,
         is_active: filters.isActive === 'all' ? undefined : filters.isActive === 'active',
         partner_id: currentPartnerId
       });
+      const list = coordinatesFilter ? loaded.filter(camera => !cameraHasCoordinates(camera)) : loaded;
+      const preferred = requestedCamera.current;
+      requestedCamera.current = undefined;
       setCameras(list);
       setSelectedId(current => {
+        if (preferred && list.some(cam => cam.camera_id === preferred)) return preferred;
         if (current && list.some(cam => cam.camera_id === current)) return current;
         const storedCameraId = cameraId ? parseInt(cameraId, 10) : undefined;
         if (storedCameraId && list.some(cam => cam.camera_id === storedCameraId)) return storedCameraId;
@@ -721,7 +730,7 @@ export default function CamerasPage() {
               {currentPartnerId !== undefined ? ` · партнёр #${currentPartnerId}` : ''}
             </p>
           </div>
-          <Button onClick={() => setShowAddCamera(true)}>+ Добавить</Button>
+          {canCreateCamera && <Button onClick={() => setShowAddCamera(true)}>+ Добавить</Button>}
         </div>
 
         <form
@@ -752,6 +761,12 @@ export default function CamerasPage() {
           <Button type="submit" variant="ghost" disabled={loading}>
             {loading ? 'Загрузка...' : 'Применить'}
           </Button>
+          {withoutCoordinates && (
+            <Button type="button" variant="ghost" disabled={loading} onClick={() => {
+              setWithoutCoordinates(false);
+              void loadCameras(false);
+            }}>Без координат · сбросить</Button>
+          )}
         </form>
 
         <BulkActionBar

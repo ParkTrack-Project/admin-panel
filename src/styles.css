@@ -1918,114 +1918,130 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
   gap: 8px;
 }
 
+
 .dashboard-metric-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
 }
 
-.dashboard-kpi-detail { margin-top: var(--space-2); color: var(--link); font-size: 12px; }
-
-.dashboard-primary-grid {
-  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr);
-}
-
-.dashboard-summary-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.dashboard-summary-grid > * {
+.dashboard-metric-grid .metric-card {
+  display: grid;
+  align-content: start;
+  min-height: 114px;
   min-width: 0;
+  gap: var(--space-1);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
 }
 
-.dashboard-panel-heading {
+.dashboard-metric-grid .metric-value { margin: 0; font-size: 30px; }
+.dashboard-metric-link { cursor: pointer; text-decoration: none; }
+.dashboard-metric-link:is(:hover, :focus-visible) { background: var(--panel-soft); }
+.dashboard-kpi-detail { margin-top: var(--space-1); color: var(--link); font-size: 12px; }
+
+.dashboard-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.dashboard-overview-grid:has(> :nth-child(2)) {
+  grid-template-columns: minmax(0, 1.7fr) minmax(215px, 1fr);
+}
+
+.dashboard-panel-heading h2 { margin: 0 0 var(--space-3); }
+
+.dashboard-severity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-3);
+}
+
+.dashboard-severity button {
+  min-height: 36px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dashboard-severity button[aria-pressed='true'] {
+  border-color: var(--link);
+  color: var(--link);
+  font-weight: 650;
+}
+
+.dashboard-issue-group h3 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
 }
 
-.dashboard-panel-heading h2 {
-  margin: 0;
-}
+.dashboard-issue-group h3 span { color: var(--link); }
+.dashboard-issue-group h3 a { margin-left: auto; color: var(--link); font-weight: 500; }
+.dashboard-issue-group ul { margin: 0; padding: 0; list-style: none; }
+.dashboard-issue-group li + li { border-top: 1px solid var(--border); }
 
-.dashboard-watchlist {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.dashboard-summary-list,
-.dashboard-list {
-  display: grid;
-  gap: 10px;
-}
-
-.dashboard-summary-row,
-.dashboard-list-item {
+.dashboard-issue,
+.dashboard-action-card {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-soft);
-}
-
-.dashboard-list-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  cursor: pointer;
-  border-color: transparent;
-  background: var(--panel);
-  color: inherit;
-  text-align: left;
-  font: inherit;
-}
-
-.dashboard-list-item:hover { background: var(--panel-soft); }
-.dashboard-watchlist .dashboard-list-item:not(:last-child) { border-bottom-color: var(--border); }
-
-.dashboard-list-item > :first-child {
-  min-width: 0;
-}
-
-.dashboard-list-item strong,
-.dashboard-list-item .small {
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.dashboard-item-meta {
-  display: grid;
-  gap: 6px;
-  justify-items: end;
-  min-width: 0;
-  max-width: 150px;
-  text-align: right;
-}
+.dashboard-issue:hover { background: var(--panel-soft); }
+.dashboard-issue .status-pill { flex-shrink: 0; white-space: nowrap; }
+.dashboard-issue small,
+.dashboard-action-card small { display: block; margin-top: var(--space-1); color: var(--muted); font-size: 12px; }
+.dashboard-action-grid { display: grid; gap: var(--space-2); }
+.dashboard-action-card { background: var(--panel-soft); color: var(--link); }
+.dashboard-action-card:hover { background: var(--surface-active); }
+.dashboard-issue-group > .button { margin-top: var(--space-2); }
 
-.dashboard-action-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-
-.dashboard-action-card {
+.dashboard-disabled-links {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  min-height: 48px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-soft);
-  text-align: left;
-  color: var(--link);
-  cursor: pointer;
-  font: inherit;
+  color: var(--muted);
+  font-size: 13px;
 }
+
+.dashboard-disabled-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--panel-soft);
+  color: var(--link);
+  text-decoration: none;
+}
+
+.dashboard-disabled-links a:hover { background: var(--surface-active); }
+
+@media (max-width: 900px) {
+  .dashboard-overview-grid:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 
 .access-state-panel {
   max-width: 560px;
@@ -2146,20 +2162,10 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
     grid-template-columns: 1fr;
   }
 
-  .dashboard-primary-grid,
-  .dashboard-summary-grid {
-    grid-template-columns: 1fr;
-  }
 
-  .dashboard-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .contract-grid,
   .contract-detail-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .dashboard-watchlist,
-  .dashboard-action-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2179,16 +2185,6 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
   .analytics-toolbar > .col,
   .analytics-custom-range > .col {
     width: 100%;
-  }
-
-  .dashboard-list-item {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard-item-meta {
-    max-width: none;
-    justify-items: start;
-    text-align: left;
   }
 
   .zones-admin-grid {
