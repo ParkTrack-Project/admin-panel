@@ -96,8 +96,8 @@ function FramePreview({ cameraId, camera, points }: { cameraId: number; camera?:
   </DataState>;
   if (!url) return <DataState tone="loading">Загрузка кадра…</DataState>;
 
-  const width = camera?.image_width || size?.x;
-  const height = camera?.image_height || size?.y;
+  const width = size?.x || camera?.image_width;
+  const height = size?.y || camera?.image_height;
   return <div className="zone-preview-frame">
     <img src={url} alt="Кадр камеры с контуром парковочной зоны" onLoad={event => {
       setSize({ x: event.currentTarget.naturalWidth, y: event.currentTarget.naturalHeight });

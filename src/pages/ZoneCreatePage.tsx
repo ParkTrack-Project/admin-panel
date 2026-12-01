@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { camerasApi, type Camera } from '@/api/cameras';
+import { ApiRequestError } from '@/api/http';
 import { zonesApi } from '@/api/zones';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, Select } from '@/components/UiKit';
@@ -148,7 +149,10 @@ export default function ZoneCreatePage() {
       success(`Зона #${saved.zone_id} создана.`);
       window.location.hash = routeHref('zones', { zoneId: String(saved.zone_id) });
     } catch (err) {
-      setError(String(err instanceof Error ? err.message : err));
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      if (status === 403) setError('Недостаточно прав для создания зоны.');
+      else if (status === 400 || status === 422) setError('Сервер отклонил данные зоны. Проверьте свойства и оба контура.');
+      else setError('Не удалось сохранить зону. Повторите попытку.');
     } finally {
       savingRef.current = false;
       setSaving(false);
