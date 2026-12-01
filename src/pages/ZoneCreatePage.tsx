@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { camerasApi, type Camera } from '@/api/cameras';
-import { zonesApi, type ZoneImagePolygon } from '@/api/zones';
+import { zonesApi } from '@/api/zones';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, Select } from '@/components/UiKit';
 import type { MapPoint } from '@/components/ZoneMapSelector';
 import { cameraHasCoordinates } from '@/dashboard/overview';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
+import { isZoneQuad } from '@/geometry/zoneGeometry';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import { yandexPoint } from '@/maps/yandex';
 import { confirmPendingChanges, usePendingChanges } from '@/router/pendingChanges';
@@ -17,28 +18,17 @@ const noOverlays: [] = [];
 const YandexZoneGeometryMap = lazy(() => import('@/components/ZoneMapSelector')
   .then(module => ({ default: module.YandexZoneGeometryMap })));
 
-function isQuad(points: PxPoint[]): points is ZoneImagePolygon {
-  if (points.length !== 4 || new Set(points.map(({ x, y }) => `${x},${y}`)).size !== 4) return false;
-
-  function orientation(a: PxPoint, b: PxPoint, c: PxPoint) {
-    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  }
-
-  const [a, b, c, d] = points;
-  const turns = [orientation(a, b, c), orientation(b, c, d), orientation(c, d, a), orientation(d, a, b)];
-  return turns.every(turn => turn > 0) || turns.every(turn => turn < 0);
-}
-
 export default function ZoneCreatePage() {
   const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const partnerId = useSessionStore(state => state.currentPartnerId);
   const canViewLive = useSessionStore(state => state.hasPermission('admin.monitoring.view'));
-  const canViewStored = useSessionStore(state => state.hasPermission('analytics.view'));
+  const canViewStored = useSessionStore(state => state.hasPermission('analytics.view') || state.hasPermission('admin.analytics.view'));
   const success = useFeedbackStore(state => state.success);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [cameraId, setCameraId] = useState('');
   const [cameraError, setCameraError] = useState<string>();
   const [loadingCameras, setLoadingCameras] = useState(true);
+  const [cameraRetry, setCameraRetry] = useState(0);
   const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0]);
   const [imagePoints, setImagePoints] = useState<PxPoint[]>([]);
   const [mapPoints, setMapPoints] = useState<MapPoint[]>([]);
@@ -50,6 +40,7 @@ export default function ZoneCreatePage() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [isAccessible, setIsAccessible] = useState(false);
   const [snapshot, setSnapshot] = useState<{ url?: string; error?: string }>({});
+  const [frameRequested, setFrameRequested] = useState(true);
   const [snapshotRetry, setSnapshotRetry] = useState(0);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>();
   const [saving, setSaving] = useState(false);
@@ -60,8 +51,8 @@ export default function ZoneCreatePage() {
   const center = useMemo(() => camera && cameraHasCoordinates(camera)
     ? yandexPoint(camera.latitude, camera.longitude) : yandexPoint(59.9386, 30.3141), [camera]);
   const locationType = parseZoneLocationType(location);
-  const hasImage = isQuad(imagePoints);
-  const hasMap = isQuad(mapPoints.map(({ lng, lat }) => ({ x: lng, y: lat })));
+  const hasImage = isZoneQuad(imagePoints);
+  const hasMap = isZoneQuad(mapPoints.map(({ lng, lat }) => ({ x: lng, y: lat })));
   const hasProperties = Boolean(camera && locationType && capacity.trim() && pay.trim()
     && Number.isSafeInteger(Number(capacity)) && Number(capacity) >= 1
     && Number.isSafeInteger(Number(pay)) && Number(pay) >= 0);
@@ -73,6 +64,8 @@ export default function ZoneCreatePage() {
   useEffect(() => {
     if (!canCreate) return;
     const controller = new AbortController();
+    setLoadingCameras(true);
+    setCameraError(undefined);
     camerasApi.list({ partner_id: partnerId }, controller.signal).then(data => {
       if (!controller.signal.aborted) setCameras(data.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ru')));
     }).catch(err => {
@@ -81,37 +74,39 @@ export default function ZoneCreatePage() {
       if (!controller.signal.aborted) setLoadingCameras(false);
     });
     return () => controller.abort();
-  }, [partnerId, canCreate]);
+  }, [partnerId, canCreate, cameraRetry]);
 
   useEffect(() => {
-    if (!camera || !canCreate || (!canViewLive && !canViewStored)) return;
-    let disposed = false;
+    if (!camera || !frameRequested || !canCreate || (!canViewLive && !canViewStored)) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     let url: string | undefined;
     setSnapshot({});
     async function loadFrame(id: number) {
       try {
         let frame;
         try {
-          frame = await camerasApi.getSnapshot(id, canViewLive ? 'latest' : 'detection');
+          frame = await camerasApi.getSnapshot(id, canViewLive ? 'latest' : 'detection', signal);
         } catch (err) {
-          if (disposed || !canViewLive || !canViewStored) throw err;
-          frame = await camerasApi.getSnapshot(id, 'detection');
+          if (signal.aborted || !canViewLive || !canViewStored) throw err;
+          frame = await camerasApi.getSnapshot(id, 'detection', signal);
         }
         url = frame.image_url;
-        if (!disposed) setSnapshot({ url });
+        if (!signal.aborted) setSnapshot({ url });
         else if (url.startsWith('blob:')) URL.revokeObjectURL(url);
       } catch (err) {
-        if (!disposed) setSnapshot({ error: String(err instanceof Error ? err.message : err) });
+        if (!signal.aborted) setSnapshot({ error: String(err instanceof Error ? err.message : err) });
       }
     }
     void loadFrame(camera.camera_id);
     return () => {
-      disposed = true;
+      controller.abort();
       if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
     };
-  }, [camera, canViewLive, canViewStored, canCreate, snapshotRetry]);
+  }, [camera, canViewLive, canViewStored, canCreate, frameRequested, snapshotRetry]);
 
   function changeCamera(value: string) {
+    setFrameRequested(tab === tabs[0]);
     setCameraId(value);
     setSnapshot({});
     setFrameSize(undefined);
@@ -161,6 +156,7 @@ export default function ZoneCreatePage() {
   }
 
   function switchTab(next: (typeof tabs)[number]) {
+    if (next === tabs[0]) setFrameRequested(true);
     if (next === tabs[2] && tab !== next && mapPoints.length) setFitVersion(value => value + 1);
     setTab(next);
   }
@@ -186,13 +182,15 @@ export default function ZoneCreatePage() {
     <div className="section-panel zone-create-panel" id="zone-create-panel" role="tabpanel" aria-labelledby={`zone-tab-${activeTab}`}>
       <fieldset className="zone-create-fields" disabled={saving}>
         {(tab === tabs[0] || tab === tabs[1]) && <Field label="Камера" htmlFor="zone-create-camera">
-          <Select id="zone-create-camera" value={cameraId} disabled={loadingCameras || Boolean(cameraError)}
+          <Select id="zone-create-camera" value={cameraId} disabled={loadingCameras || Boolean(cameraError) || !cameras.length}
             onChange={event => changeCamera(event.target.value)}>
-            <option value="">{loadingCameras ? 'Загрузка камер…' : 'Выберите камеру'}</option>
+            <option value="">{loadingCameras ? 'Загрузка камер…' : cameras.length ? 'Выберите камеру' : 'Нет доступных камер'}</option>
             {cameras.map(item => <option key={item.camera_id} value={item.camera_id}>{item.title || 'Камера'} · #{item.camera_id}</option>)}
           </Select>
         </Field>}
-        {cameraError && <div className="notice error" role="alert">{cameraError}</div>}
+        {cameraError && <div className="notice error" role="alert">{cameraError}{' '}
+          <Button variant="ghost" onClick={() => setCameraRetry(value => value + 1)}>Повторить</Button>
+        </div>}
 
         {tab === tabs[0] && camera && <>
           <div className="small">Отметьте четыре угла на кадре по порядку. На карте используйте тот же порядок.</div>
@@ -212,6 +210,10 @@ export default function ZoneCreatePage() {
             <Button variant="ghost" onClick={() => { setFrameSize(undefined); setSnapshotRetry(value => value + 1); }}>Повторить</Button>
           </div>}
           {imagePoints.length === 4 && !hasImage && <div className="notice warning">Отметьте четыре разные вершины выпуклого контура по порядку.</div>}
+          {frameSize && <CoordinateEntry key={cameraId} count={imagePoints.length}
+            x={{ label: 'X, пиксели', min: 0, max: frameSize.width - 1, step: 1 }}
+            y={{ label: 'Y, пиксели', min: 0, max: frameSize.height - 1, step: 1 }}
+            onAdd={point => setImagePoints(points => [...points, point])} />}
           <Button variant="ghost" disabled={!imagePoints.length} onClick={() => setImagePoints(points => points.slice(0, -1))}>Убрать последнюю точку</Button>
         </>}
 
@@ -251,6 +253,12 @@ export default function ZoneCreatePage() {
             </Suspense>
           </div>
           {mapPoints.length === 4 && !hasMap && <div className="notice warning">Укажите четыре разные вершины выпуклого контура по порядку.</div>}
+          <CoordinateEntry count={mapPoints.length} x={{ label: 'Долгота', min: -180, max: 180 }}
+            y={{ label: 'Широта', min: -90, max: 90 }}
+            onAdd={({ x, y }) => {
+              setMapPoints(points => [...points, { lng: x, lat: y }]);
+              setFitVersion(value => value + 1);
+            }} />
           <Button variant="ghost" disabled={!mapPoints.length} onClick={() => setMapPoints(points => points.slice(0, -1))}>Убрать последнюю точку</Button>
         </>}
       </fieldset>
@@ -264,4 +272,32 @@ export default function ZoneCreatePage() {
       </div>
     </div>
   </section>;
+}
+
+type AxisInput = { label: string; min: number; max: number; step?: number };
+
+function CoordinateEntry({ count, x, y, onAdd }: { count: number; x: AxisInput; y: AxisInput; onAdd: (point: PxPoint) => void }) {
+  const [xValue, setX] = useState('');
+  const [yValue, setY] = useState('');
+  return <details className="zone-coordinate-entry">
+    <summary>Указать координаты вершины</summary>
+    <form className="row zone-coordinate-form" onSubmit={event => {
+      event.preventDefault();
+      if (count >= 4) return;
+      onAdd({ x: Number(xValue), y: Number(yValue) });
+      setX('');
+      setY('');
+      event.currentTarget.querySelector('input')?.focus();
+    }}>
+      <Field label={x.label} htmlFor="zone-vertex-x">
+        <Input id="zone-vertex-x" required type="number" min={x.min} max={x.max} step={x.step ?? 'any'} value={xValue}
+          disabled={count >= 4} onChange={event => setX(event.target.value)} />
+      </Field>
+      <Field label={y.label} htmlFor="zone-vertex-y">
+        <Input id="zone-vertex-y" required type="number" min={y.min} max={y.max} step={y.step ?? 'any'} value={yValue}
+          disabled={count >= 4} onChange={event => setY(event.target.value)} />
+      </Field>
+      <Button type="submit" variant="outline" disabled={count >= 4}>Добавить вершину ({count}/4)</Button>
+    </form>
+  </details>;
 }

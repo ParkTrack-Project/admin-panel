@@ -424,8 +424,8 @@ export const analyticsApi = {
     return request<ForecastQualityResponse>('GET', `/admin/analytics/forecast-quality${analyticsQuery(query)}`);
   },
 
-  async cameraDetections(cameraId: number, query?: AnalyticsQuery) {
-    return request<DetectionRunList>('GET', `/admin/analytics/cameras/${encodeURIComponent(cameraId)}/detections${analyticsQuery(query)}`);
+  async cameraDetections(cameraId: number, query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<DetectionRunList>('GET', `/admin/analytics/cameras/${encodeURIComponent(cameraId)}/detections${analyticsQuery(query)}`, undefined, signal);
   },
 
   async detection(detectionRunId: number | string, signal?: AbortSignal) {

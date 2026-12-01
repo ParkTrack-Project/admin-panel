@@ -238,8 +238,8 @@ export async function request<T>(method: HttpMethod, path: string, body?: any, s
   return data as T;
 }
 
-export async function requestBlob(path: string): Promise<{ blob: Blob; headers: Headers }> {
-  const signal = contextReads.signal;
+export async function requestBlob(path: string, readSignal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
+  const signal = readSignal ? AbortSignal.any([readSignal, contextReads.signal]) : contextReads.signal;
   const url = `${cfg.baseUrl}${path}`;
   const headers: Record<string, string> = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
@@ -280,8 +280,10 @@ export async function requestBlob(path: string): Promise<{ blob: Blob; headers: 
     throw new ApiRequestError(errorMessage, res.status, data);
   }
 
+  const blob = await res.blob();
+  signal.throwIfAborted();
   return {
-    blob: await res.blob(),
+    blob,
     headers: res.headers
   };
 }

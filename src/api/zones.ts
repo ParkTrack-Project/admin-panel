@@ -147,7 +147,7 @@ function normalizeImagePolygon(
   imagePolygon?: ZoneApiDto['image_polygon'],
   legacyPoints?: ZoneApiPoint[] | null
 ): ZoneImagePolygon {
-  const fromImagePolygon = (imagePolygon || [])
+  const fromImagePolygon = (Array.isArray(imagePolygon) ? imagePolygon : [])
     .map(normalizeImageVertex)
     .filter((point): point is PxPoint => Boolean(point))
     .slice(0, 4);
@@ -172,13 +172,17 @@ function normalizeGeometryPoints(
   geometry?: ZoneGeometry | null,
   legacyPoints?: ZoneApiPoint[] | null
 ) {
-  const ring = geometry?.coordinates?.[0] || [];
-  const openRing = ring.length > 1 ? ring.slice(0, -1) : ring;
+  const ring = geometry?.coordinates?.[0];
+  const vertices = Array.isArray(ring) ? ring : [];
+  const first = vertices[0];
+  const last = vertices.at(-1);
+  const openRing = vertices.length > 1 && first?.[0] === last?.[0] && first?.[1] === last?.[1]
+    ? vertices.slice(0, -1) : vertices;
   const fromGeometry = openRing
     .slice(0, 4)
     .map(pair => ({
-      longitude: Number(pair[0]),
-      latitude: Number(pair[1])
+      longitude: typeof pair?.[0] === 'number' ? pair[0] : null,
+      latitude: typeof pair?.[1] === 'number' ? pair[1] : null
     }));
 
   if (fromGeometry.length === 4) {
@@ -323,13 +327,13 @@ export const zonesApi = {
     return request<ZoneMapItem[]>('GET', `/zones${zoneListQuery({ ...filters, view: 'map' })}`);
   },
 
-  async get(zoneId: Id) {
-    const zone = await request<ZoneApiDto>('GET', `/zones/${encodeURIComponent(String(zoneId))}`);
+  async get(zoneId: Id, signal?: AbortSignal) {
+    const zone = await request<ZoneApiDto>('GET', `/zones/${encodeURIComponent(String(zoneId))}`, undefined, signal);
     return mapZoneFromApi(zone);
   },
 
   async create(zone: Omit<ParkingZone, 'id'>) {
-    return request<any>('POST', '/zones/new', buildZoneCreateBody(zone));
+    return request<{ zone_id: Id; id?: Id }>('POST', '/zones/new', buildZoneCreateBody(zone));
   },
 
   async update(zoneId: Id, zone: Partial<ParkingZone>) {
