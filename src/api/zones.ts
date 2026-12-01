@@ -289,7 +289,7 @@ function buildZoneCreateBody(zone: ParkingZone) {
   };
 }
 
-function buildZoneUpdateBody(zone: ParkingZone) {
+function buildZoneUpdateBody(zone: Partial<ParkingZone>) {
   const body: Record<string, unknown> = {};
 
   if (zone.zone_type !== undefined) body.zone_type = zone.zone_type;
@@ -304,16 +304,19 @@ function buildZoneUpdateBody(zone: ParkingZone) {
   if (zone.is_private !== undefined) body.is_private = zone.is_private;
   if (zone.is_accessible !== undefined) body.is_accessible = zone.is_accessible;
 
-  body.geometry = buildZoneGeometry(zone.points);
-  body.image_polygon = (zone.image_polygon ?? buildImagePolygon(zone.image_quad ?? zone.points)).map(point => [point.x, point.y]);
+  if (zone.points) body.geometry = buildZoneGeometry(zone.points);
+  if (zone.image_polygon || zone.image_quad || zone.points) {
+    const image = zone.image_polygon ?? buildImagePolygon(zone.image_quad ?? zone.points!);
+    body.image_polygon = image.map(point => [point.x, point.y]);
+  }
 
   return body;
 }
 
 export const zonesApi = {
   async list(filters?: ZoneListFilters, signal?: AbortSignal) {
-    const zones = await request<ZoneApiDto[]>('GET', `/zones${zoneListQuery(filters)}`, undefined, signal);
-    return zones.map(mapZoneFromApi);
+    const zones = await request<ZoneApiDto[] | { items: ZoneApiDto[] }>('GET', `/zones${zoneListQuery(filters)}`, undefined, signal);
+    return (Array.isArray(zones) ? zones : zones.items).map(mapZoneFromApi);
   },
 
   async listMap(filters?: Omit<ZoneListFilters, 'view'>) {
@@ -329,7 +332,7 @@ export const zonesApi = {
     return request<any>('POST', '/zones/new', buildZoneCreateBody(zone));
   },
 
-  async update(zoneId: Id, zone: ParkingZone) {
+  async update(zoneId: Id, zone: Partial<ParkingZone>) {
     const updated = await request<ZoneApiDto>('PUT', `/zones/${encodeURIComponent(String(zoneId))}`, buildZoneUpdateBody(zone));
     return mapZoneFromApi(updated);
   },
