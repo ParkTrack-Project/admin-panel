@@ -26,35 +26,22 @@ import type {
 } from '@/api/client';
 import type { ParkingZone } from '@/types';
 import { Button, Field, Input, Select } from '@/components/UiKit';
+import AnalyticsFiltersPanel from '@/components/AnalyticsFiltersPanel';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useYandexMap } from '@/maps/useYandexMap';
 import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
 import { useStore } from '@/store/useStore';
-import { navigate, routeHref, routeQuery, useHashLocation } from '@/router/routes';
-import { type CameraSnapshotMode } from '@/api/cameras';
+import { navigate, routeFromHash, routeHref, routeQuery, useHashLocation } from '@/router/routes';
+import { analyticsDashboardHref, analyticsReturnHref, analyticsTabs, dateIso, defaultFilters, rangeForFilters, readAnalyticsState, type AnalyticsFilters, type AnalyticsTab, type AutoRefreshInterval } from '@/router/analyticsViewState';
+import { camerasApi, type CameraSnapshotMode } from '@/api/cameras';
+import { listAllZones, zonesApi } from '@/api/zones';
 import {
   availableCameraSnapshotModes,
   CAMERA_SNAPSHOT_MODE_CONTENT,
   canViewCameraSnapshotMode,
   defaultCameraSnapshotMode
 } from '@/components/CameraSnapshotModeSelector';
-
-type PeriodPreset = 'today' | 'yesterday' | '1h' | '6h' | '12h' | '24h' | '7d' | '30d' | 'custom';
-type AutoRefreshInterval = 'off' | '10s' | '30s' | '1m' | '5m' | '15m' | '30m' | '1h';
-
-type AnalyticsFilters = {
-  period: PeriodPreset;
-  from: string;
-  to: string;
-  granularity: AnalyticsGranularity;
-  selectedZoneIds: string[];
-  selectedCameraIds: string[];
-  zoneSearch: string;
-  cameraSearch: string;
-  forecastCreatedAt: string;
-  autoRefreshInterval: AutoRefreshInterval;
-};
 
 type LoadState<T> = {
   loading: boolean;
@@ -166,18 +153,27 @@ function emptyState<T>(): LoadState<T> {
   return { loading: false };
 }
 
-function parseAnalyticsRoute(): AnalyticsRouteState {
-  const query = window.location.hash.split('?')[1] ?? '';
-  const params = new URLSearchParams(query);
+function parseAnalyticsRoute(hash: string): AnalyticsRouteState {
+  const params = routeQuery(hash);
   const view = params.get('view');
-  if (view === 'zone' && params.get('zoneId')) return { view, zoneId: params.get('zoneId')! };
-  if (view === 'camera' && params.get('cameraId')) return { view, cameraId: params.get('cameraId')! };
-  if (view === 'detection' && params.get('detectionRunId')) return { view, detectionRunId: params.get('detectionRunId')! };
+  const zoneId = params.get('zoneId');
+  const cameraId = params.get('cameraId');
+  const detectionRunId = params.get('detectionRunId');
+  if (view === 'zone' && zoneId) return { view, zoneId };
+  if (view === 'camera' && cameraId) return { view, cameraId };
+  if (view === 'detection' && detectionRunId) return { view, detectionRunId };
   return { view: 'dashboard' };
 }
 
 function setAnalyticsRoute(route: AnalyticsRouteState) {
-  const params = new URLSearchParams();
+  const currentHash = window.location.hash;
+  const current = routeQuery(currentHash);
+  const from = analyticsReturnHref(current.get('fromAnalytics'));
+  const inAnalytics = routeFromHash(currentHash) === 'analytics';
+  const params = inAnalytics ? current : from ? routeQuery(from) : new URLSearchParams();
+  if (inAnalytics && !params.has('view') && !params.has('period')) params.set('period', 'today');
+  if (!inAnalytics && !params.has('tab') && route.view === 'detection') params.set('tab', 'detections');
+  for (const key of ['view', 'zoneId', 'cameraId', 'detectionRunId', 'section']) params.delete(key);
   if (route.view !== 'dashboard') params.set('view', route.view);
   if (route.view === 'zone') params.set('zoneId', route.zoneId);
   if (route.view === 'camera') params.set('cameraId', route.cameraId);
@@ -186,86 +182,9 @@ function setAnalyticsRoute(route: AnalyticsRouteState) {
   window.location.hash = suffix ? `#/analytics?${suffix}` : '#/analytics';
 }
 
-function useAnalyticsRoute() {
-  const [route, setRoute] = useState<AnalyticsRouteState>(() => parseAnalyticsRoute());
-
-  useEffect(() => {
-    const onHashChange = () => setRoute(parseAnalyticsRoute());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  return route;
-}
-
-function toDateInputValue(date: Date) {
-  const offset = date.getTimezoneOffset();
-  const local = new Date(date.getTime() - offset * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
-function startOfDay(date: Date) {
-  const next = new Date(date);
-  next.setHours(0, 0, 0, 0);
-  return next;
-}
-
-function endOfDay(date: Date) {
-  const next = new Date(date);
-  next.setHours(23, 59, 59, 999);
-  return next;
-}
-
-function defaultFilters(): AnalyticsFilters {
-  const now = new Date();
-  return {
-    period: 'today',
-    from: toDateInputValue(startOfDay(now)),
-    to: toDateInputValue(endOfDay(now)),
-    granularity: '15m',
-    selectedZoneIds: [],
-    selectedCameraIds: [],
-    zoneSearch: '',
-    cameraSearch: '',
-    forecastCreatedAt: '',
-    autoRefreshInterval: '1m'
-  };
-}
-
-function rangeForFilters(filters: AnalyticsFilters) {
-  const now = new Date();
-  if (filters.period === 'today') {
-    return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
-  }
-  if (filters.period === 'yesterday') {
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    return { from: startOfDay(yesterday).toISOString(), to: endOfDay(yesterday).toISOString() };
-  }
-  const relativePeriodMs: Partial<Record<PeriodPreset, number>> = {
-    '1h': 60 * 60_000,
-    '6h': 6 * 60 * 60_000,
-    '12h': 12 * 60 * 60_000,
-    '24h': 24 * 60 * 60_000
-  };
-  const relativeMs = relativePeriodMs[filters.period];
-  if (relativeMs) {
-    return { from: new Date(now.getTime() - relativeMs).toISOString(), to: now.toISOString() };
-  }
-  if (filters.period === '7d') {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 7);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-  if (filters.period === '30d') {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 30);
-    return { from: from.toISOString(), to: now.toISOString() };
-  }
-  return {
-    from: filters.from ? new Date(filters.from).toISOString() : undefined,
-    to: filters.to ? new Date(filters.to).toISOString() : undefined
-  };
+function readDetailFilters(hash: string) {
+  const params = routeQuery(hash);
+  return readAnalyticsState(params, { ...defaultFilters(), period: '7d', granularity: '1h' }).filters;
 }
 
 function normalizePercent(value?: number | null) {
@@ -747,17 +666,6 @@ function confidenceToSeries(data?: AnalyticsConfidence): ChartSeries[] {
   }];
 }
 
-function makeAnalyticsQuery(filters: AnalyticsFilters, partnerId?: number): AnalyticsQuery {
-  return {
-    partner_id: partnerId,
-    ...rangeForFilters(filters),
-    granularity: filters.granularity,
-    forecast_created_at: filters.forecastCreatedAt ? new Date(filters.forecastCreatedAt).toISOString() : undefined,
-    zone_id: filters.selectedZoneIds[0],
-    camera_id: filters.selectedZoneIds.length ? undefined : filters.selectedCameraIds[0]
-  };
-}
-
 function makeLegacySeriesTargets(filters: AnalyticsFilters, zones: ParkingZone[], cameras: Camera[]) {
   if (filters.selectedZoneIds.length > 0) {
     return filters.selectedZoneIds.slice(0, MAX_VISIBLE_SERIES).map(zoneId => ({
@@ -877,467 +785,287 @@ function occupancyColor(value?: number | null, updatedAt?: string | null) {
 }
 
 export default function AnalyticsPage() {
-  const route = useAnalyticsRoute();
+  const hash = useHashLocation();
+  const route = parseAnalyticsRoute(hash);
 
-  if (route.view === 'zone') {
-    return <ZoneAnalyticsPage zoneId={route.zoneId} />;
-  }
-  if (route.view === 'camera') {
-    return <CameraAnalyticsPage key={route.cameraId} cameraId={route.cameraId} />;
-  }
-  if (route.view === 'detection') {
-    return <DetectionAnalyticsPage key={route.detectionRunId} detectionRunId={route.detectionRunId} />;
-  }
-
-  return <AnalyticsDashboard />;
+  if (route.view === 'zone') return <ZoneAnalyticsPage key={route.zoneId} zoneId={route.zoneId} />;
+  if (route.view === 'camera') return <CameraAnalyticsPage key={route.cameraId} cameraId={route.cameraId} />;
+  if (route.view === 'detection') return <DetectionAnalyticsPage key={route.detectionRunId} detectionRunId={route.detectionRunId} />;
+  return <AnalyticsDashboard hash={hash} />;
 }
 
-function AnalyticsDashboard() {
-  const currentPartnerId = useSessionStore(state => state.currentPartnerId);
-  const isAdmin = useSessionStore(state => state.isAdmin());
-  const notifySuccess = useFeedbackStore(state => state.success);
-  const [filters, setFilters] = useState<AnalyticsFilters>(() => defaultFilters());
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [cameras, setCameras] = useState<LoadState<Camera[]>>(emptyState);
-  const [zones, setZones] = useState<LoadState<ParkingZone[]>>(emptyState);
-  const [summary, setSummary] = useState<LoadState<AnalyticsSummary>>(emptyState);
-  const [frequency, setFrequency] = useState<LoadState<AnalyticsUpdateFrequency>>(emptyState);
-  const [confidence, setConfidence] = useState<LoadState<AnalyticsConfidence>>(emptyState);
-  const [history, setHistory] = useState<LoadState<AnalyticsHistory>>(emptyState);
-  const [forecast, setForecast] = useState<LoadState<AnalyticsForecast>>(emptyState);
-  const [observations, setObservations] = useState<LoadState<AnalyticsObservationsRate>>(emptyState);
-  const [health, setHealth] = useState<LoadState<AnalyticsDetectorHealth>>(emptyState);
-  const [forecastQuality, setForecastQuality] = useState<LoadState<ForecastQualityResponse>>(emptyState);
+type AnalyticsTarget = { id: string; query: Pick<AnalyticsQuery, 'zone_id' | 'camera_id'> };
 
-  const zoneItems = useMemo(() => zones.data ?? [], [zones.data]);
-  const cameraItems = useMemo(() => cameras.data ?? [], [cameras.data]);
-  const analyticsQuery = useMemo(
-    () => makeAnalyticsQuery(filters, currentPartnerId),
-    [filters, currentPartnerId]
-  );
+function analyticsTargetLabel(target: AnalyticsTarget, zones: ParkingZone[], cameras: Camera[]) {
+  if (target.query.zone_id !== undefined) return getZoneLabel(target.query.zone_id, zones);
+  if (target.query.camera_id !== undefined) return getCameraLabel(Number(target.query.camera_id), cameras);
+  return 'Все доступные зоны';
+}
+type DashboardRow = {
+  target: AnalyticsTarget;
+  summary?: LoadState<AnalyticsSummary>;
+  frequency?: LoadState<AnalyticsUpdateFrequency>;
+  confidence?: LoadState<AnalyticsConfidence>;
+  history?: LoadState<AnalyticsHistory>;
+  observations?: LoadState<AnalyticsObservationsRate>;
+  health?: LoadState<AnalyticsDetectorHealth>;
+  forecast?: LoadState<AnalyticsForecast>;
+  quality?: LoadState<ForecastQualityResponse>;
+};
 
-  const loadDashboard = useCallback(async (silent = false) => {
-    if (!silent) {
-      setSummary({ loading: true });
-      setFrequency({ loading: true });
-      setConfidence({ loading: true });
-      setHistory({ loading: true });
-      setForecast({ loading: true });
-      setObservations({ loading: true });
-      setHealth({ loading: true });
-      setForecastQuality({ loading: isAdmin });
-    }
+async function readMetric<T>(result: Promise<T>): Promise<LoadState<T>> {
+  try {
+    return { loading: false, data: await result };
+  } catch (error) {
+    return { loading: false, error: blockError(error) };
+  }
+}
 
-    const emptyForecast: AnalyticsForecast = {
-      available: false,
-      reason: 'select_zone',
-      points: []
-    };
-    const [
-      summaryResult,
-      frequencyResult,
-      confidenceResult,
-      historyResult,
-      forecastResult,
-      observationsResult,
-      healthResult,
-      forecastQualityResult
-    ] = await Promise.allSettled([
-      api.analytics.summary(analyticsQuery),
-      api.analytics.updateFrequency(analyticsQuery),
-      api.analytics.confidence(analyticsQuery),
-      api.analytics.occupancyHistory(analyticsQuery),
-      analyticsQuery.zone_id ? api.analytics.occupancyForecast(analyticsQuery) : Promise.resolve(emptyForecast),
-      api.analytics.observationsRate(analyticsQuery),
-      api.analytics.detectorHealth(analyticsQuery),
-      isAdmin ? api.analytics.forecastQuality(analyticsQuery) : Promise.resolve(undefined)
+async function loadAnalyticsRow(tab: AnalyticsTab, target: AnalyticsTarget, query: AnalyticsQuery, isAdmin: boolean, signal: AbortSignal): Promise<DashboardRow> {
+  const scope = { partner_id: query.partner_id, from: query.from, to: query.to, ...target.query };
+  const series = { ...scope, granularity: query.granularity };
+  const { analytics } = api;
+  if (tab === 'occupancy') {
+    const [summary, frequency, confidence, history, observations] = await Promise.all([
+      readMetric(analytics.summary(scope, signal)),
+      readMetric(analytics.updateFrequency(series, signal)),
+      readMetric(analytics.confidence(series, signal)),
+      readMetric(analytics.occupancyHistory(series, signal)),
+      readMetric(analytics.observationsRate(series, signal))
     ]);
-
-    setSummary(summaryResult.status === 'fulfilled' ? { loading: false, data: summaryResult.value } : { loading: false, error: blockError(summaryResult.reason) });
-    setFrequency(frequencyResult.status === 'fulfilled' ? { loading: false, data: frequencyResult.value } : { loading: false, error: blockError(frequencyResult.reason) });
-    setConfidence(confidenceResult.status === 'fulfilled' ? { loading: false, data: confidenceResult.value } : { loading: false, error: blockError(confidenceResult.reason) });
-    setHistory(historyResult.status === 'fulfilled' ? { loading: false, data: historyResult.value } : { loading: false, error: blockError(historyResult.reason) });
-    setForecast(forecastResult.status === 'fulfilled' ? { loading: false, data: forecastResult.value } : { loading: false, error: blockError(forecastResult.reason) });
-    setObservations(observationsResult.status === 'fulfilled' ? { loading: false, data: observationsResult.value } : { loading: false, error: blockError(observationsResult.reason) });
-    setHealth(healthResult.status === 'fulfilled' ? { loading: false, data: healthResult.value } : { loading: false, error: blockError(healthResult.reason) });
-    setForecastQuality(forecastQualityResult.status === 'fulfilled'
-      ? { loading: false, data: forecastQualityResult.value }
-      : { loading: false, error: blockError(forecastQualityResult.reason) });
-  }, [analyticsQuery, isAdmin]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setCameras({ loading: true });
-    setZones({ loading: true });
-
-    Promise.allSettled([
-      api.listCameras({ partner_id: currentPartnerId }),
-      api.listZones({ partner_id: currentPartnerId })
-    ]).then(([cameraResult, zoneResult]) => {
-      if (cancelled) return;
-      setCameras(cameraResult.status === 'fulfilled' ? { loading: false, data: cameraResult.value } : { loading: false, error: blockError(cameraResult.reason) });
-      setZones(zoneResult.status === 'fulfilled' ? { loading: false, data: zoneResult.value } : { loading: false, error: blockError(zoneResult.reason) });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentPartnerId]);
-
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard, refreshKey]);
-
-  useEffect(() => {
-    const intervalMs = AUTO_REFRESH_INTERVALS[filters.autoRefreshInterval];
-    if (!intervalMs) return;
-    const timer = window.setInterval(() => {
-      loadDashboard(true);
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [filters.autoRefreshInterval, loadDashboard]);
-
-  const forecastSeries = useMemo(
-    () => forecastToSeries(history.data, forecast.data, zoneItems),
-    [history.data, forecast.data, zoneItems]
-  );
-  const confidenceSeries = useMemo(() => confidenceToSeries(confidence.data), [confidence.data]);
-  const observationBars = useMemo(() => observationsToBars(observations.data), [observations.data]);
-  const forecastQualitySeries = useMemo(() => forecastQualityToSeries(forecastQuality.data, zoneItems), [forecastQuality.data, zoneItems]);
-
-  function refresh() {
-    setRefreshKey(key => key + 1);
-    notifySuccess('Аналитика обновляется.');
+    return { target, summary, frequency, confidence, history, observations };
   }
-
-  return (
-    <section className="page-stack analytics-page">
-      <div className="page-heading">
-        <div>
-          <h1>Аналитика</h1>
-          <p>
-            Текущая занятость, история, прогнозы и состояние detector-а
-            {currentPartnerId !== undefined ? ` · организация #${currentPartnerId}` : ''}
-          </p>
-        </div>
-      </div>
-
-      <AnalyticsFiltersPanel
-        filters={filters}
-        cameras={cameraItems}
-        zones={zoneItems}
-        loading={cameras.loading || zones.loading}
-        cameraError={cameras.error}
-        zoneError={zones.error}
-        onChange={setFilters}
-        onRefresh={refresh}
-      />
-
-      <Block title="KPI и агрегаты" state={{ loading: summary.loading || frequency.loading || confidence.loading, error: summary.error ?? frequency.error ?? confidence.error }}>
-        <KpiGrid summary={summary} frequency={frequency} confidence={confidence} />
-      </Block>
-
-      <div className="page-stack">
-        <Block title="Карта зон и камер" state={{ loading: cameras.loading || zones.loading || health.loading, error: cameras.error ?? zones.error ?? health.error }}>
-          <AnalyticsMap key={currentPartnerId ?? 'all'} zones={zoneItems} cameras={cameraItems} summary={summary.data} health={health.data} />
-        </Block>
-
-        <Block title="Состояние зон" state={health}>
-          <DetectorHealthTable items={health.data?.items ?? []} />
-        </Block>
-      </div>
-
-      <div className="analytics-chart-grid">
-        <Block title="Занятость и прогноз" state={{ loading: history.loading || forecast.loading, error: history.error ?? forecast.error }}>
-          <LineChart
-            series={forecastSeries}
-            unit="%"
-            granularity={filters.granularity}
-            yLabel="Занятость, %"
-            emptyMessage={analyticsQuery.zone_id ? 'Данные занятости и прогноза недоступны' : 'Нет данных занятости за выбранный период'}
-          />
-        </Block>
-
-        <Block title="Количество наблюдений" state={observations}>
-          <BarChart points={observationBars} granularity={filters.granularity} yLabel="Наблюдений" emptyMessage="Нет наблюдений за выбранный период" />
-        </Block>
-
-        <Block title="Уверенность модели" state={confidence}>
-          <LineChart series={confidenceSeries} unit="%" granularity={filters.granularity} yLabel="Уверенность, %" emptyMessage="Нет данных по уверенности модели" />
-        </Block>
-      </div>
-
-      {isAdmin && (
-        <Block title="Качество прогнозов" state={forecastQuality}>
-          <div className="details-grid analytics-detail-grid compact analytics-forecast-quality-metrics">
-            <Detail label="MAE мест" value={formatNumber(forecastQuality.data?.metrics?.mae_occupied_count)} />
-            <Detail label="MAE занятости" value={formatPercent(forecastQuality.data?.metrics?.mae_occupancy_percent)} />
-            <Detail label="Bias занятости" value={formatPercent(forecastQuality.data?.metrics?.bias_occupancy_percent)} />
-            <Detail label="Точек сравнения" value={formatNumber(forecastQuality.data?.metrics?.points_count)} />
-          </div>
-          <LineChart
-            series={forecastQualitySeries}
-            unit="%"
-            granularity={filters.granularity}
-            yLabel="Занятость, %"
-            emptyMessage="Качество прогнозов недоступно за выбранный период"
-          />
-        </Block>
-      )}
-    </section>
-  );
+  if (tab === 'infrastructure') {
+    const [summary, health] = await Promise.all([
+      readMetric(analytics.summary(scope, signal)), readMetric(analytics.detectorHealth(scope, signal))
+    ]);
+    return { target, summary, health };
+  }
+  const [history, forecast, quality] = await Promise.all([
+    scope.zone_id ? readMetric(analytics.occupancyHistory(series, signal)) : undefined,
+    scope.zone_id ? readMetric(analytics.occupancyForecast({
+      partner_id: scope.partner_id, from: scope.from, to: scope.to, zone_id: scope.zone_id,
+      forecast_created_at: query.forecast_created_at
+    }, signal)) : undefined,
+    isAdmin ? readMetric(analytics.forecastQuality({ ...series, forecast_created_at: query.forecast_created_at }, signal)) : undefined
+  ]);
+  return { target, history, forecast, quality };
 }
 
-function AnalyticsFiltersPanel({
-  filters,
-  cameras,
-  zones,
-  loading,
-  cameraError,
-  zoneError,
-  onChange,
-  onRefresh
-}: {
-  filters: AnalyticsFilters;
-  cameras: Camera[];
-  zones: ParkingZone[];
-  loading: boolean;
-  cameraError?: string;
-  zoneError?: string;
-  onChange: React.Dispatch<React.SetStateAction<AnalyticsFilters>>;
-  onRefresh: () => void;
-}) {
-  return (
-    <>
-      <div className="section-panel analytics-controls-panel">
-        <div className="analytics-toolbar">
-          <div className="analytics-refresh-control">
-            <Button
-              type="button"
-              variant="ghost"
-              className="analytics-refresh-button"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label={loading ? 'Обновление данных' : 'Обновить данные'}
-              title={loading ? 'Обновление данных' : 'Обновить данные'}
-            >
-              <svg
-                className={`analytics-refresh-icon${loading ? ' loading' : ''}`}
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5" />
-              </svg>
-            </Button>
-            <Select
-              className="analytics-toolbar-select analytics-refresh-select"
-              aria-label="Частота автообновления"
-              title="Частота автообновления"
-              value={filters.autoRefreshInterval}
-              onChange={event => onChange(prev => ({ ...prev, autoRefreshInterval: event.target.value as AutoRefreshInterval }))}
-            >
-              <option value="off">Авто: выкл.</option>
-              <option value="10s">Авто: 10 сек</option>
-              <option value="30s">Авто: 30 сек</option>
-              <option value="1m">Авто: 1 мин</option>
-              <option value="5m">Авто: 5 мин</option>
-              <option value="15m">Авто: 15 мин</option>
-              <option value="30m">Авто: 30 мин</option>
-              <option value="1h">Авто: 1 час</option>
-            </Select>
-          </div>
+function AnalyticsDashboard({ hash }: { hash: string }) {
+  const partnerId = useSessionStore(state => state.currentPartnerId);
+  const isAdmin = useSessionStore(state => state.isAdmin());
+  const { tab, filters } = useMemo(() => readAnalyticsState(routeQuery(hash)), [hash]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [catalogKey, setCatalogKey] = useState(0);
+  const [catalog, setCatalog] = useState<{ loading: boolean; cameras: LoadState<Camera[]>; zones: LoadState<ParkingZone[]> }>(
+    { loading: true, cameras: emptyState(), zones: emptyState() });
+  const [results, setResults] = useState<{ key: string; rows: DashboardRow[]; loading: boolean }>();
+  const cameras = useMemo(() => catalog.cameras.data ?? [], [catalog.cameras.data]);
+  const zones = useMemo(() => catalog.zones.data ?? [], [catalog.zones.data]);
+  const invalidRange = filters.period === 'custom' && (!dateIso(filters.from) || !dateIso(filters.to) || Date.parse(filters.from) >= Date.parse(filters.to));
 
-          <Select
-            className="analytics-toolbar-select analytics-period-select"
-            aria-label="Временной диапазон"
-            title="Временной диапазон"
-            value={filters.period}
-            onChange={event => onChange(prev => ({ ...prev, period: event.target.value as PeriodPreset }))}
-          >
-            <option value="today">Период: сегодня</option>
-            <option value="yesterday">Период: вчера</option>
-            <option value="1h">Период: последний час</option>
-            <option value="6h">Период: последние 6 часов</option>
-            <option value="12h">Период: последние 12 часов</option>
-            <option value="24h">Период: последние 24 часа</option>
-            <option value="7d">Период: последние 7 дней</option>
-            <option value="30d">Период: последние 30 дней</option>
-            <option value="custom">Период: произвольный</option>
-          </Select>
+  useEffect(() => {
+    const controller = new AbortController();
+    setCatalog(previous => ({ ...previous, loading: true }));
+    void Promise.all([
+      readMetric(camerasApi.list({ partner_id: partnerId }, controller.signal)),
+      readMetric(listAllZones({ partner_id: partnerId }, controller.signal))
+    ]).then(([cameras, zones]) => {
+      if (!controller.signal.aborted) setCatalog({ loading: false, cameras, zones });
+    });
+    return () => controller.abort();
+  }, [partnerId, catalogKey]);
 
-          <Select
-            className="analytics-toolbar-select analytics-granularity-select"
-            aria-label="Детализация графиков"
-            title="Детализация графиков"
-            value={filters.granularity}
-            onChange={event => onChange(prev => ({ ...prev, granularity: event.target.value as AnalyticsGranularity }))}
-          >
-            <option value="5m">Детализация: 5 минут</option>
-            <option value="15m">Детализация: 15 минут</option>
-            <option value="1h">Детализация: 1 час</option>
-            <option value="1d">Детализация: 1 день</option>
-          </Select>
+  const scopedZones = useMemo(() => zones.filter(zone =>
+    (!filters.selectedZoneIds.length || filters.selectedZoneIds.includes(String(zone.id))) &&
+    (!filters.selectedCameraIds.length || filters.selectedCameraIds.includes(String(zone.camera_id)))),
+  [zones, filters.selectedCameraIds, filters.selectedZoneIds]);
+  const scopedCameras = useMemo(() => cameras.filter(camera =>
+    (!filters.selectedCameraIds.length || filters.selectedCameraIds.includes(String(camera.camera_id))) &&
+    (!filters.selectedZoneIds.length || scopedZones.some(zone => zone.camera_id === camera.camera_id))),
+  [cameras, filters.selectedCameraIds, filters.selectedZoneIds, scopedZones]);
+  const matchedZones = filters.selectedCameraIds.length && filters.selectedZoneIds.length
+    ? scopedZones.map(zone => String(zone.id)).join(',') : '';
+  const targets = useMemo<AnalyticsTarget[]>(() => {
+    if (filters.selectedZoneIds.length) {
+      const ids = filters.selectedCameraIds.length ? matchedZones.split(',').filter(Boolean) : filters.selectedZoneIds;
+      return ids.map(id => ({ id: `zone-${id}`, query: { zone_id: id } }));
+    }
+    if (filters.selectedCameraIds.length) return filters.selectedCameraIds.map(id => ({
+      id: `camera-${id}`, query: { camera_id: id }
+    }));
+    return [{ id: 'all', query: {} }];
+  }, [filters.selectedCameraIds, filters.selectedZoneIds, matchedZones]);
+  const resultsKey = JSON.stringify([hash, partnerId, targets]);
 
-          <Field label="Срез прогноза">
-            <Input
-              className="analytics-forecast-cutoff"
-              type="datetime-local"
-              value={filters.forecastCreatedAt}
-              onChange={event => onChange(prev => ({ ...prev, forecastCreatedAt: event.target.value }))}
-              title="Пустое значение — последний доступный прогноз для каждой точки времени"
-            />
-          </Field>
-        </div>
-
-        {filters.period === 'custom' && (
-          <div className="analytics-custom-range">
-            <Field label="Начало периода">
-              <Input type="datetime-local" value={filters.from} onChange={event => onChange(prev => ({ ...prev, from: event.target.value }))} />
-            </Field>
-            <Field label="Конец периода">
-              <Input type="datetime-local" value={filters.to} onChange={event => onChange(prev => ({ ...prev, to: event.target.value }))} />
-            </Field>
-          </div>
-        )}
-      </div>
-
-      <div className="section-panel analytics-filters">
-        <div className="analytics-picker-grid">
-        <MultiEntityPicker
-          title="Парковочные зоны"
-          search={filters.zoneSearch}
-          onSearch={value => onChange(prev => ({ ...prev, zoneSearch: value }))}
-          selectedIds={filters.selectedZoneIds}
-          maxSelected={1}
-          onSelectedIds={ids => onChange(prev => ({
-            ...prev,
-            selectedZoneIds: ids,
-            selectedCameraIds: ids.length ? [] : prev.selectedCameraIds
-          }))}
-          items={zones.map(zone => ({
-            id: String(zone.id),
-            label: `Зона #${zone.id}`,
-            meta: `камера #${zone.camera_id}`
-          }))}
-          emptyMessage={zoneError ?? 'Зоны не найдены'}
-        />
-        <MultiEntityPicker
-          title="Камеры"
-          search={filters.cameraSearch}
-          onSearch={value => onChange(prev => ({ ...prev, cameraSearch: value }))}
-          selectedIds={filters.selectedCameraIds}
-          maxSelected={1}
-          onSelectedIds={ids => onChange(prev => ({
-            ...prev,
-            selectedZoneIds: ids.length ? [] : prev.selectedZoneIds,
-            selectedCameraIds: ids
-          }))}
-          items={cameras.map(camera => ({
-            id: String(camera.camera_id),
-            label: `#${camera.camera_id} · ${camera.title}`,
-            meta: camera.source
-          }))}
-          emptyMessage={cameraError ?? 'Камеры не найдены'}
-        />
-        </div>
-        <div className="analytics-scope-hint">
-          Фокус аналитики: все данные, одна зона или одна камера. Выбор зоны очищает камеру, выбор камеры очищает зону.
-        </div>
-      </div>
-    </>
-  );
-}
-
-function MultiEntityPicker({
-  title,
-  search,
-  selectedIds,
-  items,
-  emptyMessage,
-  maxSelected,
-  onSearch,
-  onSelectedIds
-}: {
-  title: string;
-  search: string;
-  selectedIds: string[];
-  items: Array<{ id: string; label: string; meta?: string }>;
-  emptyMessage: string;
-  maxSelected?: number;
-  onSearch: (value: string) => void;
-  onSelectedIds: (ids: string[]) => void;
-}) {
-  const normalizedSearch = search.trim().toLowerCase();
-  const visibleItems = items.filter(item => {
-    if (!normalizedSearch) return true;
-    return `${item.id} ${item.label} ${item.meta ?? ''}`.toLowerCase().includes(normalizedSearch);
-  });
-  const visibleIds = visibleItems.map(item => item.id);
-  const visibleSelected = visibleIds.filter(id => selectedIds.includes(id));
-  const allVisibleSelected = visibleIds.length > 0 && visibleSelected.length === visibleIds.length;
-
-  function toggle(id: string, checked: boolean) {
-    if (checked && maxSelected === 1) {
-      onSelectedIds([id]);
+  useEffect(() => {
+    if (tab === 'detections') return;
+    if (invalidRange || !targets.length) {
+      setResults({ key: resultsKey, rows: [], loading: false });
       return;
     }
-    const next = new Set(selectedIds);
-    if (checked) next.add(id);
-    else next.delete(id);
-    onSelectedIds([...next]);
-  }
-
-  function toggleVisible(checked: boolean) {
-    const next = new Set(selectedIds);
-    visibleIds.forEach(id => {
-      if (checked) next.add(id);
-      else next.delete(id);
+    const controller = new AbortController();
+    const query = {
+      partner_id: partnerId, ...rangeForFilters(filters), granularity: filters.granularity,
+      forecast_created_at: dateIso(filters.forecastCreatedAt)
+    };
+    setResults(previous => ({ key: resultsKey, rows: previous?.key === resultsKey ? previous.rows : [], loading: true }));
+    void Promise.all(targets.map(target => loadAnalyticsRow(tab, target, query, isAdmin, controller.signal))).then(rows => {
+      if (!controller.signal.aborted) setResults({ key: resultsKey, rows, loading: false });
     });
-    onSelectedIds([...next]);
+    return () => controller.abort();
+  }, [filters, invalidRange, isAdmin, partnerId, refreshKey, resultsKey, tab, targets]);
+
+  useEffect(() => {
+    const interval = AUTO_REFRESH_INTERVALS[filters.autoRefreshInterval];
+    if (!interval) return;
+    const timer = window.setInterval(() => setRefreshKey(value => value + 1), interval);
+    return () => window.clearInterval(timer);
+  }, [filters.autoRefreshInterval]);
+
+  function updateFilters(change: (previous: AnalyticsFilters) => AnalyticsFilters) {
+    const current = readAnalyticsState(routeQuery());
+    const href = analyticsDashboardHref(current.tab, change(current.filters));
+    if (window.location.hash === href) return;
+    window.history.replaceState(window.history.state, '', href);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
 
-  return (
-    <div className="analytics-picker">
-      <div className="analytics-picker-head">
-        <strong>{title}</strong>
-        <span className="small">выбрано: {selectedIds.length}</span>
-      </div>
-      <Input value={search} onChange={event => onSearch(event.target.value)} placeholder="Поиск по id или названию" />
-      {maxSelected === 1 ? (
-        <button type="button" className="analytics-clear-selection" onClick={() => onSelectedIds([])} disabled={!selectedIds.length}>
-          Показать все
-        </button>
-      ) : (
-        <label className="analytics-check-row">
-          <input
-            type="checkbox"
-            checked={allVisibleSelected}
-            ref={input => {
-              if (input) input.indeterminate = visibleSelected.length > 0 && !allVisibleSelected;
-            }}
-            onChange={event => toggleVisible(event.target.checked)}
-          />
-          <span>Все отфильтрованные</span>
-        </label>
-      )}
-      <div className="analytics-picker-list">
-        {visibleItems.map(item => (
-          <label key={item.id} className="analytics-check-row">
-            <input
-              type="checkbox"
-              checked={selectedIds.includes(item.id)}
-              onChange={event => toggle(item.id, event.target.checked)}
-            />
-            <span>
-              <strong>{item.label}</strong>
-              {item.meta && <span className="small">{item.meta}</span>}
-            </span>
-          </label>
-        ))}
-        {!visibleItems.length && <div className="empty-state">{emptyMessage}</div>}
-      </div>
+  function selectTab(key: AnalyticsTab) {
+    if (key !== tab) window.location.hash = analyticsDashboardHref(key, filters);
+  }
+
+  const rows = results?.key === resultsKey ? results.rows : [];
+  const loading = tab !== 'detections' && (results?.key !== resultsKey || results.loading);
+  const labelFor = (row: DashboardRow) => analyticsTargetLabel(row.target, zones, cameras);
+  return <section className="page-stack analytics-page analytics-dashboard">
+    <div className="page-heading"><h1>Аналитика</h1></div>
+    <div className="analytics-section-tabs" role="tablist" aria-label="Разделы аналитики" onKeyDown={event => {
+      const current = analyticsTabs.findIndex(([key]) => key === tab);
+      const keys: Record<string, number> = { ArrowLeft: (current + 3) % 4, ArrowRight: (current + 1) % 4, Home: 0, End: 3 };
+      const index = keys[event.key];
+      if (index === undefined) return;
+      event.preventDefault();
+      const key = analyticsTabs[index][0];
+      selectTab(key);
+      event.currentTarget.querySelector<HTMLButtonElement>(`#analytics-tab-${key}`)?.focus();
+    }}>
+      {analyticsTabs.map(([key, label]) => <button key={key} type="button" id={`analytics-tab-${key}`} role="tab"
+        aria-controls="analytics-tab-panel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
+        onClick={() => selectTab(key)}>{label}</button>)}
     </div>
-  );
+    <AnalyticsFiltersPanel tab={tab} filters={filters} cameras={cameras} zones={zones}
+      catalog={catalog} onChange={updateFilters} onRefresh={() => {
+        setRefreshKey(value => value + 1);
+        if (catalog.cameras.error || catalog.zones.error) setCatalogKey(value => value + 1);
+      }} />
+    <div id="analytics-tab-panel" role="tabpanel" aria-labelledby={`analytics-tab-${tab}`} className="page-stack">
+      {invalidRange ? <p className="notice warning" role="status">Укажите начало и конец периода. Начало должно быть раньше конца.</p> : <>
+        {loading && <span className="small" role="status">{rows.length ? 'Обновление данных…' : 'Загрузка данных…'}</span>}
+        {tab === 'detections' ? <DashboardDetections cameras={scopedCameras} filters={filters} refreshKey={refreshKey}
+          onSelect={reviewCameraId => updateFilters(previous => ({ ...previous, reviewCameraId }))}
+          loading={catalog.loading} error={catalog.cameras.error ?? (filters.selectedZoneIds.length ? catalog.zones.error : undefined)} />
+          : !targets.length ? <p className="empty-state" role="status">{catalog.loading ? 'Загрузка списка зон…'
+            : catalog.zones.error ?? 'Выбранные зоны не относятся к выбранным камерам.'}</p>
+          : tab === 'infrastructure' ? <InfrastructureResults rows={rows} zones={scopedZones} cameras={scopedCameras} loading={loading || catalog.loading} catalogError={catalog.zones.error ?? catalog.cameras.error} labelFor={labelFor} />
+          : tab === 'occupancy' ? rows.map(row => <OccupancyResults key={row.target.id} row={row} label={labelFor(row)} zones={zones} granularity={filters.granularity} />)
+          : <>
+            {!filters.selectedZoneIds.length && <p className="empty-state">Выберите парковочную зону, чтобы увидеть прогноз занятости.</p>}
+            {rows.map(row => <ForecastResults key={row.target.id} row={row} label={labelFor(row)} zones={zones} granularity={filters.granularity} />)}
+          </>}
+      </>}
+    </div>
+  </section>;
+}
+
+function OccupancyResults({ row, label, zones, granularity }: { row: DashboardRow; label: string; zones: ParkingZone[]; granularity: AnalyticsGranularity }) {
+  const { summary, frequency, confidence, history, observations } = row;
+  return <section className="page-stack">
+    <h2 className="analytics-result-title">{label}</h2>
+    <Block title="Показатели занятости" state={{ loading: false }}>
+      {(summary?.error || frequency?.error || confidence?.error) && <p className="notice error" role="alert">{summary?.error ?? frequency?.error ?? confidence?.error}</p>}
+      <KpiGrid summary={summary ?? emptyState()} frequency={frequency ?? emptyState()} confidence={confidence ?? emptyState()} />
+    </Block>
+    <div className="analytics-chart-grid">
+      <Block title="История занятости" state={history ?? emptyState()}>
+        <LineChart series={historyToOccupancySeries(history?.data, zones)} unit="%" granularity={granularity} yLabel="Занятость, %" emptyMessage="Нет данных занятости за выбранный период" />
+      </Block>
+      <Block title="Количество наблюдений" state={observations ?? emptyState()}>
+        <BarChart points={observationsToBars(observations?.data)} granularity={granularity} yLabel="Наблюдений" emptyMessage="Нет наблюдений за выбранный период" />
+      </Block>
+      <Block title="Уверенность модели" state={confidence ?? emptyState()}>
+        <LineChart series={confidenceToSeries(confidence?.data)} unit="%" granularity={granularity} yLabel="Уверенность, %" emptyMessage="Нет данных по уверенности модели" />
+      </Block>
+    </div>
+  </section>;
+}
+
+function InfrastructureResults({ rows, cameras, zones, loading, catalogError, labelFor }: {
+  rows: DashboardRow[]; cameras: Camera[]; zones: ParkingZone[]; loading: boolean; catalogError?: string; labelFor: (row: DashboardRow) => string;
+}) {
+  const healthItems = [...new Map(rows.flatMap(row => row.health?.data?.items ?? []).map(item => [String(item.zone_id), item])).values()];
+  const health = { items: healthItems };
+  const summary: AnalyticsSummary = {
+    zones: rows.flatMap(row => row.summary?.data?.zones ?? []),
+    cameras: rows.flatMap(row => row.summary?.data?.cameras ?? [])
+  };
+  return <>
+    <Block title="Карта зон и камер" state={{ loading, error: catalogError }}>
+      {(cameras.length || zones.length) ? <AnalyticsMap zones={zones} cameras={cameras} summary={summary} health={health} />
+        : !loading && <p className="empty-state">Нет камер и зон по выбранным условиям.</p>}
+    </Block>
+    <Block title="Состояние зон" state={{ loading }}>
+      {rows.filter(row => row.health?.error).map(row => <p key={row.target.id} className="notice error" role="alert">{labelFor(row)} · {row.health?.error}</p>)}
+      {(!loading || healthItems.length > 0) && <DetectorHealthTable items={healthItems} />}
+    </Block>
+  </>;
+}
+
+function ForecastResults({ row, label, zones, granularity }: { row: DashboardRow; label: string; zones: ParkingZone[]; granularity: AnalyticsGranularity }) {
+  const { history, forecast, quality } = row;
+  if (!forecast && !quality) return null;
+  return <section className="page-stack">
+    <h2 className="analytics-result-title">{label}</h2>
+    {forecast && <Block title="Занятость и прогноз" state={{ loading: false }}>
+      {(history?.error || forecast.error) && <p className="notice error" role="alert">{history?.error ?? forecast.error}</p>}
+      {!forecast.error && !asItems(forecast.data).length && !forecast.data?.series?.some(series => series.points.length)
+        && <p className="small" role="status">Нет прогноза за выбранный период.</p>}
+      <LineChart series={forecastToSeries(history?.data, forecast.data, zones)} unit="%" granularity={granularity}
+        yLabel="Занятость, %" emptyMessage="Нет наблюдений и прогнозов за выбранный период" />
+    </Block>}
+    {quality && <Block title="Качество прогнозов" state={quality}>
+      <div className="details-grid analytics-detail-grid compact analytics-forecast-quality-metrics">
+        <Detail label="Средняя абсолютная ошибка, места" value={formatNumber(quality.data?.metrics?.mae_occupied_count)} />
+        <Detail label="Средняя абсолютная ошибка, %" value={formatPercent(quality.data?.metrics?.mae_occupancy_percent)} />
+        <Detail label="Смещение занятости, %" value={formatPercent(quality.data?.metrics?.bias_occupancy_percent)} />
+        <Detail label="Точек сравнения" value={formatNumber(quality.data?.metrics?.points_count)} />
+      </div>
+      <LineChart series={forecastQualityToSeries(quality.data, zones)} unit="%" granularity={granularity}
+        yLabel="Занятость, %" emptyMessage="Нет данных для оценки качества прогноза" />
+    </Block>}
+  </section>;
+}
+
+function DashboardDetections({ cameras, filters, refreshKey, loading, error, onSelect }: {
+  cameras: Camera[]; filters: AnalyticsFilters; refreshKey: number; loading: boolean; error?: string; onSelect: (id: string) => void;
+}) {
+  const selection = filters.reviewCameraId ?? '';
+  const selected = cameras.length === 1 ? String(cameras[0].camera_id) : cameras.some(camera => String(camera.camera_id) === selection) ? selection : '';
+  const query = useMemo<AnalyticsQuery>(() => rangeForFilters(filters), [filters]);
+  if (!cameras.length) return <p className={error ? 'notice error' : 'empty-state'} role={error ? 'alert' : 'status'}>
+    {error ?? (loading ? 'Загрузка камер…' : 'Нет камер по выбранным условиям.')}
+  </p>;
+  return <>
+    {cameras.length > 1 && <Field label="Камера для просмотра распознаваний" htmlFor="analytics-review-camera">
+      <Select id="analytics-review-camera" value={selected} onChange={event => onSelect(event.target.value)}>
+        <option value="">Выберите камеру</option>
+        {cameras.map(camera => <option key={camera.camera_id} value={camera.camera_id}>{getCameraLabel(camera.camera_id, cameras)}</option>)}
+      </Select>
+    </Field>}
+    {!!filters.selectedZoneIds.length && <span className="small">Показана история камер, связанных с выбранными зонами.</span>}
+    {selected && <DetectionHistory key={selected} cameraId={Number(selected)} query={query} refreshKey={refreshKey} />}
+  </>;
 }
 
 function KpiGrid({
@@ -1398,7 +1126,7 @@ function Block<T>({
         {state.loading && <span className="small">Загрузка...</span>}
       </div>
       {state.error ? (
-        <div className="notice error">Не удалось загрузить блок: {state.error}</div>
+        <div className="notice error" role="alert">Не удалось загрузить данные. {state.error}</div>
       ) : children}
     </div>
   );
@@ -1457,7 +1185,7 @@ function LineChart({
     setTooltip(undefined);
   }, [series, granularity, hidden]);
 
-  if (!series.length || !series.some(item => item.points.length)) {
+  if (!series.some(item => item.points.some(point => typeof point.y === 'number' && Number.isFinite(point.y)))) {
     return <div className="empty-state">{emptyMessage}</div>;
   }
 
@@ -1527,7 +1255,7 @@ function LineChart({
 
   return (
     <div className="analytics-chart">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${yLabel} по оси ${xLabel}`} onClick={() => setTooltip(undefined)}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${yLabel} по оси ${xLabel}`} onClick={() => setTooltip(undefined)}>
         {yTicks.map((tick, index) => {
           const y = toY(tick);
           return (
@@ -1581,12 +1309,17 @@ function LineChart({
               pointerEvents="all"
               tabIndex={0}
               role="button"
-              aria-label={`${item.label}: ${formatAxisDateTime(point.x)}, ${tooltipValue(point.y)}`}
+              aria-label={chartTooltipLines(item.label, point, tooltipValue(point.y)).join(', ')}
               className="chart-point-hit"
               onMouseEnter={() => showPointTooltip(item, point, index)}
               onFocus={() => showPointTooltip(item, point, index)}
               onClick={(event) => {
                 event.stopPropagation();
+                showPointTooltip(item, point, index, true);
+              }}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
                 showPointTooltip(item, point, index, true);
               }}
               onMouseLeave={() => setTooltip(current => current?.pinned ? current : undefined)}
@@ -1642,6 +1375,7 @@ function LineChart({
           <button
             key={item.key}
             type="button"
+            aria-pressed={!hidden.has(item.key)}
             className={hidden.has(item.key) ? 'muted' : ''}
             onClick={() => setHidden(prev => {
               const next = new Set(prev);
@@ -1650,7 +1384,7 @@ function LineChart({
               return next;
             })}
           >
-            <span style={{ background: item.color }} />
+            <span className={item.dashed ? 'forecast-legend-line' : undefined} style={{ color: item.color, background: item.dashed ? undefined : item.color }} />
             {item.label}
           </button>
         ))}
@@ -2078,6 +1812,7 @@ function zoneCoordinateRows(zone: ParkingZone) {
 }
 
 function ZoneAnalyticsPage({ zoneId }: { zoneId: string }) {
+  const hash = useHashLocation();
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const [zone, setZone] = useState<LoadState<ParkingZone>>(emptyState);
   const [summary, setSummary] = useState<LoadState<AnalyticsSummary>>(emptyState);
@@ -2085,15 +1820,15 @@ function ZoneAnalyticsPage({ zoneId }: { zoneId: string }) {
   const [forecast, setForecast] = useState<LoadState<AnalyticsForecast>>(emptyState);
   const [confidence, setConfidence] = useState<LoadState<AnalyticsConfidence>>(emptyState);
   const [frequency, setFrequency] = useState<LoadState<AnalyticsUpdateFrequency>>(emptyState);
-  const query = useMemo<AnalyticsQuery>(() => ({
-    partner_id: currentPartnerId,
-    zone_id: zoneId,
-    ...rangeForFilters({ ...defaultFilters(), period: '7d' }),
-    granularity: '1h'
-  }), [currentPartnerId, zoneId]);
+  const query = useMemo<AnalyticsQuery>(() => {
+    const filters = readDetailFilters(hash);
+    return { partner_id: currentPartnerId, zone_id: zoneId, ...rangeForFilters(filters),
+      granularity: filters.granularity, forecast_created_at: dateIso(filters.forecastCreatedAt) };
+  }, [currentPartnerId, zoneId, hash]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     setZone({ loading: true });
     setSummary({ loading: true });
     setHistory({ loading: true });
@@ -2102,14 +1837,14 @@ function ZoneAnalyticsPage({ zoneId }: { zoneId: string }) {
     setFrequency({ loading: true });
 
     Promise.allSettled([
-      api.getZone(zoneId),
-      api.analytics.summary(query),
-      api.analytics.occupancyHistory(query),
-      api.analytics.occupancyForecast(query),
-      api.analytics.confidence(query),
-      api.analytics.updateFrequency(query)
+      zonesApi.get(zoneId, signal),
+      api.analytics.summary(query, signal),
+      api.analytics.occupancyHistory(query, signal),
+      api.analytics.occupancyForecast(query, signal),
+      api.analytics.confidence(query, signal),
+      api.analytics.updateFrequency(query, signal)
     ]).then(results => {
-      if (cancelled) return;
+      if (signal.aborted) return;
       const [zoneResult, summaryResult, historyResult, forecastResult, confidenceResult, frequencyResult] = results;
       setZone(zoneResult.status === 'fulfilled' ? { loading: false, data: zoneResult.value } : { loading: false, error: blockError(zoneResult.reason) });
       setSummary(summaryResult.status === 'fulfilled' ? { loading: false, data: summaryResult.value } : { loading: false, error: blockError(summaryResult.reason) });
@@ -2119,9 +1854,7 @@ function ZoneAnalyticsPage({ zoneId }: { zoneId: string }) {
       setFrequency(frequencyResult.status === 'fulfilled' ? { loading: false, data: frequencyResult.value } : { loading: false, error: blockError(frequencyResult.reason) });
     });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [zoneId, query]);
 
   const metrics = zoneCapacity(zone.data, summary.data);
@@ -2156,6 +1889,7 @@ function ZoneAnalyticsPage({ zoneId }: { zoneId: string }) {
         </div>
         <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={() => setAnalyticsRoute({ view: 'dashboard' })}>Назад к аналитике</Button>
+          {zone.data && <a className="button ghost" href={routeHref('zones', { zoneId, fromAnalytics: hash })}>Карточка зоны</a>}
           {zone.data && <Button onClick={() => setAnalyticsRoute({ view: 'camera', cameraId: String(zone.data!.camera_id) })}>Открыть камеру</Button>}
         </div>
       </div>
@@ -2245,16 +1979,14 @@ export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: 
   const [frequency, setFrequency] = useState<LoadState<AnalyticsUpdateFrequency>>(emptyState);
   const [confidence, setConfidence] = useState<LoadState<AnalyticsConfidence>>(emptyState);
   const [observations, setObservations] = useState<LoadState<AnalyticsObservationsRate>>(emptyState);
-  const query = useMemo<AnalyticsQuery>(() => ({
-    partner_id: currentPartnerId,
-    camera_id: cameraId,
-    ...rangeForFilters({ ...defaultFilters(), period: '7d' }),
-    granularity: '1h',
-    limit: 20
-  }), [currentPartnerId, cameraId]);
+  const query = useMemo<AnalyticsQuery>(() => {
+    const filters = readDetailFilters(analyticsReturnHref(routeQuery(hash).get('fromAnalytics')) ?? hash);
+    return { partner_id: currentPartnerId, camera_id: cameraId, ...rangeForFilters(filters), granularity: filters.granularity };
+  }, [currentPartnerId, cameraId, hash]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     setCamera({ loading: true });
     setZones({ loading: true });
     setHealth({ loading: true });
@@ -2263,14 +1995,14 @@ export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: 
     setObservations({ loading: true });
 
     Promise.allSettled([
-      api.getCamera(numericCameraId),
-      api.listZones({ camera_id: numericCameraId, partner_id: currentPartnerId }),
-      api.analytics.detectorHealth(query),
-      api.analytics.updateFrequency(query),
-      api.analytics.confidence(query),
-      api.analytics.observationsRate(query)
+      camerasApi.get(numericCameraId, signal),
+      listAllZones({ camera_id: numericCameraId, partner_id: currentPartnerId }, signal),
+      api.analytics.detectorHealth(query, signal),
+      api.analytics.updateFrequency(query, signal),
+      api.analytics.confidence(query, signal),
+      api.analytics.observationsRate(query, signal)
     ]).then(results => {
-      if (cancelled) return;
+      if (signal.aborted) return;
       const [cameraResult, zonesResult, healthResult, frequencyResult, confidenceResult, observationsResult] = results;
       setCamera(cameraResult.status === 'fulfilled' ? { loading: false, data: cameraResult.value } : { loading: false, error: blockError(cameraResult.reason) });
       setZones(zonesResult.status === 'fulfilled' ? { loading: false, data: zonesResult.value } : { loading: false, error: blockError(zonesResult.reason) });
@@ -2280,9 +2012,7 @@ export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: 
       setObservations(observationsResult.status === 'fulfilled' ? { loading: false, data: observationsResult.value } : { loading: false, error: blockError(observationsResult.reason) });
     });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [numericCameraId, currentPartnerId, query]);
 
   useEffect(() => {
@@ -2290,7 +2020,7 @@ export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: 
   }, [hash]);
 
   function openCameraAdmin() {
-    window.location.hash = routeHref('cameras', { cameraId });
+    window.location.hash = routeHref('cameras', { cameraId, ...(routeFromHash(hash) === 'analytics' && { fromAnalytics: hash }) });
   }
 
   function openCameraLabeler() {
@@ -2488,13 +2218,15 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
   );
 }
 
-function DetectionHistory({ cameraId, query }: { cameraId: number; query: AnalyticsQuery }) {
+function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; query: AnalyticsQuery; refreshKey?: number }) {
   const [history, setHistory] = useState<LoadState<DetectionRunList>>({ loading: true });
   const [page, setPage] = useState(0);
   const [reviewId, setReviewId] = useState<string>();
   const [variant, setVariant] = useState<DetectionImageVariant>('annotated');
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const requestedScope = useRef<string>();
+  const { from, to, status } = query;
   const detections = history.data?.items ?? [];
   const selectedDetections = detections.filter(item => selectedIds.has(String(item.detection_run_id)));
   const reviewIndex = detections.findIndex(item => String(item.detection_run_id) === reviewId);
@@ -2503,15 +2235,26 @@ function DetectionHistory({ cameraId, query }: { cameraId: number; query: Analyt
   const pageStart = page * DETECTION_TABLE_PAGE_SIZE;
 
   useEffect(() => {
-    let cancelled = false;
-    setHistory({ loading: true });
-    api.analytics.cameraDetections(cameraId, { ...query, limit: DETECTION_REVIEW_LIMIT }).then(result => {
-      if (!cancelled) setHistory({ loading: false, data: result });
+    const controller = new AbortController();
+    const scope = JSON.stringify([cameraId, from, to, status]);
+    const sameScope = requestedScope.current === scope;
+    requestedScope.current = scope;
+    setHistory(previous => ({ loading: true, data: sameScope ? previous.data : undefined }));
+    if (!sameScope) {
+      setPage(0);
+      setReviewId(undefined);
+      setSelectedIds(new Set());
+    }
+    api.analytics.cameraDetections(cameraId, { from, to, status, limit: DETECTION_REVIEW_LIMIT }, controller.signal).then(result => {
+      if (!controller.signal.aborted) {
+        setHistory({ loading: false, data: result });
+        setPage(current => Math.min(current, Math.max(0, Math.ceil(result.items.length / DETECTION_TABLE_PAGE_SIZE) - 1)));
+      }
     }).catch(error => {
-      if (!cancelled) setHistory({ loading: false, error: blockError(error) });
+      if (!controller.signal.aborted) setHistory(previous => ({ ...previous, loading: false, error: blockError(error) }));
     });
-    return () => { cancelled = true; };
-  }, [cameraId, query, reloadKey]);
+    return () => controller.abort();
+  }, [cameraId, from, to, status, reloadKey, refreshKey]);
 
   function showDetection(index: number) {
     const item = detections[index];

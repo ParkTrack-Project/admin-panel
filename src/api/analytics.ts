@@ -388,40 +388,40 @@ export const analyticsApi = {
     return request<LegacyForecastSeriesPoint[]>('GET', `/forecasts${legacySeriesQuery(query, 'series')}`);
   },
 
-  async summary(query?: AnalyticsQuery) {
-    return request<AnalyticsSummary>('GET', `/admin/analytics/summary${analyticsQuery(query)}`);
+  async summary(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsSummary>('GET', `/admin/analytics/summary${analyticsQuery(query)}`, undefined, signal);
   },
 
-  async updateFrequency(query?: AnalyticsQuery) {
-    return request<AnalyticsUpdateFrequency>('GET', `/admin/analytics/update-frequency${analyticsQuery(query)}`);
+  async updateFrequency(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsUpdateFrequency>('GET', `/admin/analytics/update-frequency${analyticsQuery(query)}`, undefined, signal);
   },
 
-  async confidence(query?: AnalyticsQuery) {
-    return request<AnalyticsConfidence>('GET', `/admin/analytics/confidence${analyticsQuery(query)}`);
+  async confidence(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsConfidence>('GET', `/admin/analytics/confidence${analyticsQuery(query)}`, undefined, signal);
   },
 
-  async occupancyHistory(query?: AnalyticsQuery) {
-    return request<AnalyticsHistory>('GET', `/admin/analytics/occupancy-history${analyticsQuery(query)}`);
+  async occupancyHistory(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsHistory>('GET', `/admin/analytics/occupancy-history${analyticsQuery(query)}`, undefined, signal);
   },
 
-  async occupancyForecast(query?: AnalyticsQuery) {
-    return request<AnalyticsForecast>('GET', `/admin/analytics/occupancy-forecast${analyticsQuery(query, true)}`);
+  async occupancyForecast(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsForecast>('GET', `/admin/analytics/occupancy-forecast${analyticsQuery(query, true)}`, undefined, signal);
   },
 
   async occupancyHeatmap(query?: AnalyticsQuery) {
     return request<AnalyticsHistory>('GET', `/admin/analytics/occupancy-heatmap${analyticsQuery(query)}`);
   },
 
-  async observationsRate(query?: AnalyticsQuery) {
-    return request<AnalyticsObservationsRate>('GET', `/admin/analytics/observations-rate${analyticsQuery(query)}`);
+  async observationsRate(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<AnalyticsObservationsRate>('GET', `/admin/analytics/observations-rate${analyticsQuery(query)}`, undefined, signal);
   },
 
   async detectorHealth(query?: AnalyticsQuery, signal?: AbortSignal) {
     return request<AnalyticsDetectorHealth>('GET', `/admin/analytics/detector-health${analyticsQuery(query)}`, undefined, signal);
   },
 
-  async forecastQuality(query?: AnalyticsQuery) {
-    return request<ForecastQualityResponse>('GET', `/admin/analytics/forecast-quality${analyticsQuery(query)}`);
+  async forecastQuality(query?: AnalyticsQuery, signal?: AbortSignal) {
+    return request<ForecastQualityResponse>('GET', `/admin/analytics/forecast-quality${analyticsQuery(query, true)}`, undefined, signal);
   },
 
   async cameraDetections(cameraId: number, query?: AnalyticsQuery, signal?: AbortSignal) {
