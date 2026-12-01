@@ -6,8 +6,8 @@ import { UiIcon } from '@/components/UiIcon';
 import { Button, DataState, Input, Select, StatusPill } from '@/components/UiKit';
 import { PartnerNamesContext, useShellPageInfo } from '@/layout/shellPageInfo';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
-import { navigate, routeFromHash, useHashLocation } from '@/router/routes';
-import { useStore } from '@/store/useStore';
+import { navigate, routeHref, useHashLocation } from '@/router/routes';
+import { useRegistryPreference } from '@/components/AdminRegistry';
 import '@/styles/registry.css';
 
 const entityLabels: Record<string, string> = {
@@ -78,9 +78,8 @@ export default function SourcesPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const userId = useSessionStore(state => state.user?.user_id);
   const canViewCameras = useSessionStore(state => state.hasPermission('cameras.view'));
+  const canViewZones = useSessionStore(state => state.hasPermission('zones.view'));
   const partnerNames = useContext(PartnerNamesContext);
-  const setCamera = useStore(state => state.setCamera);
-  const loadCameraMeta = useStore(state => state.loadCameraMeta);
   const hash = useHashLocation();
   const requestedId = Number(new URLSearchParams(hash.split('?')[1]).get('sourceId'));
   const [list, setList] = useState<{ items: DataSource[]; loading: boolean; loaded: boolean; error?: string }>({
@@ -91,6 +90,7 @@ export default function SourcesPage() {
   const [detailRequest, refreshDetail] = useState(0);
   const preferencesKey = 'sources.' + userId + '.' + (currentPartnerId ?? 'all');
   const [preferences, setPreferences] = useState(() => initialPreferences(preferencesKey));
+  const [hidden, setHidden] = useRegistryPreference<string[]>('sources', 'columns', []);
   const { filters, ascending, page } = preferences;
   const tableScroll = useRef<HTMLDivElement>(null);
 
@@ -137,7 +137,7 @@ export default function SourcesPage() {
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
   const boundedPage = Math.min(page, lastPage);
   const items = filtered.slice(boundedPage * pageSize, (boundedPage + 1) * pageSize);
-  const explicitSource = filtered.find(source => source.source_id === requestedId);
+  const explicitSource = list.items.find(source => source.source_id === requestedId);
   const selected = explicitSource ?? items[0];
   const selectedId = selected?.source_id;
   const currentDetail = detail?.id === selectedId ? detail : undefined;
@@ -179,12 +179,12 @@ export default function SourcesPage() {
     if (requestedId) navigate('sources');
   }
 
-  async function openCamera(source: DataSource) {
-    setCamera(String(source.entity_id));
-    await loadCameraMeta(source.entity_id);
-    const currentSession = useSessionStore.getState();
-    if (currentSession.user?.user_id === userId && currentSession.currentPartnerId === currentPartnerId
-      && routeFromHash() === 'sources') navigate('cameras');
+  function linkedObject(source: DataSource) {
+    const id = String(source.entity_id);
+    const href = source.entity_type === 'camera' && canViewCameras ? routeHref('cameras', { cameraId: id })
+      : source.entity_type === 'zone' && canViewZones ? routeHref('zones', { zoneId: id }) : undefined;
+    const label = entityLabel(source.entity_type) + ' #' + id;
+    return href ? <a href={href}>{label}</a> : label;
   }
 
   return (
@@ -227,6 +227,12 @@ export default function SourcesPage() {
         <div className="registry-detail-grid">
           {items.length > 0 ? (
             <div className="registry-panel">
+              <details className="source-registry-columns"><summary>Колонки</summary>
+                {['Тип', 'Состояние', 'Объект', 'Организация'].map(label => <label key={label}>
+                  <input type="checkbox" checked={!hidden.includes(label)} onChange={() => setHidden(previous =>
+                    previous.includes(label) ? previous.filter(item => item !== label) : [...previous, label])} /> {label}
+                </label>)}
+              </details>
               <div ref={tableScroll} className="registry-table-scroll" tabIndex={0} role="region" aria-label="Реестр источников"
                 onScroll={event => writePreference(preferencesKey + '.scroll', String(event.currentTarget.scrollTop))}>
                 <table className="registry-table">
@@ -240,10 +246,8 @@ export default function SourcesPage() {
                           Источник <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>
                         </button>
                       </th>
-                      <th scope="col">Тип</th>
-                      <th scope="col">Состояние</th>
-                      <th scope="col">Объект</th>
-                      <th scope="col">Организация</th>
+                      {['Тип', 'Состояние', 'Объект', 'Организация'].filter(label => !hidden.includes(label))
+                        .map(label => <th key={label} scope="col">{label}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -254,10 +258,10 @@ export default function SourcesPage() {
                             {item.title}
                           </a>
                         </th>
-                        <td>{entityLabel(item.entity_type)} · {item.source_type}</td>
-                        <td>{sourceStatusPill(item)}</td>
-                        <td>{entityLabel(item.entity_type)} #{item.entity_id}</td>
-                        <td>{item.partner_id === null ? '—' : partnerNames.get(item.partner_id) ?? '#' + item.partner_id}</td>
+                        {!hidden.includes('Тип') && <td>{item.source_type}</td>}
+                        {!hidden.includes('Состояние') && <td>{sourceStatusPill(item)}</td>}
+                        {!hidden.includes('Объект') && <td>{linkedObject(item)}</td>}
+                        {!hidden.includes('Организация') && <td>{item.partner_id === null ? '—' : partnerNames.get(item.partner_id) ?? '#' + item.partner_id}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -295,15 +299,11 @@ export default function SourcesPage() {
               <dl className="registry-properties">
                 <dt>Организация</dt>
                 <dd>{source.partner_id === null ? '—' : partnerNames.get(source.partner_id) ?? '#' + source.partner_id}</dd>
-                <dt>Обновлён</dt><dd>{formatDate(source.updated_at)}</dd>
+                <dt>Обновлена запись об источнике</dt><dd>{formatDate(source.updated_at)}</dd>
               </dl>
               <section className="registry-linked">
                 <h3>Связанный объект</h3>
-                {source.entity_type === 'camera' && canViewCameras ? (
-                  <button type="button" className="registry-object" onClick={() => void openCamera(source)}>
-                    <span>Открыть камеру #{source.entity_id}</span><UiIcon name="arrow-up-right" />
-                  </button>
-                ) : <p>{entityLabel(source.entity_type)} #{source.entity_id}</p>}
+                <p>{linkedObject(source)}</p>
               </section>
               <details className="registry-advanced">
                 <summary>Расширенные параметры</summary>
