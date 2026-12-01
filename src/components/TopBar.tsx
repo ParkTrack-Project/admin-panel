@@ -3,8 +3,8 @@ import { apiConfig, api } from '@/api/client';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, FilePicker } from './UiKit';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { navigate } from '@/router/routes';
-import { confirmPendingChanges } from '@/router/pendingChanges';
+import { routeHref } from '@/router/routes';
+import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import type { CameraSnapshotMode } from '@/api/cameras';
 import {
@@ -14,7 +14,9 @@ import {
   defaultCameraSnapshotMode
 } from './CameraSnapshotModeSelector';
 
-export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
+export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
+  returnHref?: string; collapsed: boolean; onTogglePanel: () => void;
+}) {
   const { apiBase, token, cameraId, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore();
   const sessionAccessToken = useSessionStore(state => state.accessToken);
   const canViewStoredSnapshots = useSessionStore(state => state.hasPermission('analytics.view'));
@@ -30,6 +32,7 @@ export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
   const snapshotCacheGenerationRef = useRef(0);
   const cacheCameraIdRef = useRef(cameraId);
   const activeSnapshotModeRef = useRef(snapshotMode);
+  const lastRequestedMode = useRef<CameraSnapshotMode>();
   const notifySuccess = useFeedbackStore(state => state.success);
   const notifyError = useFeedbackStore(state => state.error);
   const effectiveToken = sessionAccessToken || token;
@@ -201,20 +204,21 @@ export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
     setImage(undefined);
     clearSnapshotCache();
     if (returnHref) {
-      window.location.hash = returnHref;
+      setConfirmedHash(returnHref);
       return;
     }
     if (labelerReturnRoute === 'zones') {
-      navigate('zones');
+      setConfirmedHash(routeHref('zones'));
       return;
     }
     setViewMode('cameras');
-    navigate('cameras');
+    setConfirmedHash(routeHref('cameras', cameraId ? { cameraId } : undefined));
   }
 
   useEffect(() => {
-    if (viewMode === 'labeler' && cameraId) {
+    if (viewMode === 'labeler' && cameraId && (!image || imageCameraId !== cameraId || lastRequestedMode.current !== snapshotMode)) {
       const timer = setTimeout(() => {
+        lastRequestedMode.current = snapshotMode;
         loadByCameraId(snapshotMode);
       }, 150);
       return () => clearTimeout(timer);
@@ -223,6 +227,8 @@ export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
 
   return (
     <div className="topbar">
+      <Button type="button" variant="ghost" aria-controls="labeler-zone-panel" aria-expanded={!collapsed}
+        onClick={onTogglePanel}>{collapsed ? 'Показать панель зон' : 'Свернуть панель зон'}</Button>
       <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="row" style={{ gap: 6, marginRight: 16 }}>
           <span className="badge">Разметка зон</span>
@@ -253,7 +259,7 @@ export default function TopBar({ returnHref }: { returnHref?: string } = {}) {
         )}
 
         {isLabeler && (
-          <Field label="Image URL">
+          <Field label="Ссылка на изображение">
             <div className="row" style={{ gap: 6, alignItems: 'center' }}>
               <Input
                 style={{ minWidth: 320 }}

@@ -1,11 +1,16 @@
 import { useStore } from '@/store/useStore';
 import { Group, Line, Circle, Rect } from 'react-konva';
+import { isZoneQuad } from '@/geometry/zoneGeometry';
+import { useSessionStore } from '@/auth/sessionStore';
 
 export default function ZoneLayer() {
   const {
     zones, image, activeZoneId, selectZone, updateZone, tool,
-    zoneDraft, zoneDraftAddPoint
+    zoneDraft, zoneDraftAddPoint, recordGeometryEdit, hideOtherZones, scale, loading
   } = useStore();
+  const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
+  const canUpdate = useSessionStore(state => state.hasPermission('zones.update'));
+  const redrawZoneId = useStore(state => state.redrawZoneId);
 
   const W = image?.naturalWidth ?? 0;
   const H = image?.naturalHeight ?? 0;
@@ -16,13 +21,14 @@ export default function ZoneLayer() {
   ];
 
   function onCanvasClick(e: any) {
-    if (tool !== 'drawZone') return;
+    const canDraw = redrawZoneId === undefined || Number(redrawZoneId) < 0 ? canCreate : canUpdate;
+    if (tool !== 'drawZone' || loading || !canDraw) return;
     const stage = e.target.getStage();
     const pos = stage.getPointerPosition();
     if (!pos) return;
     const imagePos = {
-      x: (pos.x - stage.x()) / stage.scaleX(),
-      y: (pos.y - stage.y()) / stage.scaleY()
+      x: Math.min(W - 1, Math.max(0, (pos.x - stage.x()) / stage.scaleX())),
+      y: Math.min(H - 1, Math.max(0, (pos.y - stage.y()) / stage.scaleY()))
     };
     zoneDraftAddPoint(imagePos);
   }
@@ -31,6 +37,7 @@ export default function ZoneLayer() {
     <Group>
       {orderedZones.map(z => {
         const active = String(z.id) === String(activeZoneId);
+        if ((!active && hideOtherZones) || !isZoneQuad(z.image_quad) && !active) return null;
         const pts = z.image_quad.flatMap(p => [p.x, p.y]);
         const canSelect = tool === 'select';
 
@@ -64,33 +71,37 @@ export default function ZoneLayer() {
         );
       })}
 
-      {activeZone && tool === 'editZone' && (
+      {activeZone && tool === 'editZone' && !loading && (Number(activeZone.id) < 0 ? canCreate : canUpdate) && (
         <Group listening>
           {activeZone.image_quad.map((p,i)=>(
             <Circle
               key={i}
               x={p.x}
               y={p.y}
-              radius={7}
+              radius={7 / scale}
               stroke="#ff7a45"
               fill="#0b1020"
-              strokeWidth={3}
-              hitStrokeWidth={18}
+              strokeWidth={2 / scale}
+              hitStrokeWidth={26 / scale}
               draggable
+              dragBoundFunc={position => {
+                const stage = useStore.getState();
+                return { x: Math.min(stage.offsetX + (W - 1) * scale, Math.max(stage.offsetX, position.x)),
+                  y: Math.min(stage.offsetY + (H - 1) * scale, Math.max(stage.offsetY, position.y)) };
+              }}
               onMouseDown={(e:any)=>{ e.cancelBubble = true; }}
               onTouchStart={(e:any)=>{ e.cancelBubble = true; }}
               onDragStart={(e:any)=>{
                 e.cancelBubble = true;
+                recordGeometryEdit();
                 e.target.moveToTop();
                 e.target.getLayer()?.batchDraw();
               }}
               onDragMove={(e)=>{
                 e.cancelBubble = true;
                 const {x,y} = e.target.position();
-                // Update both image_quad (for display) and points.x/y (for API)
-                const next = activeZone.image_quad.map((pp,ii)=> ii===i ? {x,y} : pp) as any;
-                const nextPoints = activeZone.points.map((pt,ii)=> ii===i ? { ...pt, x, y } : pt) as any;
-                updateZone(activeZone.id, { image_quad: next, points: nextPoints });
+                const next = activeZone.image_quad.map((point,index) => index === i ? { x, y } : point) as typeof activeZone.image_quad;
+                updateZone(activeZone.id, { image_quad: next });
               }}
               onDragEnd={(e:any)=>{ e.cancelBubble = true; }}
             />

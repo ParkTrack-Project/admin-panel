@@ -8,7 +8,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
 import { useTheme } from '@/preferences/useTheme';
 import { canAccessRoute, navigationGroups, routeLabel } from '@/router/appNavigation';
-import { confirmPendingChanges } from '@/router/pendingChanges';
+import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
 import { formatGlobalRole } from '@/utils/accessLabels';
 import { PartnerNamesContext, ShellPageInfoContext } from './shellPageInfo';
@@ -110,7 +110,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
     if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
     setMobileOpen(false);
     if (profileMenu.current) profileMenu.current.open = false;
-    navigate(destination);
+    setConfirmedHash(routeHref(destination));
     if (mobileOpen) requestAnimationFrame(() => document.getElementById('admin-main')?.focus());
   }
 
@@ -118,7 +118,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
     const nextPartner = value === 'all' ? undefined : Number(value);
     if (nextPartner === currentPartnerId || !await confirmPendingChanges()) return;
     session.setCurrentPartnerId(nextPartner);
-    if (route === 'labeler') navigate('cameras');
+    if (route === 'labeler') setConfirmedHash(routeHref('cameras'));
   }
 
   async function signOut() {
@@ -132,7 +132,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
       }
     } finally {
       session.logout();
-      navigate('login');
+      setConfirmedHash(routeHref('login'));
     }
   }
 

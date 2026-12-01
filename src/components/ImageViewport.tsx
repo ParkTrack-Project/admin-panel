@@ -5,6 +5,7 @@ import { useStore } from '@/store/useStore';
 import ZoneLayer from './ZoneLayer';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Button } from './UiKit';
+import { useFeedbackStore } from '@/feedback/feedbackStore';
 
 export default function ImageViewport() {
   const { image, scale, offsetX, offsetY, setView, tool } = useStore();
@@ -25,28 +26,24 @@ export default function ImageViewport() {
   const centerImage = useCallback((
     viewportWidth = size.w,
     viewportHeight = size.h,
-    fillViewport = isFullscreen
+    nativeScale = false
   ) => {
     if (!image || viewportWidth <= 0 || viewportHeight <= 0) return;
 
     const scaleX = viewportWidth / image.naturalWidth;
     const scaleY = viewportHeight / image.naturalHeight;
-    const nextScale = fillViewport
-      ? Math.max(scaleX, scaleY)
-      : Math.min(scaleX, scaleY, 1);
+    const nextScale = nativeScale ? 1 : Math.min(scaleX, scaleY, 1);
     const nextOffsetX = (viewportWidth - image.naturalWidth * nextScale) / 2;
     const nextOffsetY = (viewportHeight - image.naturalHeight * nextScale) / 2;
 
     setView(nextScale, nextOffsetX, nextOffsetY);
-  }, [image, isFullscreen, setView, size.h, size.w]);
+  }, [image, setView, size.h, size.w]);
 
   useEffect(() => {
     function onResize() {
       if (!containerRef.current) return;
-      setSize({
-        w: containerRef.current.clientWidth,
-        h: containerRef.current.clientHeight
-      });
+      const { clientWidth: w, clientHeight: h } = containerRef.current;
+      if (w > 0 && h > 0) setSize({ w, h });
     }
     onResize();
     window.addEventListener('resize', onResize);
@@ -74,14 +71,13 @@ export default function ImageViewport() {
           w: containerRef.current.clientWidth,
           h: containerRef.current.clientHeight
         };
-        setSize(nextSize);
-        centerImage(nextSize.w, nextSize.h, enteredFullscreen);
+        if (nextSize.w > 0 && nextSize.h > 0) setSize(nextSize);
       }, 0);
     }
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, [centerImage]);
+  }, []);
 
   async function toggleFullscreen() {
     const container = containerRef.current;
@@ -93,8 +89,8 @@ export default function ImageViewport() {
         return;
       }
       await container.requestFullscreen();
-    } catch (error) {
-      console.error('Fullscreen toggle failed:', error);
+    } catch {
+      useFeedbackStore.getState().error('Не удалось переключить полноэкранный режим.');
     }
   }
 
@@ -128,29 +124,16 @@ export default function ImageViewport() {
     setView(newScale, newOffsetX, newOffsetY);
   }, [image, img, size.w, size.h, setView]);
 
+  function zoom(factor: number, pointer = { x: size.w / 2, y: size.h / 2 }) {
+    const { scale, offsetX, offsetY } = useStore.getState();
+    const next = factor < 1 ? Math.min(scale, Math.max(0.01, scale * factor)) : Math.max(scale, Math.min(12, scale * factor));
+    setView(next, pointer.x - (pointer.x - offsetX) * next / scale, pointer.y - (pointer.y - offsetY) * next / scale);
+  }
+
   const onWheel = (e: KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
-    const st = stageRef.current;
-    if (!st) return;
-
-    // Zoom towards mouse pointer position
-    const oldScale = scale;
-    const pointer = st.getPointerPosition();
-    if (!pointer) return;
-
-    // Calculate point in image coordinates before zoom
-    const mousePointTo = {
-      x: (pointer.x - st.x()) / oldScale,
-      y: (pointer.y - st.y()) / oldScale
-    };
-
-    const newScale = e.evt.deltaY > 0 ? oldScale * 0.9 : oldScale * 1.1;
-    // Adjust offset so the point under mouse stays in place
-    const newPos = {
-      x: pointer.x - mousePointTo.x * newScale,
-      y: pointer.y - mousePointTo.y * newScale
-    };
-    setView(newScale, newPos.x, newPos.y);
+    const pointer = stageRef.current?.getPointerPosition();
+    if (pointer) zoom(e.evt.deltaY > 0 ? 0.9 : 1.1, pointer);
   };
 
   function setStageCursor(cursor: string) {
@@ -240,7 +223,17 @@ export default function ImageViewport() {
   };
 
   return (
-    <div className="canvas image-viewport" ref={containerRef}>
+    <div className="canvas image-viewport" ref={containerRef} tabIndex={image ? 0 : undefined} aria-label="Кадр для разметки"
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || !image) return;
+        const offsets: Record<string, [number, number]> = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
+        const pan = offsets[event.key];
+        if (pan) setView(scale, offsetX + pan[0], offsetY + pan[1]);
+        else if (event.key === '+' || event.key === '=') zoom(1.2);
+        else if (event.key === '-') zoom(1 / 1.2);
+        else return;
+        event.preventDefault();
+      }}>
       {!image ? (
         <div style={{ padding: 16, color: '#7f86a8' }}>
           Загрузите изображение сверху
@@ -248,14 +241,17 @@ export default function ImageViewport() {
       ) : (
         <>
           <div className="toolbar">
-            <div className="badge">scale: {scale.toFixed(2)} • tool: {tool}</div>
+            <span className="badge">{Math.round(scale * 100)}%</span>
+            <Button type="button" variant="ghost" aria-label="Уменьшить масштаб" onClick={() => zoom(1 / 1.2)}>−</Button>
+            <Button type="button" variant="ghost" aria-label="Увеличить масштаб" onClick={() => zoom(1.2)}>+</Button>
+            <Button type="button" variant="ghost" title="Исходный масштаб" onClick={() => centerImage(size.w, size.h, true)}>1:1</Button>
             <Button
               type="button"
               variant="ghost"
               className="viewport-center-button"
               onClick={() => centerImage()}
-              title="Центрировать и заполнить кадр"
-              aria-label="Центрировать и заполнить кадр"
+              title="Вписать кадр"
+              aria-label="Вписать кадр"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="5" />

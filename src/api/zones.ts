@@ -308,7 +308,8 @@ function buildZoneUpdateBody(zone: Partial<ParkingZone>) {
   if (zone.is_private !== undefined) body.is_private = zone.is_private;
   if (zone.is_accessible !== undefined) body.is_accessible = zone.is_accessible;
 
-  if (zone.points) body.geometry = buildZoneGeometry(zone.points);
+  if (zone.geometry) body.geometry = zone.geometry;
+  else if (zone.points) body.geometry = buildZoneGeometry(zone.points);
   if (zone.image_polygon || zone.image_quad || zone.points) {
     const image = zone.image_polygon ?? buildImagePolygon(zone.image_quad ?? zone.points!);
     body.image_polygon = image.map(point => [point.x, point.y]);
