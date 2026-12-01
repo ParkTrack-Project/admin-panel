@@ -191,7 +191,7 @@ export default function ProfilePage() {
               />
             </Field>
             <Field label="Текущий partner context">
-              <Input value={currentPartnerId === undefined ? 'Все партнёры' : `#${currentPartnerId}`} disabled />
+              <Input value={currentPartnerId === undefined ? 'Все организации' : `#${currentPartnerId}`} disabled />
             </Field>
           </div>
           {profileError && <div className="notice error">{profileError}</div>}
@@ -265,10 +265,10 @@ export default function ProfilePage() {
       </div>
 
       <div className="section-panel">
-        <h2>Партнёрские доступы</h2>
+        <h2>Доступы к организациям</h2>
         <div className="table-scroll">
           <div className="table-header profile-memberships">
-            <span>Партнёр</span>
+            <span>Организация</span>
             <span>Роль</span>
             <span>Чтение</span>
             <span>Запись</span>
@@ -288,7 +288,7 @@ export default function ProfilePage() {
                 </span>
               </div>
             ))}
-            {memberships.length === 0 && <div className="empty-state">Нет партнёрских доступов</div>}
+            {memberships.length === 0 && <div className="empty-state">Нет доступов к организациям</div>}
           </div>
         </div>
       </div>

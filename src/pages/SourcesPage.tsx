@@ -243,7 +243,7 @@ export default function SourcesPage() {
                       <th scope="col">Тип</th>
                       <th scope="col">Состояние</th>
                       <th scope="col">Объект</th>
-                      <th scope="col">Партнёр</th>
+                      <th scope="col">Организация</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -293,7 +293,7 @@ export default function SourcesPage() {
                 }}>Повторить</Button>
               </>}
               <dl className="registry-properties">
-                <dt>Партнёр</dt>
+                <dt>Организация</dt>
                 <dd>{source.partner_id === null ? '—' : partnerNames.get(source.partner_id) ?? '#' + source.partner_id}</dd>
                 <dt>Обновлён</dt><dd>{formatDate(source.updated_at)}</dd>
               </dl>

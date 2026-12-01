@@ -773,7 +773,7 @@ export default function CamerasPage() {
             <h1 style={{ fontSize: 24, margin: 0 }}>Камеры</h1>
             <p style={{ marginTop: 4 }}>
               Рабочие камеры, привязка и поток распознавания
-              {currentPartnerId !== undefined ? ` · партнёр #${currentPartnerId}` : ''}
+              {currentPartnerId !== undefined ? ` · организация #${currentPartnerId}` : ''}
             </p>
           </div>
           {canCreateCamera && <Button onClick={() => setShowAddCamera(true)}>+ Добавить</Button>}

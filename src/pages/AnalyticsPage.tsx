@@ -1017,7 +1017,7 @@ function AnalyticsDashboard() {
           <h1>Аналитика</h1>
           <p>
             Текущая занятость, история, прогнозы и состояние detector-а
-            {currentPartnerId !== undefined ? ` · партнёр #${currentPartnerId}` : ''}
+            {currentPartnerId !== undefined ? ` · организация #${currentPartnerId}` : ''}
           </p>
         </div>
       </div>

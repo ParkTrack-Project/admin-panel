@@ -428,7 +428,7 @@ export default function ZonesAdminPage() {
           <h1>Зоны</h1>
           <p>
             Парковочные зоны, фильтры мониторинга и геометрия разметки
-            {currentPartnerId !== undefined ? ` · партнёр #${currentPartnerId}` : ''}
+            {currentPartnerId !== undefined ? ` · организация #${currentPartnerId}` : ''}
           </p>
         </div>
         <Button onClick={load} disabled={loading}>{loading ? 'Загрузка...' : 'Обновить'}</Button>
