@@ -69,6 +69,7 @@ function searchRank(zone: ParkingZone, cameraName: string, query: string) {
 
 export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
   const partnerId = useSessionStore(state => state.currentPartnerId);
+  const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const canEdit = useSessionStore(state => state.hasPermission('zones.update'));
   const canDelete = useSessionStore(state => state.hasPermission('zones.delete'));
   const { confirm, success } = useFeedbackStore.getState();
@@ -199,6 +200,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
     <section className="page-stack zones-registry">
       <div className="page-heading">
         <div><h1>Парковочные зоны</h1><p>{rows.length} зон · {rows.filter(row => row.status === 'active').length} активных</p></div>
+        {canCreate && <a className="button primary" href={routeHref('zones', { create: '1' })}><UiIcon name="plus" />Создать зону</a>}
       </div>
       <div className="registry-toolbar zone-toolbar">
         <label className="registry-search">

@@ -10,6 +10,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import ZonesRegistry from './ZonesRegistry';
+import ZoneCreatePage from './ZoneCreatePage';
 import '@/styles/zones.css';
 
 type ZoneEditorState = {
@@ -33,13 +34,13 @@ function formatDate(dateStr?: string) {
 
 function polygonSummary(zone: ParkingZone) {
   const imagePolygon = zone.image_polygon ?? zone.image_quad;
-  const geoPoints = zone.geometry?.coordinates?.[0]?.length
-    ? Math.max(0, zone.geometry.coordinates[0].length - 1)
-    : zone.points.length;
-
+  const imageVertices = new Set(imagePolygon.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
+    .map(point => `${point.x},${point.y}`)).size;
+  const geoVertices = new Set(zone.points.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude))
+    .map(point => `${point.latitude},${point.longitude}`)).size;
   return {
-    imageVertices: imagePolygon?.length ?? 0,
-    geoVertices: geoPoints
+    imageVertices: imageVertices > 1 ? imageVertices : 0,
+    geoVertices
   };
 }
 
@@ -69,6 +70,7 @@ function normalizeEditor(editor: ZoneEditorState) {
 
 export default function ZonesAdminPage() {
   const query = routeQuery();
+  if (query.has('create')) return <ZoneCreatePage />;
   const zoneId = query.get('zoneId');
   return zoneId ? <ZoneDetails zoneId={zoneId} /> : <ZonesRegistry query={query} />;
 }
@@ -263,7 +265,7 @@ function ZoneDetails({ zoneId }: { zoneId: string }) {
 
             <div className="zone-geometry-summary">
               <div className="small">Вершины на изображении: {polygonSummary(selectedZone).imageVertices}</div>
-              <div className="small">Вершины в geometry: {polygonSummary(selectedZone).geoVertices}</div>
+              <div className="small">Вершины на карте: {polygonSummary(selectedZone).geoVertices}</div>
               <div className="small">Создано: {formatDate(selectedZone.created_at)}</div>
               <div className="small">Обновлено: {formatDate(selectedZone.updated_at)}</div>
               <div className="small">Данные занятости: {formatDate(selectedZone.occupancy_updated_at)}</div>

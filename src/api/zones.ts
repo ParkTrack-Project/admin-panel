@@ -273,7 +273,7 @@ export function mapZoneFromApi(zone: ZoneApiDto): ParkingZone {
   };
 }
 
-function buildZoneCreateBody(zone: ParkingZone) {
+function buildZoneCreateBody(zone: Omit<ParkingZone, 'id'>) {
   return {
     camera_id: zone.camera_id,
     zone_type: zone.zone_type,
@@ -328,7 +328,7 @@ export const zonesApi = {
     return mapZoneFromApi(zone);
   },
 
-  async create(zone: ParkingZone) {
+  async create(zone: Omit<ParkingZone, 'id'>) {
     return request<any>('POST', '/zones/new', buildZoneCreateBody(zone));
   },
 

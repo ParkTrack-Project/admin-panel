@@ -42,3 +42,41 @@
 .zone-pagination .ui-icon { width: 20px; height: 20px; }
 .zone-page-number { display: inline-flex; align-items: center; gap: var(--space-2); }
 .zone-detail-panel { overflow-wrap: anywhere; }
+
+.zone-create-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+.zone-create-tabs button {
+  min-height: 40px;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.zone-create-tabs button[aria-selected='true'] { border-color: var(--link); color: var(--link); font-weight: 650; }
+.zone-create-panel { display: grid; gap: var(--space-4); }
+.zone-create-fields { display: grid; min-width: 0; gap: var(--space-3); padding: 0; margin: 0; border: 0; }
+.zone-create-fields > .button { justify-self: start; }
+.zone-create-properties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.zone-create-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.zone-create-footer .small { margin-inline-end: auto; }
+.zone-create-frame { position: relative; width: min(100%, 880px); line-height: 0; cursor: crosshair; }
+.zone-create-frame img { display: block; width: 100%; border-radius: var(--radius-control); }
+.zone-create-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zone-create-frame polyline { fill: #12634242; stroke: #c4ffdd; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.zone-frame-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.zone-create-map { min-height: 300px; height: min(52vh, 560px); overflow: hidden; border-radius: var(--radius-control); }
+.zone-create-map .yandex-map-host { height: 100%; }
