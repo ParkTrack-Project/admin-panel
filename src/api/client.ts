@@ -378,14 +378,14 @@ export const api = {
       await request<void>('PUT', '/users/me/password', data);
     },
 
-    async list(filters: UserListFilters = {}) {
+    async list(filters: UserListFilters = {}, signal?: AbortSignal) {
       const query = new URLSearchParams();
       if (filters.q) query.set('q', filters.q);
       if (filters.is_active !== undefined) query.set('is_active', String(filters.is_active));
       if (filters.top !== undefined) query.set('top', String(filters.top));
       if (filters.offset !== undefined) query.set('offset', String(filters.offset));
       const suffix = query.size ? `?${query.toString()}` : '';
-      return request<UserListResponse>('GET', `/users${suffix}`);
+      return request<UserListResponse>('GET', `/users${suffix}`, undefined, signal);
     },
 
     async get(userId: number) {
@@ -438,8 +438,9 @@ export const api = {
       await request<void>('DELETE', `/partners/${encodeURIComponent(partnerId)}`);
     },
 
-    async listMembers(partnerId: number) {
-      return request<PartnerMemberListResponse>('GET', `/partners/${encodeURIComponent(partnerId)}/members`);
+    async listMembers(partnerId: number, paging?: { top: number; offset: number }, signal?: AbortSignal) {
+      const suffix = paging ? '?' + new URLSearchParams({ top: String(paging.top), offset: String(paging.offset) }) : '';
+      return request<PartnerMemberListResponse>('GET', `/partners/${encodeURIComponent(partnerId)}/members${suffix}`, undefined, signal);
     },
 
     async inviteMember(partnerId: number, data: InvitePartnerMemberRequest) {

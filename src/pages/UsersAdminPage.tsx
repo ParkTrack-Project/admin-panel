@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionStore } from '@/auth/sessionStore';
 import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type UserProfileResponse, type PartnerMemberResponse, type PartnerResponse } from '@/api/client';
-import { Button, Field, Input, Select } from '@/components/UiKit';
-import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
+import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
+import { BulkActionBar } from '@/components/BulkActionBar';
+import { AdminRegistry, readRegistry, useRegistryPreference } from '@/components/AdminRegistry';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { validateOptionalPhone } from '@/utils/phone';
 import { formatAccessScope, formatGlobalRole, formatPartnerRole } from '@/utils/accessLabels';
@@ -110,10 +111,12 @@ export default function UsersAdminPage() {
   const canViewPartners = useSessionStore(state => state.hasPermission('admin.partners.view'));
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
-  const [query, setQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [query, setQuery] = useRegistryPreference<string>('users', 'search', '');
+  const [roleFilter, setRoleFilter] = useRegistryPreference<string>('users', 'role', 'all');
+  const [statusFilter, setStatusFilter] = useRegistryPreference<string>('users', 'status', 'all');
   const [loading, setLoading] = useState(false);
+  const listRead = useRef<AbortController>();
+  useEffect(() => () => listRead.current?.abort(), []);
   const [error, setError] = useState<string | undefined>();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<number | undefined>();
@@ -151,9 +154,11 @@ export default function UsersAdminPage() {
       const matchesRole = roleFilter === 'all' || user.global_role === roleFilter;
       const matchesStatus = statusFilter === 'all'
         || (statusFilter === 'active' ? user.is_active : !user.is_active);
-      return matchesQuery && matchesRole && matchesStatus;
+      const inOrganization = currentPartnerId === undefined || !canViewPartnerMembers
+        || (membershipsByUserId[user.user_id] ?? []).some(membership => membership.partner_id === currentPartnerId);
+      return matchesQuery && matchesRole && matchesStatus && inOrganization;
     });
-  }, [users, query, roleFilter, statusFilter]);
+  }, [users, query, roleFilter, statusFilter, currentPartnerId, canViewPartnerMembers, membershipsByUserId]);
   const filteredUserIds = useMemo(
     () => filteredUsers.map(user => user.user_id),
     [filteredUsers]
@@ -171,16 +176,15 @@ export default function UsersAdminPage() {
   usePendingChanges(hasEditorChanges);
 
   async function loadUsers() {
+    listRead.current?.abort();
+    const controller = new AbortController();
+    listRead.current = controller;
     setLoading(true);
     setError(undefined);
     try {
-      const response = await api.users.list({
-        q: query.trim() || undefined,
-        is_active: statusFilter === 'all' ? undefined : statusFilter === 'active',
-        top: 100,
-        offset: 0
-      });
-      const mapped = response.items.map(mapUser);
+      const records = await readRegistry(offset => api.users.list({ top: 100, offset }, controller.signal));
+      if (controller.signal.aborted) return;
+      const mapped = records.map(mapUser);
       setUsers(mapped);
       setSelectedUserId(current => (
         current && mapped.some(user => user.user_id === current)
@@ -188,9 +192,9 @@ export default function UsersAdminPage() {
           : mapped[0]?.user_id
       ));
     } catch (err: any) {
-      setError(String(err?.message || err));
+      if (!controller.signal.aborted) setError(String(err?.message || err));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
@@ -213,7 +217,7 @@ export default function UsersAdminPage() {
     setMembershipsError(undefined);
     try {
       const partnerItems: PartnerOption[] = canViewPartners
-        ? (await api.partners.list()).items
+        ? await readRegistry(offset => api.partners.list({ top: 100, offset }))
         : fallbackPartnerOptions;
       setPartnerOptions(partnerItems);
       setAddPartnerForm(prev => {
@@ -228,10 +232,10 @@ export default function UsersAdminPage() {
       }
 
       const responses = await Promise.all(
-        partnerItems.map(async partner => {
+        partnerItems.filter(partner => currentPartnerId === undefined || partner.partner_id === currentPartnerId).map(async partner => {
           try {
-            const members = await api.partners.listMembers(partner.partner_id);
-            return { partnerId: partner.partner_id, items: members.items };
+            const items = await readRegistry(offset => api.partners.listMembers(partner.partner_id, { top: 100, offset }));
+            return { partnerId: partner.partner_id, items };
           } catch {
             return { partnerId: partner.partner_id, items: [] as PartnerMemberResponse[] };
           }
@@ -327,6 +331,7 @@ export default function UsersAdminPage() {
   }, [selectedUserId]);
 
   async function onSaveUser() {
+    if (saveLoading || !canManageUsers) return;
     if (!selectedUser || !editor) return;
 
     const email = editor.email.trim();
@@ -372,6 +377,7 @@ export default function UsersAdminPage() {
   }
 
   async function onDeactivateUser() {
+    if (saveLoading || !canManageUsers) return;
     if (!selectedUser) return;
 
     const confirmed = await confirmAction({
@@ -406,26 +412,30 @@ export default function UsersAdminPage() {
   }
 
   async function onBulkSetUsersActive(isActive: boolean) {
+    if (bulkLoading) return;
     if (!selectedUserIds.size || !canManageUsers) return;
 
     setBulkLoading(true);
     setError(undefined);
     try {
       const ids = [...selectedUserIds];
-      const updated = (await Promise.all(
+      const results = await Promise.allSettled(
         ids.map(userId => api.users.update(userId, { is_active: isActive }))
-      )).map(mapUser);
+      );
+      const updated = results.flatMap(result => result.status === 'fulfilled' ? [mapUser(result.value)] : []);
+      const failed = ids.filter((_, index) => results[index].status === 'rejected');
 
       setUsers(prev => prev.map(user => updated.find(item => item.user_id === user.user_id) ?? user));
       if (selectedUser && selectedUserIds.has(selectedUser.user_id)) {
         const nextSelected = updated.find(user => user.user_id === selectedUser.user_id);
         if (nextSelected) {
           setSelectedUser(nextSelected);
-          setEditor(userToEditor(nextSelected));
+          setEditor(previous => previous ? { ...previous, isActive: nextSelected.is_active } : previous);
         }
       }
-      setSelectedUserIds(new Set());
-      notifySuccess(`Пользователи ${isActive ? 'активированы' : 'деактивированы'}.`);
+      setSelectedUserIds(new Set(failed));
+      if (failed.length) setError(`Не удалось обновить записи: ${failed.join(', ')}.`);
+      if (updated.length && !failed.length) notifySuccess(`Пользователи ${isActive ? 'активированы' : 'деактивированы'}.`);
     } catch (err: any) {
       setError(`Ошибка массового обновления пользователей: ${String(err?.message || err)}`);
     } finally {
@@ -434,6 +444,7 @@ export default function UsersAdminPage() {
   }
 
   async function onBulkDeleteUsers() {
+    if (bulkLoading) return;
     if (!selectedUserIds.size || !canManageUsers) return;
 
     const confirmed = await confirmAction({
@@ -448,11 +459,14 @@ export default function UsersAdminPage() {
     setBulkLoading(true);
     setError(undefined);
     try {
-      const ids = new Set(selectedUserIds);
-      await Promise.all([...ids].map(userId => api.users.remove(userId)));
+      const requested = [...selectedUserIds];
+      const results = await Promise.allSettled(requested.map(id => api.users.remove(id)));
+      const ids = new Set(requested.filter((_, index) => results[index].status === 'fulfilled'));
+      const failed = requested.filter(id => !ids.has(id));
       setUsers(prev => prev.filter(user => !ids.has(user.user_id)));
-      setSelectedUserIds(new Set());
-      notifySuccess('Выбранные пользователи удалены.');
+      setSelectedUserIds(new Set(failed));
+      if (failed.length) setError(`Не удалось удалить записи: ${failed.join(', ')}.`);
+      if (ids.size && !failed.length) notifySuccess('Выбранные пользователи удалены.');
     } catch (err: any) {
       setError(`Ошибка массового удаления пользователей: ${String(err?.message || err)}`);
     } finally {
@@ -461,6 +475,7 @@ export default function UsersAdminPage() {
   }
 
   async function onCreateUser(e: React.FormEvent) {
+    if (createUserLoading || !canManageUsers) return;
     e.preventDefault();
 
     const email = createUserForm.email.trim();
@@ -507,6 +522,7 @@ export default function UsersAdminPage() {
   }
 
   async function onAddUserToPartner() {
+    if (addPartnerLoading) return;
     if (!selectedUser) return;
 
     const partnerId = parseInt(addPartnerForm.partnerId, 10);
@@ -587,7 +603,7 @@ export default function UsersAdminPage() {
         <Field label="Поиск">
           <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="email или имя" />
         </Field>
-        <Field label="Роль">
+        <Field label="Глобальная роль">
           <Select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
             <option value="all">Все</option>
             <option value="admin">Администраторы</option>
@@ -623,8 +639,8 @@ export default function UsersAdminPage() {
         <div className="section-panel profile-form-panel">
           <h2>Новый пользователь</h2>
           <form className="profile-form-grid" onSubmit={onCreateUser}>
-            <Field label="Email *">
-              <Input
+            <Field label="Email" htmlFor="create-user-email" error={createUserError && !createUserForm.email.trim() ? 'Укажите email.' : undefined}>
+              <Input id="create-user-email"
                 type="email"
                 value={createUserForm.email}
                 onChange={e => {
@@ -635,8 +651,8 @@ export default function UsersAdminPage() {
                 required
               />
             </Field>
-            <Field label="Пароль *">
-              <Input
+            <Field label="Пароль" htmlFor="create-user-password" error={createUserError && createUserForm.password.length < 6 ? 'Минимум 6 символов.' : undefined}>
+              <Input id="create-user-password"
                 type="password"
                 value={createUserForm.password}
                 onChange={e => {
@@ -658,8 +674,8 @@ export default function UsersAdminPage() {
                 placeholder="Имя сотрудника"
               />
             </Field>
-            <Field label="Телефон">
-              <Input
+            <Field label="Телефон" htmlFor="create-user-phone" error={createUserError ? validateOptionalPhone(createUserForm.phone) || undefined : undefined}>
+              <Input id="create-user-phone"
                 value={createUserForm.phone}
                 onChange={e => {
                   setCreateUserError(undefined);
@@ -703,66 +719,28 @@ export default function UsersAdminPage() {
       )}
 
       <div className="contract-grid">
-        <div className="section-panel">
-          <div className="table-scroll">
-            <div className="table-header users-contract">
-              <span className="bulk-check-cell">
-                <BulkSelectionCheckbox
-                  selectedCount={selectedUserIds.size}
-                  totalCount={filteredUserIds.length}
-                  busy={bulkLoading}
-                  label="Выбрать всех отфильтрованных пользователей"
-                  onToggleAll={checked => setSelectedUserIds(checked ? new Set(filteredUserIds) : new Set())}
-                />
-              </span>
-              <span>ID</span>
-              <span>Email</span>
-              <span>Роль</span>
-              <span>Статус</span>
-              <span>Создан</span>
-            </div>
-            <div className="table-list">
-              {filteredUsers.map(user => (
-                <div
-                  key={user.user_id}
-                  role="button"
-                  tabIndex={0}
-                  className={`table-row users-contract contract-row-button ${selectedUser?.user_id === user.user_id ? 'active' : ''} ${selectedUserIds.has(user.user_id) ? 'bulk-row-selected' : ''}`}
-                  onClick={() => setSelectedUserId(user.user_id)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedUserId(user.user_id);
-                    }
-                  }}
-                >
-                  <span className="bulk-check-cell">
-                    <input
-                      type="checkbox"
-                      checked={selectedUserIds.has(user.user_id)}
-                      onClick={e => e.stopPropagation()}
-                      onChange={e => toggleSelectedUser(user.user_id, e.target.checked)}
-                      aria-label={`Выбрать пользователя ${user.email}`}
-                    />
-                  </span>
-                  <span>{user.user_id}</span>
-                  <span>{user.email}</span>
-                  <span>{formatGlobalRole(user.global_role)}</span>
-                  <span className={`status-pill ${user.is_active ? 'active' : 'paused'}`}>
-                    {user.is_active ? 'Активен' : 'Неактивен'}
-                  </span>
-                  <span>{formatDate(user.created_at)}</span>
-                </div>
-              ))}
-              {!loading && !filteredUsers.length && <div className="empty-state">Пользователи не найдены.</div>}
-            </div>
-          </div>
-        </div>
+        <AdminRegistry<AdminUser> registry="users" label="Пользователи" rows={filteredUsers} identify={row => row.user_id}
+          active={selectedUserId} open={setSelectedUserId} loading={loading || (currentPartnerId !== undefined && membershipsLoading)} busy={bulkLoading}
+          filterKey={JSON.stringify([query, roleFilter, statusFilter])}
+          selected={canManageUsers ? selectedUserIds : undefined} toggle={toggleSelectedUser}
+          selectAll={checked => setSelectedUserIds(checked ? new Set(filteredUserIds) : new Set())}
+          empty={error ? 'Реестр недоступен.' : users.length ? 'По выбранным условиям ничего не найдено.' : 'Пользователей пока нет.'}
+          columns={[
+            { key: 'name', label: 'Имя', value: user => user.full_name || user.email, sort: user => user.full_name || user.email },
+            { key: 'email', label: 'Email', value: user => user.email, sort: user => user.email },
+            { key: 'role', label: 'Глобальная роль', value: user => formatGlobalRole(user.global_role), sort: user => formatGlobalRole(user.global_role) },
+            { key: 'organizations', label: 'Организации', value: user => (membershipsByUserId[user.user_id] ?? []).map(item =>
+              partnerNameById.get(item.partner_id) ?? `Организация #${item.partner_id}`).join(', ') || '—' },
+            { key: 'created', label: 'Создан', value: user => formatDate(user.created_at), sort: user => user.created_at ?? '' },
+            { key: 'status', label: 'Состояние', value: row => <StatusPill tone={row.is_active ? 'success' : 'neutral'}>
+              {row.is_active ? 'Активный' : 'Отключён'}</StatusPill>, sort: row => Number(row.is_active) }
+          ]} />
 
         <div className="section-panel contract-detail-panel">
           {detailLoading && <div className="empty-state">Загрузка пользователя...</div>}
           {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
-          {!detailLoading && !detailError && selectedUser && editor && (
+          {!detailLoading && !detailError && selectedUser && editor && (currentPartnerId === undefined || !canViewPartnerMembers
+            || (membershipsByUserId[selectedUser.user_id] ?? []).some(membership => membership.partner_id === currentPartnerId)) && (
             <>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
@@ -794,8 +772,8 @@ export default function UsersAdminPage() {
               </div>
 
               <div className="profile-form-grid">
-                <Field label="Email">
-                  <Input
+                <Field label="Email" htmlFor="edit-user-email" error={saveError && !editor.email.trim() ? 'Укажите email.' : undefined}>
+                  <Input id="edit-user-email"
                     disabled={!canManageUsers}
                     value={editor.email}
                     onChange={e => {
@@ -804,8 +782,8 @@ export default function UsersAdminPage() {
                     }}
                   />
                 </Field>
-                <Field label="Полное имя">
-                  <Input
+                <Field label="Полное имя" htmlFor="edit-user-name" error={saveError && !editor.fullName.trim() ? 'Укажите имя.' : undefined}>
+                  <Input id="edit-user-name"
                     disabled={!canManageUsers}
                     value={editor.fullName}
                     onChange={e => {
@@ -814,8 +792,8 @@ export default function UsersAdminPage() {
                     }}
                   />
                 </Field>
-                <Field label="Телефон">
-                  <Input
+                <Field label="Телефон" htmlFor="edit-user-phone" error={saveError ? validateOptionalPhone(editor.phone) || undefined : undefined}>
+                  <Input id="edit-user-phone"
                     disabled={!canManageUsers}
                     value={editor.phone}
                     onChange={e => {
@@ -910,7 +888,7 @@ export default function UsersAdminPage() {
                           ))}
                         </Select>
                       </Field>
-                      <Field label="Роль">
+                      <Field label="Роль в организации">
                         <Select
                           value={addPartnerForm.userRole}
                           onChange={e => {
