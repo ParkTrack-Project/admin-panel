@@ -1,0 +1,22 @@
+import type { CSSProperties } from 'react';
+
+const icons = import.meta.glob<string>('./glyphs/*.svg', {
+  eager: true,
+  import: 'default',
+  query: '?url'
+});
+
+export type IconName =
+  | 'layout-dashboard' | 'video' | 'panels-top-left' | 'chart-no-axes-combined'
+  | 'database' | 'users' | 'building' | 'panel-left' | 'sun' | 'moon'
+  | 'menu' | 'chevron-down' | 'search' | 'arrow-up-right';
+
+export function UiIcon({ name }: { name: IconName }) {
+  return (
+    <span
+      className="ui-icon"
+      aria-hidden="true"
+      style={{ '--icon-url': `url("${icons[`./glyphs/${name}.svg`]}")` } as CSSProperties}
+    />
+  );
+}

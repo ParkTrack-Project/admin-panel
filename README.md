@@ -254,12 +254,29 @@ npm run dev
 http://localhost:5173
 ```
 
+### Проверка со штатным входом на Dev
+
+В PowerShell запустите фронтенд с тестовым API:
+
+```powershell
+$env:VITE_API_BASE_URL = 'https://api.dev.parktrack.app/api/v1'
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Откройте `http://127.0.0.1:5173` и войдите с учётной записью из Dev. Для проверки глобального администратора и сотрудника партнёра используйте отдельные профили браузера.
+
 ## Production-сборка
 
 Проверка TypeScript и сборка Vite:
 
 ```bash
 npm run build
+```
+
+Проверка линтером:
+
+```bash
+npm run lint
 ```
 
 Локальный просмотр production-сборки:

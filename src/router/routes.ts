@@ -25,19 +25,27 @@ export function routeFromHash(hash = window.location.hash): AppRoute {
   return routeSet.has(raw) ? raw as AppRoute : 'dashboard';
 }
 
-export function navigate(route: AppRoute) {
-  window.location.hash = route === 'dashboard' ? '#/' : `#/${route}`;
+export function routeHref(route: AppRoute) {
+  return route === 'dashboard' ? '#/' : `#/${route}`;
 }
 
-export function useHashRoute() {
-  const [route, setRoute] = useState<AppRoute>(() => routeFromHash());
+export function navigate(route: AppRoute) {
+  window.location.hash = routeHref(route);
+}
+
+export function useHashLocation() {
+  const [hash, setHash] = useState(() => window.location.hash);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(routeFromHash());
+    const onHashChange = () => setHash(window.location.hash);
     window.addEventListener('hashchange', onHashChange);
     onHashChange();
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  return route;
+  return hash;
+}
+
+export function useHashRoute() {
+  return routeFromHash(useHashLocation());
 }

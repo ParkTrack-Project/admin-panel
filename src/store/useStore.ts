@@ -128,7 +128,10 @@ export const useStore = create<State>((set, get) => ({
         zones: [],
         activeZoneId: undefined,
         zoneDraft: null,
-        tool: 'select'
+        tool: 'select',
+        loading: false,
+        error: undefined,
+        info: undefined
       };
     });
   },
@@ -152,8 +155,9 @@ export const useStore = create<State>((set, get) => ({
   async loadCameraMeta(id) {
     try {
       const cam = await api.getCamera(id);
-      set({ cameraMeta: cam });
+      if (get().cameraId === String(id)) set({ cameraMeta: cam });
     } catch (e: any) {
+      if (get().cameraId !== String(id) || e?.name === 'AbortError') return;
       set({ error: String(e) });
     }
   },
@@ -178,10 +182,12 @@ export const useStore = create<State>((set, get) => ({
   selectZone(id) { set({ activeZoneId: id }); },
 
   async loadZones() {
+    const cameraId = get().cameraId;
     set({ loading: true, error: undefined });
     try {
-      const cid = get().cameraId ? parseInt(get().cameraId, 10) : undefined;
+      const cid = cameraId ? parseInt(cameraId, 10) : undefined;
       const zones = await api.listZones(cid);
+      if (get().cameraId !== cameraId) return false;
 
       if (zones.length === 0) {
         tmpZoneId = -1;
@@ -190,10 +196,10 @@ export const useStore = create<State>((set, get) => ({
       set({ zones });
       return true;
     } catch (e: any) {
-      set({ error: String(e) });
+      if (get().cameraId === cameraId && e?.name !== 'AbortError') set({ error: String(e) });
       return false;
     } finally {
-      set({ loading: false });
+      if (get().cameraId === cameraId) set({ loading: false });
     }
   },
 

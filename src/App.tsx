@@ -1,15 +1,13 @@
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import TopBar from '@/components/TopBar';
-import ImageViewport from '@/components/ImageViewport';
 import Sidebar from '@/components/Sidebar';
-import CamerasPage from '@/components/CamerasPage';
-import CameraMapSelector from '@/components/CameraMapSelector';
-import ZoneMapSelector from '@/components/ZoneMapSelector';
+import { DataState } from '@/components/UiKit';
 import { useStore } from '@/store/useStore';
-import AdminShell, { canViewAnalyticsSection } from '@/layout/AdminShell';
+import AdminShell from '@/layout/AdminShell';
+import { canAccessRoute } from '@/router/appNavigation';
+import { usePendingChanges } from '@/router/pendingChanges';
 import AccessStatePage from '@/pages/AccessStatePage';
 import AuthPage from '@/pages/AuthPage';
-import AnalyticsPage from '@/pages/AnalyticsPage';
 import DashboardPage from '@/pages/DashboardPage';
 import PartnersAdminPage from '@/pages/PartnersAdminPage';
 import PasswordResetPage from '@/pages/PasswordResetPage';
@@ -21,25 +19,23 @@ import { AppRoute, useHashRoute } from '@/router/routes';
 import { useSessionStore } from '@/auth/sessionStore';
 import { api, apiConfig } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { ViewMode } from '@/types';
 import { navigate } from '@/router/routes';
 import GlobalFeedbackHost from '@/feedback/GlobalFeedbackHost';
 
-const routePermissions: Partial<Record<AppRoute, string[]>> = {
-  cameras: ['cameras.view'],
-  zones: ['zones.view'],
-  sources: ['sources.view'],
-  users: ['admin.users.view', 'partner_members.view'],
-  partners: ['admin.partners.view']
-};
+const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'));
+const CamerasPage = lazy(() => import('@/components/CamerasPage'));
+const CameraMapSelector = lazy(() => import('@/components/CameraMapSelector'));
+const ZoneMapSelector = lazy(() => import('@/components/ZoneMapSelector'));
+const ImageViewport = lazy(() => import('@/components/ImageViewport'));
 
 export default function App() {
   const route = useHashRoute();
   const sessionUser = useSessionStore(state => state.user);
   const sessionAccessToken = useSessionStore(state => state.accessToken);
   const sessionValidating = useSessionStore(state => state.validating);
-  const sessionHasPermission = useSessionStore(state => state.hasPermission);
+  const canOpenRoute = useSessionStore(state => canAccessRoute(route, state));
   const sessionLogout = useSessionStore(state => state.logout);
   const sessionSetSession = useSessionStore(state => state.setSession);
   const sessionSetValidating = useSessionStore(state => state.setValidating);
@@ -47,6 +43,8 @@ export default function App() {
   const apiBase = useStore(state => state.apiBase);
   const token = useStore(state => state.token);
   const setViewMode = useStore(state => state.setViewMode);
+  const hasPolygonDraft = useStore(state => Boolean(state.zoneDraft?.length));
+  usePendingChanges(route === 'labeler' && hasPolygonDraft);
   const validatedTokenRef = useRef<string | undefined>(undefined);
   const effectiveToken = sessionAccessToken || token;
   const shouldValidateSession = Boolean(
@@ -156,9 +154,7 @@ export default function App() {
       </AppErrorBoundary>
     );
   } else {
-    const analyticsAccessDenied = route === 'analytics' && !canViewAnalyticsSection(useSessionStore.getState());
-    const requiredPermissions = routePermissions[route];
-    if (analyticsAccessDenied || (requiredPermissions && !requiredPermissions.some(permission => sessionHasPermission(permission)))) {
+    if (!canOpenRoute) {
       content = (
         <AdminShell route={route}>
           <AccessStatePage
@@ -173,7 +169,9 @@ export default function App() {
       content = (
         <AdminShell route={route}>
           <AppErrorBoundary>
-            {renderRoute(route, viewMode)}
+            <Suspense fallback={<DataState tone="loading">Загрузка раздела…</DataState>}>
+              {renderRoute(route, viewMode)}
+            </Suspense>
           </AppErrorBoundary>
         </AdminShell>
       );

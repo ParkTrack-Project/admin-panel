@@ -4,6 +4,7 @@ import { Button, Field, Input, Select } from '@/components/UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
 import { useStore } from '@/store/useStore';
 import { navigate } from '@/router/routes';
+import { usePendingChanges } from '@/router/pendingChanges';
 import {
   formatZoneLocationType,
   parseZoneLocationType,
@@ -171,6 +172,7 @@ export default function ZonesAdminPage() {
     if (!selectedZone || !editor) return false;
     return JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(zoneToEditor(selectedZone)));
   }, [selectedZone, editor]);
+  usePendingChanges(hasEditorChanges);
 
   async function load() {
     setLoading(true);

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { Button } from '@/components/UiKit';
+import { UiIcon } from '@/components/UiIcon';
 import { navigate } from '@/router/routes';
+import { canAccessRoute } from '@/router/appNavigation';
 import { useSessionStore } from '@/auth/sessionStore';
 import type { Camera } from '@/api/client';
 import type { ParkingZone } from '@/types';
@@ -10,6 +12,8 @@ type DashboardState = {
   loading: boolean;
   cameras: Camera[];
   zones: ParkingZone[];
+  camerasReady: boolean;
+  zonesReady: boolean;
   error?: string;
 };
 
@@ -52,10 +56,16 @@ function formatDashboardLoadError(results: Array<{
 
 export default function DashboardPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
+  const canOpenCameras = useSessionStore(state => canAccessRoute('cameras', state));
+  const canOpenZones = useSessionStore(state => canAccessRoute('zones', state));
+  const canOpenUsers = useSessionStore(state => canAccessRoute('users', state));
+  const canOpenAnalytics = useSessionStore(state => canAccessRoute('analytics', state));
   const [state, setState] = useState<DashboardState>({
-    loading: false,
+    loading: true,
     cameras: [],
-    zones: []
+    zones: [],
+    camerasReady: false,
+    zonesReady: false
   });
 
   useEffect(() => {
@@ -75,6 +85,8 @@ export default function DashboardPage() {
           loading: false,
           cameras: cameras.status === 'fulfilled' ? cameras.value : [],
           zones: zones.status === 'fulfilled' ? zones.value : [],
+          camerasReady: cameras.status === 'fulfilled',
+          zonesReady: zones.status === 'fulfilled',
           error: formatDashboardLoadError([
             { label: 'камеры', result: cameras, ignoreStatuses: [401, 403] },
             { label: 'зоны', result: zones }
@@ -86,6 +98,8 @@ export default function DashboardPage() {
             loading: false,
             cameras: [],
             zones: [],
+            camerasReady: false,
+            zonesReady: false,
             error: String(error?.message || error)
           });
         }
@@ -161,31 +175,33 @@ export default function DashboardPage() {
   );
 
   return (
-    <section className="page-stack">
+    <section className="page-stack dashboard-page">
       <div className="page-heading">
         <div>
           <h1>Обзор</h1>
-          <p>Операционный контур ParkTrack и быстрый срез по камерам и зонам</p>
+          <p>Парковочная инфраструктура</p>
         </div>
         <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <Button variant="ghost" onClick={() => navigate('zones')}>К зонам</Button>
-          <Button onClick={() => navigate('cameras')}>К камерам</Button>
+          {canOpenCameras && <Button variant="outline" onClick={() => navigate('cameras')}>Все камеры</Button>}
+          {canOpenAnalytics && <Button onClick={() => navigate('analytics')}>Аналитика</Button>}
         </div>
       </div>
 
-      {state.error && <div className="notice warning">{state.error}</div>}
+      {state.error && <div className="notice warning" role="alert">{state.error}</div>}
 
-      <div className="metric-grid dashboard-metric-grid">
-        <MetricCard label="Камеры" value={state.cameras.length} hint={`${metrics.activeCameras} активных · ${metrics.inactiveCameras} неактивных`} />
-        <MetricCard label="Зоны" value={state.zones.length} hint={`${metrics.activeZones} активных · ${metrics.paidZones} платных`} />
-        <MetricCard label="Свободные места" value={metrics.freePlaces} />
+      <div className="metric-grid dashboard-metric-grid" aria-busy={state.loading}>
+        <MetricCard label="Камеры" value={state.camerasReady ? state.cameras.length : '—'}
+          hint={state.camerasReady ? `${metrics.activeCameras} активных · ${metrics.inactiveCameras} неактивных` : undefined} />
+        <MetricCard label="Парковочные зоны" value={state.zonesReady ? state.zones.length : '—'}
+          hint={state.zonesReady ? `${metrics.activeZones} активных · ${metrics.paidZones} платных` : undefined} />
+        <MetricCard label="Свободные места" value={state.zonesReady ? metrics.freePlaces : '—'} />
         <MetricCard label="Средняя уверенность" value={formatConfidence(metrics.avgConfidence)} />
       </div>
 
       <div className="details-grid dashboard-primary-grid">
         <div className="section-panel dashboard-watchlist-panel">
           <div className="dashboard-panel-heading">
-            <h2>Зоны внимания</h2>
+            <h2>Зоны с наименьшим числом свободных мест</h2>
             <Button variant="ghost" onClick={() => navigate('zones')}>Все зоны</Button>
           </div>
           <div className="dashboard-list dashboard-watchlist">
@@ -221,18 +237,10 @@ export default function DashboardPage() {
         <div className="section-panel">
           <h2>Быстрые действия</h2>
           <div className="dashboard-action-grid">
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('cameras')}>
-              <strong>Проверить камеры</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('zones')}>
-              <strong>Проверить зоны</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('profile')}>
-              <strong>Открыть профиль</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('users')}>
-              <strong>Управлять пользователями</strong>
-            </button>
+            {canOpenCameras && <DashboardAction label="Проверить камеры" onClick={() => navigate('cameras')} />}
+            {canOpenZones && <DashboardAction label="Проверить зоны" onClick={() => navigate('zones')} />}
+            <DashboardAction label="Открыть профиль" onClick={() => navigate('profile')} />
+            {canOpenUsers && <DashboardAction label="Управлять пользователями" onClick={() => navigate('users')} />}
           </div>
         </div>
       </div>
@@ -255,7 +263,9 @@ export default function DashboardPage() {
                 <span className="small">Координаты не заданы</span>
               </button>
             ))}
-            {!camerasWithoutMap.length && <div className="empty-state">Все камеры уже привязаны к карте.</div>}
+            {!camerasWithoutMap.length && (
+              <div className="empty-state">{state.camerasReady ? 'Камер без координат нет.' : 'Список камер недоступен.'}</div>
+            )}
           </div>
         </div>
 
@@ -279,7 +289,9 @@ export default function DashboardPage() {
                 </div>
               </button>
             ))}
-            {!zonesWithoutGeometry.length && <div className="empty-state">У зон есть базовая геометрия на изображении и на карте.</div>}
+            {!zonesWithoutGeometry.length && (
+              <div className="empty-state">{state.zonesReady ? 'Зон с неполной геометрией нет.' : 'Список зон недоступен.'}</div>
+            )}
           </div>
         </div>
 
@@ -313,6 +325,15 @@ export default function DashboardPage() {
   );
 }
 
+function DashboardAction({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="dashboard-action-card" onClick={onClick}>
+      <strong>{label}</strong>
+      <UiIcon name="arrow-up-right" />
+    </button>
+  );
+}
+
 function MetricCard({
   label,
   value,
@@ -326,7 +347,7 @@ function MetricCard({
     <div className="metric-card">
       <div className="metric-label">{label}</div>
       <div className="metric-value">{value}</div>
-      {hint && <div className="small" style={{ marginTop: 8 }}>{hint}</div>}
+      {hint && <div className="dashboard-kpi-detail">{hint}</div>}
     </div>
   );
 }

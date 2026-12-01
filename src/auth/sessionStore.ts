@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import type { SessionUser } from '@/types';
+import { abortContextReads, apiConfig } from '@/api/http';
+import { readPreference, writePreference } from '@/preferences/localPreferences';
+import { useStore } from '@/store/useStore';
 
 const STORAGE_KEY = 'parktrack.session.v1';
 
@@ -69,6 +72,24 @@ function activeMembershipsOf(user?: SessionUser) {
   return (user?.partner_memberships ?? []).filter(membership => membership.is_active !== false);
 }
 
+function resetWorkspace() {
+  const { apiBase, setImage } = useStore.getState();
+  setImage(undefined);
+  useStore.setState({ ...useStore.getInitialState(), apiBase, token: undefined });
+}
+
+function partnerPreferenceKey(user: SessionUser) {
+  return `partner.${apiConfig.get().baseUrl}.${user.user_id}`;
+}
+
+function storedPartner(user?: SessionUser) {
+  if (!user) return undefined;
+  const stored = readPreference(partnerPreferenceKey(user));
+  if (!stored || stored === 'all') return undefined;
+  const id = Number(stored);
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
 function hasAdminRole(user?: SessionUser) {
   return normalizeGlobalRole(user?.global_role) === 'admin';
 }
@@ -103,13 +124,17 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   setSession(snapshot) {
     const normalizedUser = normalizeStoredUser(snapshot.user);
+    const previous = get();
+    const previousPartner = previous.user?.user_id === normalizedUser?.user_id
+      ? previous.currentPartnerId
+      : storedPartner(normalizedUser);
     const nextSnapshot = {
       accessToken: snapshot.accessToken,
       user: normalizedUser,
       currentPartnerId: normalizeCurrentPartnerId({
         ...snapshot,
         user: normalizedUser,
-        currentPartnerId: snapshot.currentPartnerId ?? get().currentPartnerId
+        currentPartnerId: snapshot.currentPartnerId ?? previousPartner
       })
     };
     storeSession(nextSnapshot);
@@ -117,16 +142,20 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   },
 
   setCurrentPartnerId(partnerId) {
-    const user = get().user;
+    const { user, accessToken, currentPartnerId } = get();
     const nextSnapshot = {
-      accessToken: get().accessToken,
+      accessToken,
       user,
       currentPartnerId: normalizeCurrentPartnerId({
-        accessToken: get().accessToken,
+        accessToken,
         user,
         currentPartnerId: partnerId
       })
     };
+    if (user) writePreference(partnerPreferenceKey(user), String(nextSnapshot.currentPartnerId ?? 'all'));
+    if (nextSnapshot.currentPartnerId === currentPartnerId) return;
+    abortContextReads();
+    resetWorkspace();
     storeSession(nextSnapshot);
     set({ currentPartnerId: nextSnapshot.currentPartnerId });
   },
@@ -136,16 +165,24 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   },
 
   logout() {
+    abortContextReads();
+    resetWorkspace();
     storeSession({});
     set({ accessToken: undefined, user: undefined, currentPartnerId: undefined, validating: false });
   },
 
   hasPermission(permission) {
-    const user = get().user;
+    const { user, currentPartnerId } = get();
     if (!user) return false;
     if (hasAdminRole(user)) return true;
-    if (user.permissions.includes(permission)) return true;
-    return user.partner_memberships.some(m => m.is_active !== false && m.permissions.includes(permission));
+    const membershipGrants = activeMembershipsOf(user).filter(m => m.permissions.includes(permission));
+    if (currentPartnerId !== undefined
+      && /^(partner_|cameras\.(create|update|delete)|zones\.(create|update|delete)|analytics\.feedback\.create)/.test(permission)
+      && membershipGrants.length) {
+      // The API includes grants from all memberships in its effective permission list.
+      return membershipGrants.some(membership => membership.partner_id === currentPartnerId);
+    }
+    return user.permissions.includes(permission) || membershipGrants.length > 0;
   },
 
   isAdmin() {
