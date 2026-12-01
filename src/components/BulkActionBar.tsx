@@ -6,6 +6,7 @@ type BulkActionBarProps = {
   totalCount: number;
   busy?: boolean;
   canMutate?: boolean;
+  canDelete?: boolean;
   onActivate: () => void;
   onDeactivate: () => void;
   onDelete: () => void;
@@ -54,6 +55,7 @@ export function BulkActionBar({
   totalCount,
   busy = false,
   canMutate = true,
+  canDelete = canMutate,
   onActivate,
   onDeactivate,
   onDelete
@@ -72,7 +74,7 @@ export function BulkActionBar({
         <Button type="button" variant="ghost" onClick={onDeactivate} disabled={busy || !hasSelection || !canMutate}>
           Деактивировать
         </Button>
-        <Button type="button" variant="danger" onClick={onDelete} disabled={busy || !hasSelection || !canMutate}>
+        <Button type="button" variant="danger" onClick={onDelete} disabled={busy || !hasSelection || !canDelete}>
           Удалить
         </Button>
       </div>

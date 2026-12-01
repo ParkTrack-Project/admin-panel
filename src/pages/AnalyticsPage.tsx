@@ -2229,7 +2229,7 @@ function ZoneGeometryPreview({ zone }: { zone: ParkingZone }) {
   );
 }
 
-function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
+export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: string; embedded?: boolean }) {
   const hash = useHashLocation();
   const historyRegion = useRef<HTMLDivElement>(null);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
@@ -2304,7 +2304,7 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
 
   return (
     <section className="page-stack analytics-page">
-      <div className="page-heading">
+      {!embedded && <div className="page-heading">
         <div>
           <h1>Аналитика камеры #{cameraId}</h1>
           <p>Снимки, наблюдения, интервалы обновления и здоровье связанных зон</p>
@@ -2314,7 +2314,7 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
           <Button variant="ghost" onClick={openCameraAdmin}>Открыть камеру</Button>
           <Button onClick={openCameraLabeler}>Открыть разметку</Button>
         </div>
-      </div>
+      </div>}
 
       <Block title="Сводка камеры" state={camera}>
         {camera.data ? (
@@ -2332,7 +2332,7 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
       </Block>
 
       <Block title="Снимки камеры" state={camera}>
-        <CameraSnapshots cameraId={numericCameraId} />
+        {!embedded && <CameraSnapshots cameraId={numericCameraId} />}
       </Block>
 
       <div className="analytics-chart-grid">
@@ -2358,11 +2358,21 @@ function CameraAnalyticsPage({ cameraId }: { cameraId: string }) {
         </Block>
       </div>
 
-      <div ref={historyRegion} tabIndex={-1} aria-label="История распознаваний">
+      {!embedded && <div ref={historyRegion} tabIndex={-1} aria-label="История распознаваний">
         <DetectionHistory key={currentPartnerId ?? 'all'} cameraId={numericCameraId} query={query} />
-      </div>
+      </div>}
     </section>
   );
+}
+
+export function CameraDetectionPanel({ cameraId }: { cameraId: number }) {
+  const partnerId = useSessionStore(state => state.currentPartnerId);
+  const query = useMemo(() => ({
+    ...rangeForFilters({ ...defaultFilters(), period: '7d' }),
+    camera_id: cameraId,
+    partner_id: partnerId
+  }), [cameraId, partnerId]);
+  return <DetectionHistory cameraId={cameraId} query={query} />;
 }
 
 function CameraSnapshots({ cameraId }: { cameraId: number }) {
