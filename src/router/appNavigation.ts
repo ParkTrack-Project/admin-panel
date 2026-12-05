@@ -20,6 +20,7 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     label: 'Управление',
     items: [
       { route: 'sources', label: 'Источники', icon: 'database' },
+      { route: 'quality', label: 'Качество', icon: 'chart-no-axes-combined' },
       { route: 'users', label: 'Пользователи', icon: 'users' },
       { route: 'partners', label: 'Организации', icon: 'building' }
     ]
@@ -36,6 +37,7 @@ const routePermissions: Partial<Record<AppRoute, string[]>> = {
 };
 
 export function canAccessRoute(route: AppRoute, session: Session) {
+  if (route === 'quality') return session.isAdmin() && Boolean(session.user?.permissions.includes('analytics.feedback.view'));
   if (route === 'analytics') {
     return session.isAdmin()
       || session.hasPermission('admin.analytics.view')

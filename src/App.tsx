@@ -28,6 +28,7 @@ import GlobalFeedbackHost from '@/feedback/GlobalFeedbackHost';
 
 const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'));
 const DetectionListsPage = lazy(() => import('@/pages/DetectionListsPage'));
+const DetectionQualityPage = lazy(() => import('@/pages/DetectionQualityPage'));
 const CamerasPage = lazy(() => import('@/components/CamerasPage'));
 const CameraMapSelector = lazy(() => import('@/components/CameraMapSelector'));
 const ZoneMapSelector = lazy(() => import('@/components/ZoneMapSelector'));
@@ -202,6 +203,7 @@ function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
   if (route === 'users') return <UsersAdminPage />;
   if (route === 'partners') return <PartnersAdminPage />;
   if (route === 'analytics') return <AnalyticsPage />;
+  if (route === 'quality') return <DetectionQualityPage />;
   if (route === 'detection-lists') {
     const id = Number(routeQuery(hash).get('listId'));
     return <DetectionListsPage listId={Number.isSafeInteger(id) && id > 0 ? id : undefined} />;
