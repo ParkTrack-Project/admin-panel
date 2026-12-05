@@ -1,6 +1,6 @@
 import { useRequestLog } from './requestLog';
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 type Config = { baseUrl: string; token?: string };
 

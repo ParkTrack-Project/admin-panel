@@ -7,6 +7,7 @@ export const appRoutes = [
   'users',
   'partners',
   'analytics',
+  'detection-lists',
   'cameras',
   'zones',
   'sources',

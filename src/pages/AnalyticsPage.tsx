@@ -31,6 +31,7 @@ import { Button, Field, Input, Select } from '@/components/UiKit';
 import AnalyticsFiltersPanel from '@/components/AnalyticsFiltersPanel';
 import DetectionRegistryControls from '@/components/DetectionRegistryControls';
 import DetectionViewport from '@/components/DetectionViewport';
+import DetectionListPicker from '@/components/DetectionListPicker';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useYandexMap } from '@/maps/useYandexMap';
@@ -2383,6 +2384,7 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
             {selectedDetections.length > 0 && <Button variant="ghost" onClick={() => setSelectedIds(new Set())}>Снять все отметки</Button>}
           </div>
           <DetectionArchiveActions cameraId={cameraId} selected={selectedDetections} />
+          {!legacy && selectedDetections.length > 0 && <DetectionListPicker ids={selectedDetections.map(item => item.detection_run_id)} />}
         </div>
       )}
       {history.error ? (
@@ -2439,7 +2441,7 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
   );
 }
 
-function DetectionReview({
+export function DetectionReview({
   cameraId, item, variant, onVariantChange, legacy, cached
 }: {
   cameraId: number;
@@ -2502,6 +2504,7 @@ function DetectionReview({
           : <DetectionViewport detail={activeDetail.data} variant={variant} />
       )}
       {!legacy && activeDetail?.data && <PersonalDetectionFeedback id={id} />}
+      {!legacy && activeDetail?.data && <DetectionListPicker ids={[id]} />}
     </>
   );
 }

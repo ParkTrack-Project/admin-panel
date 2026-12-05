@@ -12,7 +12,8 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
       { route: 'dashboard', label: 'Обзор', icon: 'layout-dashboard' },
       { route: 'cameras', label: 'Камеры', icon: 'video' },
       { route: 'zones', label: 'Парковки', icon: 'panels-top-left' },
-      { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-combined' }
+      { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-combined' },
+      { route: 'detection-lists', label: 'Мои списки', icon: 'database' }
     ]
   },
   {
@@ -26,6 +27,7 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
 ];
 
 const routePermissions: Partial<Record<AppRoute, string[]>> = {
+  'detection-lists': ['analytics.view'],
   cameras: ['cameras.view'],
   zones: ['zones.view'],
   sources: ['sources.view'],
