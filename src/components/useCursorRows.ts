@@ -8,6 +8,8 @@ export function collectionError(error: unknown) {
     if (error.status === 404) return 'Запись или метод API недоступны.';
     if (error.status === 410) return 'Срок хранения архива истёк.';
     if (error.status === 429) return 'Достигнут лимит операций. Повторите позже.';
+    if (error.status === 400 || error.status === 422) return 'Проверьте введённые параметры и повторите запрос.';
+    if (error.status !== undefined && error.status >= 500) return 'Сервер временно недоступен. Повторите запрос позже.';
   }
   return error instanceof Error ? error.message : 'Не удалось выполнить запрос.';
 }
@@ -29,14 +31,15 @@ export function useCursorRows<T>(key: string, load: (cursor: string | undefined,
       setState(previous => ({ key, rows: cursor ? [...previous.rows, ...result.items] : result.items,
         cursor: result.next_cursor ?? undefined, loading: false }));
     }).catch(error => {
-      if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: collectionError(error) }));
-    });
+      if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: collectionError(error),
+        ...(error instanceof ApiRequestError && (error.status === 403 || error.status === 404) ? { rows: [], cursor: undefined } : {}) }));
+    }).finally(() => { if (active.current === controller) active.current = undefined; });
   }
   useEffect(() => {
     run();
     return () => active.current?.abort();
   }, [key, revision]);
   const current = state.key === key ? state : { key, rows: [], loading: true };
-  return { ...current, more: () => { if (current.cursor && !current.loading) run(current.cursor); },
+  return { ...current, more: () => { if (current.cursor && !current.loading && !active.current) run(current.cursor); },
     refresh: () => setRevision(value => value + 1) };
 }

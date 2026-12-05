@@ -1,4 +1,4 @@
-import { buildQuery, request, requestBlob } from './http';
+import { buildQuery, request, requestBinary } from './http';
 import type { DetectionFeedback, DetectionRunDetail } from './analytics';
 
 export type CursorPage<T> = { items: T[]; next_cursor?: string | null; has_more?: boolean };
@@ -32,6 +32,22 @@ export const collections = {
   exports: (id: number, params: Params, signal?: AbortSignal) => page<ExportJob>(lists + '/' + id + '/exports', params, signal),
   startExport: (id: number, body: ExportOptions) => request<ExportJob>('POST', lists + '/' + id + '/exports', body),
   exportStatus: (id: number, signal?: AbortSignal) => request<ExportJob>('GET', exportPath(id), undefined, signal),
-  download: (id: number) => requestBlob(exportPath(id) + '/download'),
+  download: (id: number) => requestBinary(exportPath(id) + '/download'),
   feedback: (params: Params, signal?: AbortSignal) => page<FeedbackRow>(root + '/feedback', params, signal)
 };
+
+export async function addDetectionListBatches(listId: number, runs: number[], signal?: AbortSignal) {
+  const failed: number[] = [];
+  let error: unknown;
+  for (let offset = 0; offset < runs.length; offset += 1000) {
+    signal?.throwIfAborted();
+    const batch = runs.slice(offset, offset + 1000);
+    try {
+      await collections.add(listId, batch);
+    } catch (reason) {
+      if (!failed.length) error = reason;
+      failed.push(...batch);
+    }
+  }
+  return { failed, error };
+}
