@@ -20,7 +20,7 @@ function loadTypeScript(file, imports = {}) {
   return exports;
 }
 
-const overview = loadTypeScript('dashboard/overview.ts', { '../geometry/poly': loadTypeScript('geometry/poly.ts') });
+const overview = loadTypeScript('dashboard/overview.ts', { '../geometry/zoneGeometry': loadTypeScript('geometry/zoneGeometry.ts') });
 const now = Date.parse('2026-12-01T14:00:00Z');
 const maxAge = overview.freshnessLimit('10');
 const timestamp = minutes => new Date(now - minutes * 60_000).toISOString();

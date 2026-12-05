@@ -49,7 +49,7 @@ function zoneFacts(zone: ParkingZone, now: number) {
   return {
     status: zone.is_active === false ? 'inactive' : 'active',
     geometry: hasFrame && hasMap ? 'complete' : hasFrame ? 'frame' : hasMap ? 'map' : 'empty',
-    freshness: !Number.isFinite(observedAt) ? 'missing' : now - observedAt > freshnessLimit(import.meta.env.VITE_ANALYTICS_STALE_MINUTES) ? 'stale' : 'fresh',
+    freshness: !Number.isFinite(observedAt) || observedAt > now ? 'missing' : now - observedAt > freshnessLimit(import.meta.env.VITE_ANALYTICS_STALE_MINUTES) ? 'stale' : 'fresh',
     location: zone.location_type ?? '',
     payment: zone.pay > 0 ? 'paid' : 'free',
     access: zone.is_private ? 'private' : 'public',

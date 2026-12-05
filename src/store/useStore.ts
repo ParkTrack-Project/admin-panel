@@ -221,10 +221,6 @@ export const useStore = create<State>((set, get) => ({
       const zones = await listAllZones({ camera_id: cid, partner_id: partnerId }, controller.signal);
       if (controller.signal.aborted || get().cameraId !== cameraId || useSessionStore.getState().currentPartnerId !== partnerId) return false;
 
-      if (zones.length === 0) {
-        tmpZoneId = -1;
-      }
-
       const state = get();
       const edited = state.zones.filter(zone => zoneHasEdits(zone, state.savedZones));
       const editedIds = new Set(edited.map(zone => zone.id));
@@ -339,11 +335,6 @@ export const useStore = create<State>((set, get) => ({
 
       set((s) => {
         const nextZones = s.zones.filter(z => String(z.id) !== String(id));
-
-        if (nextZones.length === 0) {
-          tmpZoneId = -1;
-        }
-
         return {
           zones: nextZones,
           savedZones: s.savedZones.filter(zone => String(zone.id) !== String(id)),

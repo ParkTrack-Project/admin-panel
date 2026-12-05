@@ -18,15 +18,15 @@ export default function ZoneGeometryPreviews({ zone, camera, frameLink, mapLink 
         : <DataState tone="empty">Контур на кадре отсутствует или неполный.</DataState>}
     </Preview>
     <Preview title="Геометрия на карте" link={mapLink}>
-      {map ? <Suspense fallback={<DataState tone="loading">Загрузка карты…</DataState>}><MapPreview points={map} /></Suspense>
+      {map ? <Suspense fallback={<DataState tone="loading">Загрузка карты…</DataState>}><MapPreview rings={map} /></Suspense>
         : <DataState tone="empty">Контур на карте отсутствует или неполный.</DataState>}
     </Preview>
   </div>;
 }
 
-function MapPreview({ points }: { points: PxPoint[] }) {
+function MapPreview({ rings }: { rings: PxPoint[][] }) {
   const [retry, setRetry] = useState(0);
-  return <ZoneMapPreview key={retry} points={points} onRetry={() => setRetry(value => value + 1)} />;
+  return <ZoneMapPreview key={retry} rings={rings} onRetry={() => setRetry(value => value + 1)} />;
 }
 
 function Preview({ title, link, children }: { title: string; link?: ReactNode; children: ReactNode }) {
