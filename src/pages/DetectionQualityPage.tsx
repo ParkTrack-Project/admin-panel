@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { analyticsApi, type DetectionRegistryFilters, type DetectionRunDetail } from '@/api/analytics';
+import type { DetectionRegistryFilters } from '@/api/analytics';
 import { collections, type FeedbackRow } from '@/api/detectionCollections';
+import { readIncorrectFeedbackPage, uniqueFeedbackRuns } from '@/api/incorrectFeedback';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Input, Select } from '@/components/UiKit';
 import { useCursorRows } from '@/components/useCursorRows';
 import DetectionResultReview, { canonicalId } from '@/components/DetectionResultReview';
-import { collectionDate, CursorStatus } from './DetectionListsPage';
+import DetectionSelectionActions from '@/components/DetectionSelectionActions';
+import { AdminRegistry } from '@/components/AdminRegistry';
+import { confirmPendingChanges } from '@/router/pendingChanges';
+import { collectionDate, CursorStatus, useDetectionCameraNames } from './DetectionListsPage';
 
 const ratingLabels: Record<string, string> = { correct: 'Верно', partially_correct: 'Частично верно', incorrect: 'Неверно' };
 const errorLabels: Record<string, string> = { false_positive_car: 'Ложное срабатывание', false_negative_car: 'Пропущен автомобиль',
@@ -16,31 +20,39 @@ export default function DetectionQualityPage() {
   return <section className="page-stack">
     <h1>Качество</h1>
     <nav className="analytics-section-tabs" aria-label="Разделы качества">
-      <Button variant={tab === 'feedback' ? 'primary' : 'ghost'} aria-pressed={tab === 'feedback'} onClick={() => setTab('feedback')}>Оценки</Button>
-      <Button variant={tab === 'incorrect' ? 'primary' : 'ghost'} aria-pressed={tab === 'incorrect'} onClick={() => setTab('incorrect')}>Ошибочные распознавания</Button>
+      <Button variant={tab === 'feedback' ? 'primary' : 'ghost'} aria-pressed={tab === 'feedback'} onClick={async () => { if (await confirmPendingChanges()) setTab('feedback'); }}>Фидбек</Button>
+      <Button variant={tab === 'incorrect' ? 'primary' : 'ghost'} aria-pressed={tab === 'incorrect'} onClick={async () => { if (await confirmPendingChanges()) setTab('incorrect'); }}>Ошибочные распознавания</Button>
     </nav>
     <QualityResults key={tab} feedback={tab === 'feedback'} />
   </section>;
 }
 
-type QualityFilters = Omit<DetectionRegistryFilters, 'cursor'> & { user_id?: number; error_type?: string; include_history?: boolean };
+type QualityFilters = Omit<DetectionRegistryFilters, 'cursor'> & { user_id?: number; detection_run_id?: number; error_type?: string; include_history?: boolean };
 
 function QualityResults({ feedback }: { feedback: boolean }) {
   const partner = useSessionStore(state => state.currentPartnerId);
-  const [filters, setFilters] = useState<QualityFilters>(feedback ? {} : { rating: 'incorrect' });
+  const cameraNames = useDetectionCameraNames(partner);
+  const [filters, setFilters] = useState<QualityFilters>({});
   const [active, setActive] = useState<string>();
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [filterError, setFilterError] = useState<string>();
+  const [reviewRevision, setReviewRevision] = useState(0);
   const query = { ...filters, partner_id: partner };
-  const result = useCursorRows<{ item: DetectionRunDetail; feedback?: FeedbackRow }>(JSON.stringify([feedback, query]), async (cursor, signal) => {
-    if (feedback) {
-      const page = await collections.feedback({ ...query, cursor }, signal);
-      return { ...page, items: page.items.map(row => ({ item: row.detection, feedback: row })) };
-    }
-    const page = await analyticsApi.detectionRegistry({ ...query, cursor }, signal);
-    return { ...page, items: page.items.map(item => ({ item, feedback: undefined })) };
-  });
+  const result = useCursorRows<FeedbackRow>(JSON.stringify([feedback, query]), (cursor, signal) =>
+    feedback || filters.rating ? collections.feedback({ ...query, cursor }, signal)
+      : readIncorrectFeedbackPage((rating, next) => collections.feedback({ ...query, rating, cursor: next }, signal), cursor, signal, 50, filters.sort ?? 'desc'));
   const history = filters.include_history === true;
+  const unique = uniqueFeedbackRuns(result.rows);
+  const runs = unique.map(row => row.detection);
+  const tableRows = feedback ? result.rows : unique;
+  const identify = (row: FeedbackRow) => Number(row.feedback_id ?? canonicalId(row.detection));
+  const runForRow = (rowId: number) => tableRows.find(row => identify(row) === rowId)?.detection;
+  const empty = history ? 'Версии оценок не найдены.' : 'Нет результатов по выбранным условиям.';
+  function toggle(id: string) {
+    setSelected(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
   return <>
-    <form className="section-panel analytics-filter-fields" onSubmit={event => {
+    <form className="section-panel analytics-filter-fields" onSubmit={async event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const value = (key: string) => String(data.get(key) ?? '').trim() || undefined;
@@ -48,51 +60,74 @@ function QualityResults({ feedback }: { feedback: boolean }) {
         const input = value(key);
         return input ? new Date(input).toISOString() : undefined;
       };
-      setActive(undefined);
+      const from = date('from'), to = date('to');
+      if (from && to && from > to) { setFilterError('Начало периода должно быть не позже конца.'); return; }
+      if (!await confirmPendingChanges()) return;
+      setFilterError(undefined);
+      setActive(undefined); setSelected(new Set());
       setFilters({ camera_id: value('camera'), zone_id: value('zone'), model_version: value('model'), rating: value('rating'),
-        from: date('from'), to: date('to'), ...(feedback && {
-          error_type: value('error'), user_id: value('user') ? Number(value('user')) : undefined, include_history: data.has('history')
-        }) });
-    }} onReset={() => { setActive(undefined); setFilters(feedback ? {} : { rating: 'incorrect' }); }}>
+        from, to,
+          error_type: value('error'), user_id: value('user') ? Number(value('user')) : undefined,
+          detection_run_id: value('detection') ? Number(value('detection')) : undefined, include_history: data.has('history'),
+          sort: value('sort') === 'asc' ? 'asc' : undefined
+        });
+    }} onReset={async event => { event.preventDefault(); const form = event.currentTarget;
+      if (!await confirmPendingChanges()) return;
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select').forEach(input => {
+        if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = false;
+        else input.value = '';
+      });
+      setFilterError(undefined); setActive(undefined); setSelected(new Set()); setFilters({});
+    }}>
       <Input name="camera" type="number" min={1} max={2147483647} aria-label="ID камеры" placeholder="ID камеры" />
       <Input name="zone" type="number" min={1} max={2147483647} aria-label="ID зоны" placeholder="ID зоны" />
+      <Input name="detection" type="number" min={1} max={2147483647} aria-label="ID распознавания" placeholder="ID распознавания" />
       <Input name="model" aria-label="Версия модели" placeholder="Версия модели" />
       <Select name="rating" aria-label="Оценка">
-        {feedback && <option value="">Все оценки</option>}
+        <option value="">{feedback ? 'Все оценки' : 'Неверно и частично верно'}</option>
         {Object.entries(ratingLabels).filter(([key]) => feedback || key !== 'correct')
           .sort(([a], [b]) => Number(b === 'incorrect') - Number(a === 'incorrect'))
           .map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </Select>
-      <label>С <Input name="from" type="datetime-local" aria-label={feedback ? 'Начало периода оценок' : 'Начало периода распознаваний'} /></label>
-      <label>По <Input name="to" type="datetime-local" aria-label={feedback ? 'Конец периода оценок' : 'Конец периода распознаваний'} /></label>
-      {feedback && <>
+      <Select name="sort" aria-label="Порядок оценок"><option value="">Сначала новые оценки</option><option value="asc">Сначала ранние оценки</option></Select>
+      <label>Оценки с <Input name="from" type="datetime-local" aria-label="Начало периода оценок" /></label>
+      <label>По <Input name="to" type="datetime-local" aria-label="Конец периода оценок" /></label>
+      <>
         <Input name="user" type="number" min={1} max={2147483647} aria-label="ID автора" placeholder="ID автора" />
         <Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
           {Object.entries(errorLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </Select>
-        <label><input type="checkbox" name="history" /> Включить предыдущие версии</label>
-      </>}
+        {feedback && <label><input type="checkbox" name="history" /> Включить предыдущие версии</label>}
+      </>
       <Button type="submit">Применить</Button><Button type="reset" variant="ghost">Сбросить</Button>
+      {filterError && <p className="notice error" role="alert">{filterError}</p>}
+      {!active && <Button type="button" variant="ghost" disabled={result.loading} onClick={result.refresh}>Обновить</Button>}
     </form>
-    {active ? <DetectionResultReview active={active} onChange={setActive} runs={result.rows.map(row => row.item)}
-      more={result.cursor ? result.more : undefined} extra={<RunFeedback key={active} id={active} />} />
-      : <div className="registry-table-scroll"><table className="registry-table">
-        <thead><tr><th scope="col">Распознавание</th><th scope="col">Камера</th><th scope="col">Время распознавания</th><th scope="col">Модель</th>
-          <th scope="col">Оценка</th>{feedback && <><th scope="col">Тип ошибки</th><th scope="col">Комментарий</th><th scope="col">Автор</th><th scope="col">Время оценки</th></>}</tr></thead>
-        <tbody>{(feedback ? result.rows : [...new Map(result.rows.map(row => [canonicalId(row.item), row])).values()]).map(({ item, feedback: review }) => {
-          const id = canonicalId(item);
-          const rating = review?.rating ?? filters.rating;
-          return <tr key={review?.feedback_id ?? id}>
-            <th scope="row"><Button variant="ghost" onClick={() => setActive(id)}>#{id}</Button></th>
-            <td>#{item.camera_id}</td><td>{collectionDate(item.started_at)}</td><td>{item.model_version ?? '—'}</td>
-            <td>{rating ? ratingLabels[rating] ?? rating : '—'}</td>
-            {feedback && <><td>{review?.error_type ? errorLabels[review.error_type] ?? review.error_type : '—'}</td><td>{review?.comment || '—'}</td>
-              <td>{review?.created_by_email ?? (review?.created_by_user_id ? `#${review.created_by_user_id}` : '—')}</td>
-              <td>{collectionDate(review?.created_at)}</td></>}
-          </tr>;
-        })}</tbody>
-      </table></div>}
-    <CursorStatus state={result} empty={history ? 'Версии оценок не найдены.' : 'Нет результатов по выбранным условиям.'} />
+    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} />
+    {active && runs.some(run => canonicalId(run) === active) ? <DetectionResultReview active={active} onChange={id => {
+      setActive(id);
+      if (!id && reviewRevision) { setReviewRevision(0); result.refresh(); }
+    }} runs={runs}
+      more={result.cursor ? result.more : undefined} loading={result.loading} error={result.error} selected={selected} onToggle={toggle}
+      onFeedbackSaved={() => setReviewRevision(value => value + 1)} extra={<RunFeedback key={`${active}:${reviewRevision}`} id={active} />} />
+      : <AdminRegistry<FeedbackRow> registry={feedback ? 'quality-feedback' : 'quality-incorrect'} label="Реестр качества" rows={tableRows}
+        identify={identify} filterKey={JSON.stringify(query)} loading={result.loading} error={result.error} more={result.cursor ? result.more : undefined} empty={empty}
+        selected={new Set(tableRows.filter(row => selected.has(canonicalId(row.detection))).map(identify))}
+        open={rowId => { const item = runForRow(rowId); if (item) setActive(canonicalId(item)); }}
+        toggle={rowId => { const item = runForRow(rowId); if (item) toggle(canonicalId(item)); }}
+        selectAll={checked => setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())}
+        columns={[
+          { key: 'run', label: 'Распознавание', value: row => `#${canonicalId(row.detection)}` },
+          { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
+          { key: 'observed', label: 'Время распознавания', value: row => collectionDate(row.detection.started_at) },
+          { key: 'model', label: 'Модель', value: row => row.detection.model_version ?? '—' },
+          { key: 'rating', label: 'Оценка', value: row => row.rating ? ratingLabels[row.rating] ?? row.rating : '—' },
+          { key: 'error', label: 'Тип ошибки', value: row => row.error_type ? errorLabels[row.error_type] ?? row.error_type : '—' },
+          { key: 'comment', label: 'Комментарий', value: row => row.comment || '—' },
+          { key: 'author', label: 'Автор', value: row => row.created_by_email ?? (row.created_by_user_id ? `#${row.created_by_user_id}` : '—') },
+          { key: 'created', label: 'Время оценки', value: row => collectionDate(row.created_at) }
+        ]} />}
+    {(active || result.error || result.cursor) && <CursorStatus state={result} empty={empty} />}
   </>;
 }
 

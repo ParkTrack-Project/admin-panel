@@ -1,76 +1,54 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { analyticsApi, type DetectionRunDetail } from '@/api/analytics';
 import { ApiRequestError } from '@/api/http';
+import { acquireDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
 import { Button } from './UiKit';
 
 const variants = [['raw', 'Исходный кадр'], ['annotated', 'Кадр с разметкой'], ['labels', 'Метки YOLO']] as const;
 
 export default function DetectionViewport({ detail, variant }: { detail: DetectionRunDetail; variant: 'raw' | 'annotated' }) {
   const [comparison, setComparison] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [error, setError] = useState<string>();
   const [downloading, setDownloading] = useState(false);
-  const host = useRef<HTMLDivElement>(null);
-  const panes = useRef<Partial<Record<'raw' | 'annotated', HTMLDivElement | null>>>({});
+  const downloadingRef = useRef(false);
+  const downloadRequest = useRef<AbortController>();
+  useEffect(() => () => downloadRequest.current?.abort(), [detail.detection_run_id]);
   const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id);
-  const urls = { raw: detail.raw_snapshot_url, annotated: detail.annotated_snapshot_url };
 
   async function download(kind: typeof variants[number][0]) {
+    if (downloadingRef.current) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    downloadingRef.current = true;
     setDownloading(true);
     setError(undefined);
     try {
-      const { blob } = await analyticsApi.detectionArtifact(id, kind);
+      const { blob, headers } = await analyticsApi.detectionArtifact(id, kind, controller.signal);
+      controller.signal.throwIfAborted();
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = href;
-      anchor.download = `detection-${id}-${kind}.${kind === 'labels' ? 'txt' : blob.type.includes('png') ? 'png' : 'jpg'}`;
-      anchor.click();
+      const filename = headers.get('content-disposition')?.match(/filename="([^"/\\]+)"/i)?.[1];
+      const extension = ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' } as Record<string, string>)[blob.type] ?? 'jpg';
+      anchor.download = filename ?? `detection-${id}-${kind}.${kind === 'labels' ? 'txt' : extension}`;
+      document.body.appendChild(anchor);
+      try { anchor.click(); } finally { anchor.remove(); }
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) {
-      setError(error instanceof ApiRequestError && error.status === 404 ? 'Артефакт отсутствует.' : 'Не удалось скачать артефакт. Повторите попытку.');
+      if (!controller.signal.aborted) setError(error instanceof ApiRequestError && error.status === 404
+        ? 'Файл недоступен для защищённого скачивания. Обновите данные или обратитесь в поддержку.'
+        : 'Не удалось скачать артефакт. Повторите попытку.');
     } finally {
+      downloadingRef.current = false;
       setDownloading(false);
     }
   }
 
-  const available = { raw: detail.has_raw_snapshot ?? Boolean(urls.raw), annotated: detail.has_annotated_snapshot ?? Boolean(urls.annotated),
+  const available = { raw: hasDetectionPreview(detail, 'raw'), annotated: hasDetectionPreview(detail, 'annotated'),
     labels: detail.has_labels ?? Boolean(detail.yolo_labels_url) };
-  return <div className="detection-viewport" ref={host}>
-    <div className="analytics-review-controls">
-      <Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>
-      <Button variant="ghost" aria-label="Уменьшить масштаб" onClick={() => setZoom(value => Math.max(1, value - 0.25))}>−</Button>
-      <Button variant="ghost" onClick={() => setZoom(1)}>Вписать · {Math.round(zoom * 100)}%</Button>
-      <Button variant="ghost" aria-label="Увеличить масштаб" onClick={() => setZoom(value => Math.min(5, value + 0.25))}>+</Button>
-      <Button variant="ghost" onClick={async () => {
-        try {
-          if (document.fullscreenElement) await document.exitFullscreen();
-          else await host.current?.requestFullscreen();
-        } catch { setError('Полноэкранный режим недоступен.'); }
-      }}>Полноэкранный режим</Button>
-    </div>
-    <div className={comparison ? 'analytics-image-compare' : undefined}>
-      {variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([key, title]) => {
-        const kind = key as 'raw' | 'annotated';
-        return <section key={kind}>
-          <h3>{title}</h3>
-          <div className="detection-viewport-frame" ref={node => { panes.current[kind] = node; }} tabIndex={0}
-            aria-label={title} onScroll={event => {
-              if (!comparison) return;
-              const source = event.currentTarget;
-              const other = panes.current[kind === 'raw' ? 'annotated' : 'raw'];
-              if (!other) return;
-              const ratio = (offset: number, extent: number) => extent > 0 ? offset / extent : 0;
-              const x = Math.round(ratio(source.scrollLeft, source.scrollWidth - source.clientWidth) * (other.scrollWidth - other.clientWidth));
-              const y = Math.round(ratio(source.scrollTop, source.scrollHeight - source.clientHeight) * (other.scrollHeight - other.clientHeight));
-              if (Math.abs(x - other.scrollLeft) > 1) other.scrollLeft = x;
-              if (Math.abs(y - other.scrollTop) > 1) other.scrollTop = y;
-            }}>
-            {urls[kind] ? <ReviewImage url={urls[kind]!} title={title} zoom={zoom} />
-              : <p className="empty-state">Кадр отсутствует.</p>}
-          </div>
-        </section>;
-      })}
-    </div>
+  return <div className="detection-viewport">
+    <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ detail, variant: kind as PreviewVariant, title }))}
+      controls={<Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>} />
     <div className="analytics-review-controls">
       {variants.map(([kind, title]) => <Button variant="outline" key={kind} disabled={!available[kind] || downloading}
         onClick={() => void download(kind)}>{available[kind] ? `Скачать · ${title}` : `Недоступно · ${title}`}</Button>)}
@@ -79,8 +57,107 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
   </div>;
 }
 
-function ReviewImage({ url, title, zoom }: { url: string; title: string; zoom: number }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? <p className="empty-state">Не удалось показать кадр.</p>
-    : <img src={url} alt={title} style={{ width: `${zoom * 100}%` }} onError={() => setFailed(true)} />;
+export function DetectionRunComparison({ runs, onClose }: { runs: DetectionRunDetail[]; onClose: () => void }) {
+  const [variant, setVariant] = useState<PreviewVariant>('raw');
+  return <section className="section-panel page-stack" aria-label="Сравнение распознаваний">
+    <h3>Сравнение распознаваний</h3>
+    <ImagePanes frames={runs.map(detail => ({ detail, variant, title: `#${detail.canonical_detection_run_id ?? detail.detection_run_id} · Камера #${detail.camera_id}` }))}
+      controls={<><Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariant('raw')}>Исходные</Button>
+        <Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariant('annotated')}>С разметкой</Button>
+        <Button variant="outline" onClick={onClose}>Закрыть сравнение</Button></>} />
+  </section>;
+}
+
+function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail; variant: PreviewVariant; title: string }[]; controls: ReactNode }) {
+  const [zoom, setZoom] = useState(1);
+  const [error, setError] = useState<string>();
+  const host = useRef<HTMLDivElement>(null);
+  const panes = useRef(new Map<string, HTMLDivElement>());
+  const drag = useRef<{ node: HTMLDivElement; x: number; y: number; left: number; top: number }>();
+  const expectedScroll = useRef(new WeakMap<HTMLDivElement, [number, number]>());
+  function syncScroll(source: HTMLDivElement) {
+    const expected = expectedScroll.current.get(source);
+    expectedScroll.current.delete(source);
+    if (expected && Math.abs(source.scrollLeft - expected[0]) <= 1 && Math.abs(source.scrollTop - expected[1]) <= 1) return;
+    const ratio = (offset: number, extent: number) => extent > 0 ? offset / extent : 0;
+    for (const other of panes.current.values()) {
+      if (source === other) continue;
+      const x = Math.round(ratio(source.scrollLeft, source.scrollWidth - source.clientWidth) * (other.scrollWidth - other.clientWidth));
+      const y = Math.round(ratio(source.scrollTop, source.scrollHeight - source.clientHeight) * (other.scrollHeight - other.clientHeight));
+      if (Math.abs(x - other.scrollLeft) <= 1 && Math.abs(y - other.scrollTop) <= 1) continue;
+      expectedScroll.current.set(other, [x, y]);
+      other.scrollLeft = x;
+      other.scrollTop = y;
+    }
+  }
+  return <div className="detection-viewport" ref={host}>
+    <div className="analytics-review-controls">{controls}
+      <Button variant="ghost" aria-label="Уменьшить масштаб" disabled={zoom === 1} onClick={() => setZoom(value => Math.max(1, value - 0.25))}>−</Button>
+      <Button variant="ghost" onClick={() => setZoom(1)}>Вписать · {Math.round(zoom * 100)}%</Button>
+      <Button variant="ghost" aria-label="Увеличить масштаб" disabled={zoom === 5} onClick={() => setZoom(value => Math.min(5, value + 0.25))}>+</Button>
+      <Button variant="ghost" onClick={async () => {
+        try {
+          if (document.fullscreenElement === host.current) await document.exitFullscreen();
+          else await host.current?.requestFullscreen();
+          setError(undefined);
+        } catch { setError('Полноэкранный режим недоступен.'); }
+      }}>Полноэкранный режим</Button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <div className={frames.length > 1 ? 'analytics-image-compare' : undefined}>
+      {frames.map(({ detail, variant, title }) => {
+        const key = `${detail.canonical_detection_run_id ?? detail.detection_run_id}:${variant}`;
+        return <section key={key} className="detection-image-pane">
+          <h3>{title}</h3>
+          <div className="detection-viewport-frame" ref={node => { if (node) panes.current.set(key, node); else panes.current.delete(key); }} tabIndex={0}
+            data-zoomed={zoom > 1} aria-label={title} onScroll={event => syncScroll(event.currentTarget)}
+            onPointerDown={event => {
+              if (zoom === 1 || event.button !== 0 || event.pointerType === 'touch' || (event.target as HTMLElement).closest('button')) return;
+              const node = event.currentTarget;
+              drag.current = { node, x: event.clientX, y: event.clientY, left: node.scrollLeft, top: node.scrollTop };
+              node.setPointerCapture(event.pointerId);
+            }} onPointerMove={event => {
+              const start = drag.current;
+              if (!start || start.node !== event.currentTarget) return;
+              start.node.scrollLeft = start.left + start.x - event.clientX;
+              start.node.scrollTop = start.top + start.y - event.clientY;
+            }} onLostPointerCapture={() => { drag.current = undefined; }}>
+            {hasDetectionPreview(detail, variant) ? <div className="detection-image-fit" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
+              <ReviewImage detail={detail} variant={variant} title={title} />
+            </div> : <p className="empty-state">Кадр отсутствует.</p>}
+          </div>
+        </section>;
+      })}
+    </div>
+  </div>;
+}
+
+function ReviewImage({ detail, variant, title }: { detail: DetectionRunDetail; variant: PreviewVariant; title: string }) {
+  const [preview, setPreview] = useState<{ url?: string; error?: boolean }>({});
+  const [attempt, setAttempt] = useState(0);
+  const lease = useRef<ReturnType<typeof acquireDetectionPreview>>();
+
+  useEffect(() => {
+    let active = true;
+    const image = acquireDetectionPreview(detail, variant);
+    lease.current = image;
+    void image.ready.then(url => {
+      if (active) setPreview({ url });
+    }).catch(() => {
+      if (active) setPreview({ error: true });
+    });
+    return () => {
+      active = false;
+      image.release();
+    };
+  }, [detail, variant, attempt]);
+
+  if (preview.error) return <p className="empty-state" role="alert">Не удалось показать кадр.{' '}
+    <Button variant="ghost" onClick={() => { setPreview({}); setAttempt(value => value + 1); }}>Повторить</Button>
+  </p>;
+  if (!preview.url) return <p className="empty-state" role="status">Загрузка кадра…</p>;
+  return <img src={preview.url} alt={title} draggable={false} onError={() => {
+    lease.current?.invalidate();
+    setPreview({ error: true });
+  }} />;
 }

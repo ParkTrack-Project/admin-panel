@@ -55,7 +55,7 @@ export function defaultFilters(): AnalyticsFilters {
   };
 }
 
-export function rangeForFilters(filters: AnalyticsFilters) {
+export function rangeForFilters(filters: Pick<AnalyticsFilters, 'period' | 'from' | 'to'>) {
   const now = new Date();
   if (filters.period === 'today') {
     return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
