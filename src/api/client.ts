@@ -251,6 +251,8 @@ export type UpdatePartnerMemberRequest = {
 };
 
 export type DataSource = {
+  last_data_at?: string | null;
+  last_error?: string | null;
   source_id: number;
   partner_id: number | null;
   entity_type: string;
