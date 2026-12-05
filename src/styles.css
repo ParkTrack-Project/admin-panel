@@ -2310,3 +2310,7 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
     min-height: 460px;
   }
 }
+.detection-viewport { background: var(--panel); }
+.detection-viewport:fullscreen { padding: var(--space-4); overflow: auto; }
+.detection-viewport-frame { height: min(48vh, 460px); overflow: auto; }
+.detection-viewport-frame img { display: block; height: auto; max-width: none; }

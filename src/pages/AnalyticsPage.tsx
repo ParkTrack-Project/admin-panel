@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
+import { ApiRequestError } from '@/api/http';
+import type { DetectionRegistryFilters } from '@/api/analytics';
 import type { DetectionArchiveKind, DetectionArchiveResult } from '@/api/detectionArchives';
 import type {
   AnalyticsConfidence,
@@ -27,6 +29,8 @@ import type {
 import type { ParkingZone } from '@/types';
 import { Button, Field, Input, Select } from '@/components/UiKit';
 import AnalyticsFiltersPanel from '@/components/AnalyticsFiltersPanel';
+import DetectionRegistryControls from '@/components/DetectionRegistryControls';
+import DetectionViewport from '@/components/DetectionViewport';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useYandexMap } from '@/maps/useYandexMap';
@@ -2218,6 +2222,15 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
   );
 }
 
+function uniqueDetectionRuns(items: DetectionRunList['items']) {
+  const unique = new Map<string, DetectionRunList['items'][number]>();
+  for (const item of items) {
+    const id = item.canonical_detection_run_id ?? item.detection_run_id;
+    if (!unique.has(String(id))) unique.set(String(id), { ...item, detection_run_id: id });
+  }
+  return [...unique.values()];
+}
+
 function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; query: AnalyticsQuery; refreshKey?: number }) {
   const [history, setHistory] = useState<LoadState<DetectionRunList>>({ loading: true });
   const [page, setPage] = useState(0);
@@ -2226,6 +2239,15 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const requestedScope = useRef<string>();
+  const stream = useRef<AbortController>();
+  const morePending = useRef(false);
+  const [moreError, setMoreError] = useState<string>();
+  const [legacy, setLegacy] = useState(false);
+  const [filters, setFilters] = useState<DetectionRegistryFilters>({});
+  const [allHistory, setAllHistory] = useState(false);
+  const detailsCache = useRef(new Map<string, DetectionRunDetail>());
+  const partnerId = useSessionStore(state => state.currentPartnerId);
+  const canSeeRatings = useSessionStore(state => state.isAdmin() && state.hasPermission('analytics.feedback.view'));
   const { from, to, status } = query;
   const detections = history.data?.items ?? [];
   const selectedDetections = detections.filter(item => selectedIds.has(String(item.detection_run_id)));
@@ -2234,27 +2256,98 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
   const pageCount = Math.ceil(detections.length / DETECTION_TABLE_PAGE_SIZE);
   const pageStart = page * DETECTION_TABLE_PAGE_SIZE;
 
+  function registryQuery(cursor?: string) {
+    return { ...filters, camera_id: cameraId, partner_id: partnerId,
+      from: allHistory ? undefined : from, to: allHistory ? undefined : to, status: filters.status ?? status, cursor };
+  }
+
+  async function loadMore() {
+    const cursor = history.data?.next_cursor;
+    const controller = stream.current;
+    if (!cursor || !controller || controller.signal.aborted || morePending.current) return;
+    morePending.current = true;
+    setMoreError(undefined);
+    try {
+      const next = await api.analytics.detectionRegistry(registryQuery(cursor), controller.signal);
+      if (controller.signal.aborted) return;
+      if (next.next_cursor === cursor) throw new Error('Сервер вернул тот же курсор.');
+      setHistory(previous => ({ loading: false, data: { ...next, items: uniqueDetectionRuns([
+        ...(previous.data?.items ?? []), ...next.items
+      ]) } }));
+    } catch (error) {
+      if (!controller.signal.aborted) setMoreError(blockError(error));
+    } finally {
+      if (!controller.signal.aborted) morePending.current = false;
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
-    const scope = JSON.stringify([cameraId, from, to, status]);
+    stream.current = controller;
+    morePending.current = false;
+    setMoreError(undefined);
+    setLegacy(false);
+    const scope = JSON.stringify(registryQuery());
     const sameScope = requestedScope.current === scope;
     requestedScope.current = scope;
     setHistory(previous => ({ loading: true, data: sameScope ? previous.data : undefined }));
     if (!sameScope) {
+      detailsCache.current.clear();
       setPage(0);
       setReviewId(undefined);
       setSelectedIds(new Set());
     }
-    api.analytics.cameraDetections(cameraId, { from, to, status, limit: DETECTION_REVIEW_LIMIT }, controller.signal).then(result => {
+    api.analytics.detectionRegistry(registryQuery(), controller.signal).catch(error => {
+      if (controller.signal.aborted || !(error instanceof ApiRequestError) || error.status !== 404) throw error;
+      setLegacy(true);
+      if (allHistory || Object.values(filters).some(value => value !== undefined)) throw new Error('Расширенные фильтры недоступны на этом сервере. Сбросьте фильтры.');
+      return api.analytics.cameraDetections(cameraId, { from, to, status, limit: DETECTION_REVIEW_LIMIT }, controller.signal);
+    }).then(result => {
       if (!controller.signal.aborted) {
-        setHistory({ loading: false, data: result });
+        setHistory({ loading: false, data: { ...result, items: uniqueDetectionRuns(result.items) } });
         setPage(current => Math.min(current, Math.max(0, Math.ceil(result.items.length / DETECTION_TABLE_PAGE_SIZE) - 1)));
       }
     }).catch(error => {
       if (!controller.signal.aborted) setHistory(previous => ({ ...previous, loading: false, error: blockError(error) }));
     });
     return () => controller.abort();
-  }, [cameraId, from, to, status, reloadKey, refreshKey]);
+  }, [cameraId, partnerId, from, to, status, filters, allHistory, reloadKey, refreshKey]);
+
+  useEffect(() => {
+    if (!history.loading && !moreError && Math.max(reviewIndex + 1, pageStart + DETECTION_TABLE_PAGE_SIZE) >= detections.length - 10) void loadMore();
+  }, [history.data, history.loading, moreError, pageStart, reviewIndex]);
+
+  useEffect(() => {
+    if (!current) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, .detection-viewport-frame, [contenteditable=true]'))) return;
+      if (event.key === 'ArrowLeft') showDetection(reviewIndex - 1);
+      else if (event.key === 'ArrowRight') showDetection(reviewIndex + 1);
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [current, reviewIndex, detections]);
+
+  useEffect(() => {
+    if (reviewIndex < 0 || legacy) return;
+    const controller = new AbortController();
+    for (const item of [detections[reviewIndex - 1], detections[reviewIndex + 1]]) {
+      if (!item) continue;
+      const id = String(item.detection_run_id);
+      if (detailsCache.current.has(id)) continue;
+      void api.analytics.detection(id, controller.signal).then(detail => {
+        if (controller.signal.aborted || detail.camera_id !== cameraId ||
+          String(detail.canonical_detection_run_id ?? detail.detection_run_id) !== id) return;
+        if (detailsCache.current.size >= 12) detailsCache.current.delete(detailsCache.current.keys().next().value!);
+        detailsCache.current.set(id, detail);
+        for (const url of [detail.raw_snapshot_url, detail.annotated_snapshot_url]) if (url) new Image().src = url;
+      }).catch(() => {});
+    }
+    return () => controller.abort();
+  }, [cameraId, detections, legacy, reviewIndex]);
 
   function showDetection(index: number) {
     const item = detections[index];
@@ -2274,6 +2367,15 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
 
   return (
     <Block title={current ? 'Проверка распознаваний' : 'Последние распознавания'} state={{ loading: history.loading }}>
+      {!legacy && <div hidden={!!current}><DetectionRegistryControls canSeeRatings={canSeeRatings} onApply={(values, entireHistory) => {
+        setFilters(values);
+        setAllHistory(Boolean(entireHistory));
+      }} /></div>}
+      {legacy && <p className="small">Доступна история камеры без курсорной пагинации.
+        {(allHistory || Object.values(filters).some(value => value !== undefined)) &&
+          <Button variant="ghost" onClick={() => { setFilters({}); setAllHistory(false); }}>Сбросить фильтры</Button>}
+      </p>}
+      {moreError && <p role="alert">{moreError} <Button variant="ghost" onClick={loadMore}>Повторить загрузку</Button></p>}
       {detections.length > 0 && (
         <div className="analytics-review-selection">
           <div className="analytics-review-controls">
@@ -2303,7 +2405,8 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
             <input type="checkbox" checked={selectedIds.has(String(current.detection_run_id))} onChange={() => toggleSelection(String(current.detection_run_id))} />
             Отметить как проблемное
           </label>
-          <DetectionReview cameraId={cameraId} item={current} variant={variant} onVariantChange={setVariant} />
+          <DetectionReview key={String(current.detection_run_id)} cameraId={cameraId} item={current} variant={variant}
+            onVariantChange={setVariant} legacy={legacy} cached={detailsCache.current.get(String(current.detection_run_id))} />
         </div>
       ) : !history.loading ? (
         <>
@@ -2313,7 +2416,7 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
               <span className="small">
                 {history.data?.total && history.data.total > detections.length
                   ? `Последние ${detections.length} из ${history.data.total} за 7 дней`
-                  : `Последние распознавания за 7 дней: ${detections.length}`}
+                  : `Загружено: ${detections.length}${history.data?.next_cursor ? '+' : ''}`}
               </span>
             </div>
           )}
@@ -2337,12 +2440,14 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
 }
 
 function DetectionReview({
-  cameraId, item, variant, onVariantChange
+  cameraId, item, variant, onVariantChange, legacy, cached
 }: {
   cameraId: number;
   item: DetectionRunList['items'][number];
   variant: DetectionImageVariant;
   onVariantChange: (variant: DetectionImageVariant) => void;
+  legacy: boolean;
+  cached?: DetectionRunDetail;
 }) {
   const id = String(item.detection_run_id);
   const [detail, setDetail] = useState<LoadState<DetectionRunDetail> & { id: string }>();
@@ -2353,11 +2458,15 @@ function DetectionReview({
   const imageTitle = variant === 'annotated' ? 'Кадр с разметкой' : 'Исходный кадр';
 
   useEffect(() => {
+    if (cached && !reloadKey) {
+      setDetail({ id, loading: false, data: cached });
+      return;
+    }
     const controller = new AbortController();
     setDetail({ id, loading: true });
     api.analytics.detection(id, controller.signal).then(data => {
       if (controller.signal.aborted) return;
-      if (data?.camera_id !== cameraId || String(data.detection_run_id) !== id) {
+      if (data?.camera_id !== cameraId || String(data.canonical_detection_run_id ?? data.detection_run_id) !== id && String(data.detection_run_id) !== id) {
         throw new Error('Сервер вернул данные другого распознавания.');
       }
       setDetail({ id, loading: false, data });
@@ -2365,7 +2474,7 @@ function DetectionReview({
       if (!controller.signal.aborted) setDetail({ id, loading: false, error: blockError(error) });
     });
     return () => controller.abort();
-  }, [cameraId, id, reloadKey]);
+  }, [cameraId, id, reloadKey, cached]);
 
   return (
     <>
@@ -2373,6 +2482,7 @@ function DetectionReview({
         <Detail label="ID распознавания" value={`#${id}`} />
         <Detail label="Время" value={formatDateTime(metadata.started_at ?? metadata.finished_at)} />
         <Detail label="Статус" value={formatDetectionStatus(metadata.status)} />
+        <Detail label="Версия модели" value={metadata.model_version || '—'} />
         <Detail label="Машин найдено" value={formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)} />
         <Detail label="Занято / свободно" value={`${formatNumber(metadata.occupied_count ?? metadata.occupied)} / ${formatNumber(metadata.free_count ?? metadata.free)}`} />
         <Detail label="Уверенность модели" value={formatPercent(metadata.confidence_avg ?? metadata.confidence)} />
@@ -2388,8 +2498,10 @@ function DetectionReview({
           <Button variant="ghost" onClick={() => setReloadKey(key => key + 1)}>Повторить</Button>
         </div>
       ) : !activeDetail?.data ? <div className="empty-state" role="status">Загрузка кадра…</div> : (
-        <ReviewFrame key={`${id}:${variant}:${image}`} url={image?.trim()} title={imageTitle} />
+        legacy ? <ReviewFrame key={`${id}:${variant}:${image}`} url={image?.trim()} title={imageTitle} />
+          : <DetectionViewport detail={activeDetail.data} variant={variant} />
       )}
+      {!legacy && activeDetail?.data && <PersonalDetectionFeedback id={id} />}
     </>
   );
 }
@@ -2529,6 +2641,7 @@ function DetectionsTable({
 }
 
 function DetectionAnalyticsPage({ detectionRunId }: { detectionRunId: string }) {
+  const [variant, setVariant] = useState<DetectionImageVariant>('raw');
   const isAdmin = useSessionStore(state => state.isAdmin());
   const notifySuccess = useFeedbackStore(state => state.success);
   const [detail, setDetail] = useState<LoadState<DetectionRunDetail>>(emptyState);
@@ -2626,6 +2739,13 @@ function DetectionAnalyticsPage({ detectionRunId }: { detectionRunId: string }) 
 
       {item && (
         <Block title="Сравнение изображений" state={detail}>
+          {item.canonical_detection_run_id ? <>
+            <div className="analytics-review-controls">
+              <Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariant('raw')}>Исходный</Button>
+              <Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariant('annotated')}>С разметкой</Button>
+            </div>
+            <DetectionViewport detail={item} variant={variant} />
+          </> : <>
           <DetectionImageComparison
             rawUrl={item.raw_snapshot_url}
             annotatedUrl={item.annotated_snapshot_url}
@@ -2635,13 +2755,16 @@ function DetectionAnalyticsPage({ detectionRunId }: { detectionRunId: string }) 
             detectionRunId={item.detection_run_id}
             url={item.yolo_labels_url}
           />
+          </>}
         </Block>
       )}
 
       {item && (
         <Block title="Оценка качества распознавания" state={detail}>
-          {item.feedback && <FeedbackSummary feedback={item.feedback} />}
-          <DetectionFeedbackForm saving={saving} onSubmit={saveFeedback} />
+          {item.canonical_detection_run_id ? <PersonalDetectionFeedback id={String(item.canonical_detection_run_id)} /> : <>
+            {item.feedback && <FeedbackSummary feedback={item.feedback} />}
+            <DetectionFeedbackForm saving={saving} onSubmit={saveFeedback} />
+          </>}
         </Block>
       )}
 
@@ -2867,11 +2990,48 @@ function DetectionImage({
   );
 }
 
+function PersonalDetectionFeedback({ id }: { id: string }) {
+  const canWrite = useSessionStore(state => state.hasPermission('analytics.feedback.create'));
+  const [feedback, setFeedback] = useState<LoadState<DetectionFeedback>>({ loading: true });
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setFeedback({ loading: true });
+    api.analytics.myDetectionFeedback(id, controller.signal).then(data => {
+      if (!controller.signal.aborted) setFeedback({ loading: false, data });
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setFeedback({ loading: false, error: error instanceof ApiRequestError && error.status === 404 ? undefined : blockError(error) });
+    });
+    return () => controller.abort();
+  }, [id, retry]);
+  return <section>
+    <h3>Моя оценка</h3>
+    {feedback.loading ? <p role="status">Загрузка оценки…</p>
+      : feedback.error ? <p role="alert">{feedback.error} <Button variant="ghost" onClick={() => setRetry(value => value + 1)}>Повторить</Button></p>
+      : canWrite ? <DetectionFeedbackForm saving={saving} initial={feedback.data} shortcuts onSubmit={async data => {
+        setSaving(true);
+        try {
+          setFeedback({ loading: false, data: await api.analytics.saveMyDetectionFeedback(id, data) });
+          useFeedbackStore.getState().success('Оценка сохранена.');
+        } finally {
+          setSaving(false);
+        }
+      }} />
+      : feedback.data ? <FeedbackSummary feedback={feedback.data} /> : <p>Оценка отсутствует.</p>}
+  </section>;
+}
+
 function DetectionFeedbackForm({
   saving,
+  initial,
+  shortcuts = false,
   onSubmit
 }: {
   saving: boolean;
+  initial?: DetectionFeedback;
+  shortcuts?: boolean;
   onSubmit: (data: {
     rating: DetectionFeedbackRating;
     expected_occupied_count?: number | null;
@@ -2880,12 +3040,23 @@ function DetectionFeedbackForm({
     comment?: string | null;
   }) => Promise<void>;
 }) {
-  const [rating, setRating] = useState<DetectionFeedbackRating>('correct');
-  const [correctOccupied, setCorrectOccupied] = useState('');
-  const [correctFree, setCorrectFree] = useState('');
-  const [errorType, setErrorType] = useState<DetectionFeedbackErrorType | ''>('');
-  const [comment, setComment] = useState('');
+  const [rating, setRating] = useState<DetectionFeedbackRating>((initial?.rating as DetectionFeedbackRating) || 'correct');
+  const [correctOccupied, setCorrectOccupied] = useState(String(initial?.expected_occupied_count ?? ''));
+  const [correctFree, setCorrectFree] = useState(String(initial?.expected_free_count ?? ''));
+  const [errorType, setErrorType] = useState<DetectionFeedbackErrorType | ''>((initial?.error_type as DetectionFeedbackErrorType) || '');
+  const [comment, setComment] = useState(initial?.comment ?? '');
   const [error, setError] = useState<string | undefined>();
+  useEffect(() => {
+    if (!shortcuts) return;
+    function rate(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable=true]'))) return;
+      const choices: Record<string, DetectionFeedbackRating> = { '1': 'correct', '2': 'partially_correct', '3': 'incorrect' };
+      if (choices[event.key]) setRating(choices[event.key]);
+    }
+    window.addEventListener('keydown', rate);
+    return () => window.removeEventListener('keydown', rate);
+  }, [shortcuts]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -2898,7 +3069,6 @@ function DetectionFeedbackForm({
         error_type: errorType || null,
         comment: comment.trim() || null
       });
-      setComment('');
     } catch (submitError) {
       setError(blockError(submitError));
     }
