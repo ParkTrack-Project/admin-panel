@@ -58,7 +58,10 @@ export default function DetectionExports({ listId, itemCount }: { listId: number
       }
     } catch (err) {
       setError(collectionError(err));
-      if (jobId !== undefined) rows.refresh();
+      if (jobId !== undefined) {
+        setChanges({});
+        rows.refresh();
+      }
     } finally { lock.current = false; setBusy(false); }
   }
 

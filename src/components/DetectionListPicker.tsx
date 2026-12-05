@@ -14,7 +14,7 @@ export default function DetectionListPicker({ ids }: { ids: Array<number | strin
       dialog.current?.showModal();
       setOpen(true);
     }}>В мои списки{runs.length > 1 ? ` (${runs.length})` : ''}</Button>
-    <dialog ref={dialog} aria-label="Добавить в мои списки" onClose={() => setOpen(false)}>
+    <dialog className="detection-list-picker" ref={dialog} aria-label="Добавить в мои списки" onClose={() => setOpen(false)}>
       {open && <Picker key={key} runs={runs} onClose={() => dialog.current?.close()} />}
     </dialog>
   </>;

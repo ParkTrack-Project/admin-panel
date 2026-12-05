@@ -2242,6 +2242,7 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
   const requestedScope = useRef<string>();
   const stream = useRef<AbortController>();
   const morePending = useRef(false);
+  const advanceFrom = useRef<string>();
   const [moreError, setMoreError] = useState<string>();
   const [legacy, setLegacy] = useState(false);
   const [filters, setFilters] = useState<DetectionRegistryFilters>({});
@@ -2319,6 +2320,14 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
   }, [history.data, history.loading, moreError, pageStart, reviewIndex]);
 
   useEffect(() => {
+    if (advanceFrom.current !== reviewId) advanceFrom.current = undefined;
+    if (advanceFrom.current && detections[reviewIndex + 1]) {
+      advanceFrom.current = undefined;
+      showDetection(reviewIndex + 1);
+    }
+  }, [reviewId, reviewIndex, detections]);
+
+  useEffect(() => {
     if (!current) return;
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
@@ -2352,7 +2361,13 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
 
   function showDetection(index: number) {
     const item = detections[index];
-    if (!item) return;
+    if (!item) {
+      if (index === detections.length && reviewId && history.data?.next_cursor) {
+        advanceFrom.current = reviewId;
+        void loadMore();
+      }
+      return;
+    }
     setPage(Math.floor(index / DETECTION_TABLE_PAGE_SIZE));
     setReviewId(String(item.detection_run_id));
   }
@@ -2399,7 +2414,7 @@ function DetectionHistory({ cameraId, query, refreshKey }: { cameraId: number; q
             <div className="analytics-review-controls" role="group" aria-label="Перелистывание распознаваний">
               <Button variant="ghost" disabled={reviewIndex === 0} onClick={() => showDetection(reviewIndex - 1)}>← Предыдущее</Button>
               <span className="small" role="status">{reviewIndex + 1} из {detections.length}</span>
-              <Button variant="ghost" disabled={reviewIndex + 1 === detections.length} onClick={() => showDetection(reviewIndex + 1)}>Следующее →</Button>
+              <Button variant="ghost" disabled={reviewIndex + 1 === detections.length && !history.data?.next_cursor} onClick={() => showDetection(reviewIndex + 1)}>Следующее →</Button>
             </div>
             <Button variant="ghost" onClick={() => setAnalyticsRoute({ view: 'detection', detectionRunId: String(current.detection_run_id) })}>Детали и оценка</Button>
           </div>
@@ -2748,6 +2763,7 @@ function DetectionAnalyticsPage({ detectionRunId }: { detectionRunId: string }) 
               <Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariant('annotated')}>С разметкой</Button>
             </div>
             <DetectionViewport detail={item} variant={variant} />
+            <DetectionListPicker ids={[item.canonical_detection_run_id]} />
           </> : <>
           <DetectionImageComparison
             rawUrl={item.raw_snapshot_url}

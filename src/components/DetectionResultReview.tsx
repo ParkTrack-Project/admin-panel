@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DetectionRunDetail } from '@/api/analytics';
 import { DetectionReview } from '@/pages/AnalyticsPage';
 import { Button } from './UiKit';
@@ -12,14 +12,29 @@ export default function DetectionResultReview({ runs, active, onChange, more, ex
   more?: () => void; extra?: ReactNode;
 }) {
   const [variant, setVariant] = useState<'raw' | 'annotated'>('raw');
+  const advanceFrom = useRef<string>();
   const unique = [...new Map(runs.map(item => [canonicalId(item), item])).values()];
   const index = unique.findIndex(item => canonicalId(item) === active);
   const current = unique[index];
   function move(delta: number) {
     const next = unique[index + delta];
     if (next) onChange(canonicalId(next));
-    else if (delta > 0) more?.();
+    else if (delta > 0 && more) {
+      advanceFrom.current = active;
+      more();
+    }
   }
+  useEffect(() => {
+    if (advanceFrom.current !== active) {
+      advanceFrom.current = undefined;
+      return;
+    }
+    const next = unique[index + 1];
+    if (next) {
+      advanceFrom.current = undefined;
+      onChange(canonicalId(next));
+    }
+  });
   useEffect(() => {
     if (!current) return;
     function key(event: KeyboardEvent) {

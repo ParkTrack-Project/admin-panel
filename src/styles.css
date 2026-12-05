@@ -2314,3 +2314,13 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
 .detection-viewport:fullscreen { padding: var(--space-4); overflow: auto; }
 .detection-viewport-frame { height: min(48vh, 460px); overflow: auto; }
 .detection-viewport-frame img { display: block; height: auto; max-width: none; }
+.detection-list-picker {
+  width: min(100% - 2rem, 480px);
+  max-height: 85dvh;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+}
+.detection-list-picker::backdrop { background: rgb(0 0 0 / .45); }
