@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSessionStore } from '@/auth/sessionStore';
+import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
 import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type UserProfileResponse, type PartnerMemberResponse, type PartnerResponse } from '@/api/client';
 import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
@@ -104,10 +104,11 @@ const emptyCreateUserForm: CreateUserState = {
 export default function UsersAdminPage() {
   const sessionUser = useSessionStore(state => state.user);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
-  const activeSessionMemberships = (sessionUser?.partner_memberships ?? []).filter(m => m.is_active !== false);
+  const isAdmin = useSessionStore(state => state.isAdmin());
   const canManageUsers = useSessionStore(state => state.hasPermission('admin.users.manage'));
-  const canViewPartnerMembers = useSessionStore(state => state.hasPermission('partner_members.view'));
-  const canInvitePartnerMembers = useSessionStore(state => state.hasPermission('partner_members.invite'));
+  const canViewPartnerMembers = isAdmin || hasPartnerMemberGrant(sessionUser, currentPartnerId, 'partner_members.view');
+  // Scoped membership writes depend on target-organization enforcement in the API.
+  const canInvitePartnerMembers = isAdmin;
   const canViewPartners = useSessionStore(state => state.hasPermission('admin.partners.view'));
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
@@ -133,7 +134,12 @@ export default function UsersAdminPage() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Set<number>>(() => new Set());
   const [membershipsByUserId, setMembershipsByUserId] = useState<Record<number, PartnerMembership[]>>({});
-  const [partnerOptions, setPartnerOptions] = useState<PartnerOption[]>([]);
+  const [partnerDirectory, setPartnerDirectory] = useState<PartnerOption[]>([]);
+  const membershipRead = useRef<AbortController>();
+  useEffect(() => () => membershipRead.current?.abort(), []);
+  const partnerOptions = partnerDirectory.filter(partner =>
+    (currentPartnerId === undefined || partner.partner_id === currentPartnerId)
+    && hasPartnerMemberGrant(sessionUser, partner.partner_id, 'partner_members.invite'));
   const [membershipsLoading, setMembershipsLoading] = useState(false);
   const [membershipsError, setMembershipsError] = useState<string | undefined>();
   const [addPartnerForm, setAddPartnerForm] = useState<AddPartnerState>({
@@ -199,48 +205,34 @@ export default function UsersAdminPage() {
   }
 
   async function loadMemberships() {
-    const fallbackPartnerOptions: PartnerOption[] = activeSessionMemberships
-      .filter((membership, index, list) => list.findIndex(item => item.partner_id === membership.partner_id) === index)
-      .map(membership => ({
-        partner_id: membership.partner_id,
-        legal_name: `Организация #${membership.partner_id}`
-      }));
-
-    if (!canViewPartners && !fallbackPartnerOptions.length) {
-      setMembershipsByUserId({});
-      setPartnerOptions([]);
-      setMembershipsError(undefined);
-      return;
-    }
-
+    if (useSessionStore.getState().currentPartnerId !== currentPartnerId) return;
+    membershipRead.current?.abort();
+    const controller = new AbortController();
+    membershipRead.current = controller;
+    const inScope = (partner: PartnerOption) => (currentPartnerId === undefined || partner.partner_id === currentPartnerId)
+      && hasPartnerMemberGrant(sessionUser, partner.partner_id, 'partner_members.view');
+    const fallback: PartnerOption[] = currentPartnerId === undefined ? [] :
+      [{ partner_id: currentPartnerId, legal_name: `Организация #${currentPartnerId}` }].filter(inScope);
     setMembershipsLoading(true);
     setMembershipsError(undefined);
     try {
       const partnerItems: PartnerOption[] = canViewPartners
-        ? await readRegistry(offset => api.partners.list({ top: 100, offset }))
-        : fallbackPartnerOptions;
-      setPartnerOptions(partnerItems);
-      setAddPartnerForm(prev => {
-        if (prev.partnerId || !partnerItems.length || canViewPartners) return prev;
-        const defaultPartnerId = currentPartnerId ?? partnerItems[0].partner_id;
-        return { ...prev, partnerId: String(defaultPartnerId) };
-      });
-
-      if (!canViewPartnerMembers) {
-        setMembershipsByUserId({});
-        return;
-      }
+        ? await readRegistry(offset => api.partners.list({ top: 100, offset }, controller.signal))
+        : fallback;
+      if (controller.signal.aborted) return;
+      setPartnerDirectory(partnerItems);
 
       const responses = await Promise.all(
-        partnerItems.filter(partner => currentPartnerId === undefined || partner.partner_id === currentPartnerId).map(async partner => {
+        partnerItems.filter(inScope).map(async partner => {
           try {
-            const items = await readRegistry(offset => api.partners.listMembers(partner.partner_id, { top: 100, offset }));
+            const items = await readRegistry(offset => api.partners.listMembers(partner.partner_id, { top: 100, offset }, controller.signal));
             return { partnerId: partner.partner_id, items };
           } catch {
             return { partnerId: partner.partner_id, items: [] as PartnerMemberResponse[] };
           }
         })
       );
+      if (controller.signal.aborted) return;
 
       const nextMemberships: Record<number, PartnerMembership[]> = {};
       for (const response of responses) {
@@ -261,10 +253,11 @@ export default function UsersAdminPage() {
 
       setMembershipsByUserId(nextMemberships);
     } catch (err: any) {
+      if (controller.signal.aborted) return;
       setMembershipsError(String(err?.message || err));
-      setPartnerOptions([]);
+      setPartnerDirectory([]);
     } finally {
-      setMembershipsLoading(false);
+      if (!controller.signal.aborted) setMembershipsLoading(false);
     }
   }
 
@@ -274,7 +267,7 @@ export default function UsersAdminPage() {
 
   useEffect(() => {
     loadMemberships();
-  }, [canViewPartnerMembers, canViewPartners, currentPartnerId, activeSessionMemberships.length]);
+  }, [canViewPartners, currentPartnerId, sessionUser]);
 
   useEffect(() => {
     if (!filteredUsers.length) {
@@ -522,11 +515,11 @@ export default function UsersAdminPage() {
   }
 
   async function onAddUserToPartner() {
-    if (addPartnerLoading) return;
+    if (addPartnerLoading || !canInvitePartnerMembers) return;
     if (!selectedUser) return;
 
     const partnerId = parseInt(addPartnerForm.partnerId, 10);
-    if (!Number.isFinite(partnerId) || partnerId < 1) {
+    if (!partnerOptions.some(partner => partner.partner_id === partnerId)) {
       setAddPartnerError('Выберите организацию.');
       return;
     }
@@ -874,7 +867,7 @@ export default function UsersAdminPage() {
                     <div className="profile-form-grid">
                       <Field label="Организация">
                         <Select
-                          value={addPartnerForm.partnerId}
+                          value={partnerOptions.some(partner => String(partner.partner_id) === addPartnerForm.partnerId) ? addPartnerForm.partnerId : ''}
                           onChange={e => {
                             setAddPartnerError(undefined);
                             setAddPartnerForm(prev => ({ ...prev, partnerId: e.target.value }));
@@ -928,7 +921,7 @@ export default function UsersAdminPage() {
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
                       <Button
                         onClick={onAddUserToPartner}
-                        disabled={addPartnerLoading || !addPartnerForm.partnerId || membershipsLoading}
+                        disabled={addPartnerLoading || !partnerOptions.some(partner => String(partner.partner_id) === addPartnerForm.partnerId) || membershipsLoading}
                       >
                         {addPartnerLoading ? 'Добавление...' : 'Добавить в организацию'}
                       </Button>

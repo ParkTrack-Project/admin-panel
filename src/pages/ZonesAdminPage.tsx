@@ -6,7 +6,7 @@ import { Button, DataState, Field, Input, Select, StatusPill } from '@/component
 import { routeHref, routeQuery } from '@/router/routes';
 import { analyticsReturnHref } from '@/router/analyticsViewState';
 import { canAccessRoute } from '@/router/appNavigation';
-import { confirmPendingChanges, usePendingChanges } from '@/router/pendingChanges';
+import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
 import { formatZoneLocationType, parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
@@ -132,7 +132,7 @@ function ZoneDetails({ zoneId, registryHref }: { zoneId: string; registryHref: s
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     const href = event.currentTarget.hash;
-    if (!saving.current && await confirmPendingChanges()) window.location.hash = href;
+    if (!saving.current && await confirmPendingChanges()) setConfirmedHash(href);
   }
 
   async function onSaveZone() {
@@ -188,7 +188,7 @@ function ZoneDetails({ zoneId, registryHref }: { zoneId: string; registryHref: s
     try {
       await zonesApi.delete(selectedZone.id);
       notifySuccess(`Зона #${selectedZone.id} удалена.`);
-      window.location.hash = registryHref;
+      setConfirmedHash(registryHref);
     } catch (err) {
       setError(String(err instanceof Error ? err.message : err));
     } finally {

@@ -300,6 +300,8 @@ export default function SourcesPage() {
                 <dt>Организация</dt>
                 <dd>{source.partner_id === null ? '—' : partnerNames.get(source.partner_id) ?? '#' + source.partner_id}</dd>
                 <dt>Обновлена запись об источнике</dt><dd>{formatDate(source.updated_at)}</dd>
+                <dt>Последнее успешное поступление данных</dt><dd>{formatDate(source.last_data_at ?? undefined)}</dd>
+                <dt>Последний сбой</dt><dd>{source.last_error || '—'}</dd>
               </dl>
               <section className="registry-linked">
                 <h3>Связанный объект</h3>

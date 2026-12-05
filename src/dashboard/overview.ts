@@ -1,6 +1,6 @@
 import type { AnalyticsDetectorHealthItem } from '../api/analytics';
 import type { Camera } from '../api/cameras';
-import { area } from '../geometry/poly';
+import { zoneGeometry } from '../geometry/zoneGeometry';
 import type { ParkingZone } from '../types';
 
 export type IssueSeverity = 'critical' | 'warning';
@@ -60,14 +60,9 @@ export function cameraHasCoordinates(camera: Pick<Camera, 'latitude' | 'longitud
 }
 
 function zoneGeometryGaps(zone: ParkingZone) {
-  const image = zone.image_polygon ?? zone.image_quad;
-  const ring = zone.geometry?.coordinates[0];
-  const map = (ring ?? zone.points.map(point => [point.longitude, point.latitude]))
-    .map(([x, y]) => ({ x: typeof x === 'number' ? x : NaN, y: typeof y === 'number' ? y : NaN }));
-  const valid = (points: { x: number; y: number }[]) =>
-    points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)) && Math.abs(area(points)) > 0;
-  const imageMissing = image.length !== 4 || !valid(image);
-  const mapMissing = map.length < 4 || !valid(map);
+  const { frame, map } = zoneGeometry(zone);
+  const imageMissing = !frame;
+  const mapMissing = !map;
   return imageMissing && mapMissing ? 'Нет контура на кадре и карте'
     : imageMissing ? 'Нет контура на кадре' : mapMissing ? 'Нет контура на карте' : undefined;
 }

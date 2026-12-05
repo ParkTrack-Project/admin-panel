@@ -33,8 +33,10 @@ export function usePendingChanges(dirty: boolean) {
   }, [dirty]);
 }
 
+export function hasPendingChanges() { return pendingForms.size > 0; }
+
 export function confirmPendingChanges() {
-  if (!pendingForms.size) return true;
+  if (!hasPendingChanges()) return true;
   const feedback = useFeedbackStore.getState();
   if (feedback.confirmDialog) return false;
   return feedback.confirm({

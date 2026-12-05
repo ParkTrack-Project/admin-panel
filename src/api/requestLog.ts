@@ -3,7 +3,7 @@ import { create } from 'zustand';
 export type RequestEntry = {
   id: string;
   ts: number;
-  method: 'GET'|'POST'|'PUT'|'DELETE';
+  method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE';
   url: string;
   headers?: Record<string, string>;
   body?: any;

@@ -94,6 +94,16 @@ function hasAdminRole(user?: SessionUser) {
   return normalizeGlobalRole(user?.global_role) === 'admin';
 }
 
+export function canViewDetectionQuality(user?: SessionUser) {
+  return hasAdminRole(user) && Boolean(user?.permissions.includes('analytics.feedback.view'));
+}
+
+export function hasPartnerMemberGrant(user: SessionUser | undefined, partnerId: number | undefined, permission: string) {
+  if (partnerId === undefined || !user) return false;
+  return hasAdminRole(user) || activeMembershipsOf(user).some(membership =>
+    membership.partner_id === partnerId && membership.permissions.includes(permission));
+}
+
 function normalizeCurrentPartnerId(snapshot: SessionSnapshot) {
   if (!snapshot.user) return undefined;
 
@@ -137,6 +147,13 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         currentPartnerId: snapshot.currentPartnerId ?? previousPartner
       })
     };
+    if (previous.user && (previous.user.user_id !== normalizedUser?.user_id || previous.accessToken !== nextSnapshot.accessToken
+      || previous.currentPartnerId !== nextSnapshot.currentPartnerId
+      || JSON.stringify(previous.user.permissions) !== JSON.stringify(normalizedUser?.permissions)
+      || JSON.stringify(previous.user.partner_memberships) !== JSON.stringify(normalizedUser?.partner_memberships))) {
+      abortContextReads();
+      resetWorkspace();
+    }
     storeSession(nextSnapshot);
     set(nextSnapshot);
   },

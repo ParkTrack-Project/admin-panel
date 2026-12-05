@@ -5,7 +5,7 @@ import { Button, DataState, Select } from './UiKit';
 import { BulkSelectionCheckbox } from './BulkActionBar';
 import '@/styles/registry.css';
 
-export function useRegistryPreference<T extends string | number | string[]>(registry: string, field: string, initial: T) {
+export function useRegistryPreference<T extends string | number | boolean | string[]>(registry: string, field: string, initial: T) {
   const user = useSessionStore(state => state.user?.user_id);
   const partner = useSessionStore(state => state.currentPartnerId);
   const key = `registry.${registry}.${user}.${partner ?? 'all'}.${field}`;
@@ -33,16 +33,17 @@ export async function readRegistry<T>(readPage: (offset: number) => Promise<{ it
   }
 }
 
-export function AdminRegistry<T>({ registry, label, rows, columns, identify, selected, active, open, toggle, selectAll, busy, loading, empty, filterKey }: {
+export function AdminRegistry<T>({ registry, label, rows, columns, identify, selected, active, open, toggle, selectAll, busy, loading, empty, filterKey, more, error }: {
   registry: string; label: string; rows: T[]; columns: AdminColumn<T>[]; identify: (row: T) => number;
   selected?: Set<number>; active?: number; open?: (id: number) => void;
   toggle?: (id: number, checked: boolean) => void; selectAll?: (checked: boolean) => void;
-  busy?: boolean; loading?: boolean; empty: string; filterKey: string;
+  busy?: boolean; loading?: boolean; empty: string; filterKey: string; more?: () => void; error?: string;
 }) {
   const [sort, setSort] = useRegistryPreference<string>(registry, 'sort', '');
   const [hidden, setHidden] = useRegistryPreference<string[]>(registry, 'columns', []);
   const [page, setPage] = useRegistryPreference<number>(registry, 'page', 0);
-  const [size, setSize] = useRegistryPreference<number>(registry, 'size', 25);
+  const [storedSize, setSize] = useRegistryPreference<number>(registry, 'size', 25);
+  const size = [10, 25, 50, 100].includes(storedSize) ? storedSize : 25;
   const [scroll, setScroll] = useRegistryPreference<number>(registry, 'scroll', 0);
   const viewport = useRef<HTMLDivElement>(null);
   const sorting = columns.find(column => column.key === sort.replace(/^-/, ''))?.sort;
@@ -63,6 +64,9 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
     viewport.current.scrollTop = scroll;
     scrollRestored.current = true;
   }, [loading, rows.length, scroll]);
+  useEffect(() => {
+    if (more && !loading && !error && (current + 1) * size >= rows.length - 5) more();
+  }, [more, loading, error, current, size, rows.length]);
   function go(next: number) {
     setPage(next);
     if (viewport.current) viewport.current.scrollTop = 0;
@@ -86,7 +90,7 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
       <table className="registry-table" aria-busy={loading || busy}>
         <thead><tr>
           {hasSelection && <th scope="col"><BulkSelectionCheckbox selectedCount={rows.filter(row => selected!.has(identify(row))).length}
-            totalCount={rows.length} busy={busy || loading} label="Выбрать все результаты" onToggleAll={selectAll!} /></th>}
+            totalCount={rows.length} busy={busy || loading} label={more ? 'Выбрать все загруженные результаты' : 'Выбрать все результаты'} onToggleAll={selectAll!} /></th>}
           {shown.map(column => <th key={column.key} scope="col" aria-sort={sort === column.key ? 'ascending' : sort === '-' + column.key ? 'descending' : undefined}>
             {column.sort ? <button type="button" className="registry-sort" onClick={() => { setSort(sort === column.key ? '-' + column.key : column.key); go(0); }}>
               {column.label} {sort === column.key ? '↑' : sort === '-' + column.key ? '↓' : ''}
@@ -105,10 +109,10 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
           </tr>;
         })}</tbody>
       </table>
-      {!rows.length && <DataState tone={loading ? 'loading' : 'empty'}>{loading ? 'Загрузка…' : empty}</DataState>}
+      {!rows.length && !error && <DataState tone={loading ? 'loading' : 'empty'}>{loading ? 'Загрузка…' : empty}</DataState>}
     </div>
     <div className="registry-footer">
-      <span>{rows.length ? current * size + 1 : 0}–{Math.min((current + 1) * size, rows.length)} из {rows.length}</span>
+      <span>{rows.length ? current * size + 1 : 0}–{Math.min((current + 1) * size, rows.length)} из {rows.length}{more ? '+' : ''}</span>
       <Select aria-label="Строк на странице" value={size} onChange={event => { setSize(Number(event.target.value)); go(0); }}>
         {[10, 25, 50, 100].map(value => <option value={value} key={value}>{value} на странице</option>)}
       </Select>

@@ -55,7 +55,7 @@
 .zone-preview-placeholder { display: grid; place-items: center; background: var(--surface-muted, var(--panel)); }
 .zone-preview-map .zone-preview-placeholder { position: absolute; inset: 0; }
 .zone-schematic { height: 80%; width: 80%; }
-.zone-schematic polygon { fill: #11a66b60; stroke: var(--link); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.zone-schematic path { fill: #11a66b60; stroke: var(--link); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
 .zone-create-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
 .zone-create-tabs button {

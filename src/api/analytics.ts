@@ -1,4 +1,4 @@
-import { buildQuery, request } from './http';
+import { buildQuery, request, requestBinary, requestBlob } from './http';
 
 export type AnalyticsGranularity = '5m' | '15m' | '1h' | '1d';
 
@@ -235,11 +235,18 @@ export type AnalyticsDetectorHealthItem = {
 };
 
 export type DetectionRunList = {
+  next_cursor?: string | null;
+  has_more?: boolean;
   items: DetectionRunListItem[];
   total?: number;
 };
 
 export type DetectionRunListItem = {
+  canonical_detection_run_id?: number | string;
+  model_version?: string | null;
+  has_raw_snapshot?: boolean;
+  has_annotated_snapshot?: boolean;
+  has_labels?: boolean;
   detection_run_id: number | string;
   camera_id: number;
   zone_id?: number | string | null;
@@ -257,6 +264,8 @@ export type DetectionRunListItem = {
   confidence_avg?: number | null;
   confidence?: number | null;
   has_feedback?: boolean | null;
+  my_rating?: DetectionFeedbackRating | null;
+  observed_at?: string | null;
 };
 
 export type DetectionRunDetail = DetectionRunListItem & {
@@ -379,7 +388,36 @@ function legacySeriesQuery(query: LegacySeriesQuery = {}, view: 'series') {
   });
 }
 
+export type DetectionRegistryFilters = Pick<AnalyticsQuery, 'camera_id' | 'zone_id' | 'partner_id' | 'from' | 'to' | 'status'> & {
+  model_version?: string;
+  confidence_min?: number;
+  confidence_max?: number;
+  rating?: string;
+  my_rating?: string;
+  has_labels?: boolean;
+  has_raw_snapshot?: boolean;
+  cursor?: string;
+  sort?: 'asc' | 'desc';
+};
+
 export const analyticsApi = {
+  async detectionRegistry(filters: DetectionRegistryFilters, signal?: AbortSignal) {
+    return request<DetectionRunList>('GET', `/admin/analytics/detections${buildQuery({ ...filters, limit: 50 })}`, undefined, signal);
+  },
+  async myDetectionFeedback(id: string, signal?: AbortSignal) {
+    return request<DetectionFeedback>('GET', `/admin/analytics/detections/${encodeURIComponent(id)}/my-feedback`, undefined, signal);
+  },
+  async saveMyDetectionFeedback(id: string, data: DetectionFeedbackRequest) {
+    return request<DetectionFeedback>('PUT', `/admin/analytics/detections/${encodeURIComponent(id)}/my-feedback`, data);
+  },
+  async detectionArtifact(id: string, variant: 'raw' | 'annotated' | 'labels', signal?: AbortSignal) {
+    const path = `/admin/analytics/detections/${encodeURIComponent(id)}`;
+    return requestBlob(variant === 'labels' ? path + '/labels' : path + '/snapshot?variant=' + variant, signal);
+  },
+  async detectionArtifactResponse(id: string, variant: 'raw' | 'annotated' | 'labels', signal?: AbortSignal) {
+    const path = `/admin/analytics/detections/${encodeURIComponent(id)}`;
+    return requestBinary(variant === 'labels' ? path + '/labels' : path + '/snapshot?variant=' + variant, signal);
+  },
   async legacyOccupancySeries(query?: LegacySeriesQuery) {
     return request<LegacyOccupancySeriesPoint[]>('GET', `/occupancy${legacySeriesQuery(query, 'series')}`);
   },
@@ -436,11 +474,11 @@ export const analyticsApi = {
     return request<DetectionFeedback>('POST', `/admin/analytics/detections/${encodeURIComponent(detectionRunId)}/feedback`, data);
   },
 
-  async detectionFeedback(detectionRunId: number | string) {
-    return request<DetectionFeedbackList>('GET', `/admin/analytics/detections/${encodeURIComponent(detectionRunId)}/feedback`);
+  async detectionFeedback(detectionRunId: number | string, signal?: AbortSignal) {
+    return request<DetectionFeedbackList>('GET', `/admin/analytics/detections/${encodeURIComponent(detectionRunId)}/feedback`, undefined, signal);
   },
 
-  async detectionFeedbackDetail(detectionRunId: number | string, feedbackId: number | string) {
-    return request<DetectionFeedback>('GET', `/admin/analytics/detections/${encodeURIComponent(detectionRunId)}/feedback/${encodeURIComponent(feedbackId)}`);
+  async detectionFeedbackDetail(detectionRunId: number | string, feedbackId: number | string, signal?: AbortSignal) {
+    return request<DetectionFeedback>('GET', `/admin/analytics/detections/${encodeURIComponent(detectionRunId)}/feedback/${encodeURIComponent(feedbackId)}`, undefined, signal);
   }
 };

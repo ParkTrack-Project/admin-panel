@@ -10,8 +10,8 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { isZoneQuad } from '@/geometry/zoneGeometry';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import { yandexPoint } from '@/maps/yandex';
-import { confirmPendingChanges, usePendingChanges } from '@/router/pendingChanges';
-import { navigate, routeHref } from '@/router/routes';
+import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
+import { routeHref } from '@/router/routes';
 import { parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone, type PxPoint } from '@/types';
 
 const tabs = ['Контур на кадре', 'Свойства', 'Геометрия на карте'] as const;
@@ -147,7 +147,7 @@ export default function ZoneCreatePage() {
         points
       });
       success(`Зона #${saved.zone_id} создана.`);
-      window.location.hash = routeHref('zones', { zoneId: String(saved.zone_id) });
+      setConfirmedHash(routeHref('zones', { zoneId: String(saved.zone_id) }));
     } catch (err) {
       const status = err instanceof ApiRequestError ? err.status : undefined;
       if (status === 403) setError('Недостаточно прав для создания зоны.');
@@ -270,7 +270,7 @@ export default function ZoneCreatePage() {
       <div className="zone-create-footer">
         {(!hasImage || !hasProperties || !hasMap) && <span className="small">Для сохранения заполните свойства и оба контура.</span>}
         <Button variant="ghost" disabled={saving} onClick={async () => {
-          if (await confirmPendingChanges()) navigate('zones');
+          if (await confirmPendingChanges()) setConfirmedHash(routeHref('zones'));
         }}>Отмена</Button>
         <Button disabled={saving || !hasImage || !hasProperties || !hasMap} onClick={() => void saveZone()}>{saving ? 'Сохранение…' : 'Сохранить'}</Button>
       </div>

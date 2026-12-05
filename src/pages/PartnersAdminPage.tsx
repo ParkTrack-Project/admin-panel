@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSessionStore } from '@/auth/sessionStore';
+import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
 import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type PartnerMemberResponse, type PartnerResponse, type UserProfileResponse } from '@/api/client';
 import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
@@ -109,12 +109,10 @@ const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 
 
 export default function PartnersAdminPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
+  const sessionUser = useSessionStore(state => state.user);
+  const isAdmin = useSessionStore(state => state.isAdmin());
   const canViewUsers = useSessionStore(state => state.hasPermission('admin.users.view'));
   const canManagePartners = useSessionStore(state => state.hasPermission('admin.partners.manage'));
-  const canViewMembers = useSessionStore(state => state.hasPermission('partner_members.view'));
-  const canInviteMembers = useSessionStore(state => state.hasPermission('partner_members.invite'));
-  const canUpdateMembers = useSessionStore(state => state.hasPermission('partner_members.update'));
-  const canDisableMembers = useSessionStore(state => state.hasPermission('partner_members.disable'));
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
   const [query, setQuery] = useRegistryPreference<string>('partners', 'search', '');
@@ -125,6 +123,12 @@ export default function PartnersAdminPage() {
   const [error, setError] = useState<string | undefined>();
   const [partners, setPartners] = useState<AdminPartner[]>([]);
   const [selectedPartnerId, setSelectedPartnerId] = useState<number | undefined>(currentPartnerId);
+  const memberTarget = useRef(selectedPartnerId);
+  memberTarget.current = selectedPartnerId;
+  const canViewMembers = (isAdmin || currentPartnerId === selectedPartnerId)
+    && hasPartnerMemberGrant(sessionUser, selectedPartnerId, 'partner_members.view');
+  // Scoped membership writes depend on target-organization enforcement in the API.
+  const canManageMembers = isAdmin && selectedPartnerId !== undefined;
   const [selectedPartner, setSelectedPartner] = useState<AdminPartner | undefined>();
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | undefined>();
@@ -143,7 +147,9 @@ export default function PartnersAdminPage() {
   });
   const [bulkLoading, setBulkLoading] = useState(false);
   const [selectedPartnerIds, setSelectedPartnerIds] = useState<Set<number>>(() => new Set());
-  const [members, setMembers] = useState<PartnerMemberResponse[]>([]);
+  const [memberRows, setMembers] = useState<PartnerMemberResponse[]>([]);
+  const [membersFor, setMembersFor] = useState<number>();
+  const members = canViewMembers && membersFor === selectedPartnerId ? memberRows : [];
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | undefined>();
   const [selectedMemberUserId, setSelectedMemberUserId] = useState<number | undefined>();
@@ -288,9 +294,12 @@ export default function PartnersAdminPage() {
     let cancelled = false;
 
     async function loadMembers() {
+      setMembersFor(undefined);
+      setSelectedMemberUserId(undefined);
+      setMemberEditor(null);
       if (!selectedPartnerId || !canViewMembers) {
         setMembers([]);
-        setSelectedMemberUserId(undefined);
+        setMembersLoading(false);
         return;
       }
 
@@ -300,6 +309,7 @@ export default function PartnersAdminPage() {
         const items = await readRegistry(offset => api.partners.listMembers(selectedPartnerId, { top: 100, offset }));
         if (cancelled) return;
         setMembers(items);
+        setMembersFor(selectedPartnerId);
         setSelectedMemberUserId(current => (
           current && items.some(member => member.user_id === current)
             ? current
@@ -516,7 +526,7 @@ export default function PartnersAdminPage() {
 
   async function onInviteMember() {
     if (inviteLoading) return;
-    if (!selectedPartnerId) return;
+    if (!selectedPartnerId || !canManageMembers) return;
 
     const userId = parseInt(inviteForm.userId, 10);
     if (!Number.isFinite(userId) || userId < 1) {
@@ -534,6 +544,8 @@ export default function PartnersAdminPage() {
         write_scope: inviteForm.writeScope,
         delete_scope: inviteForm.deleteScope
       });
+      notifySuccess('Сотрудник добавлен в организацию.');
+      if (memberTarget.current !== selectedPartnerId) return;
       setInviteForm({
         userId: '',
         userRole: 'partner_viewer',
@@ -541,12 +553,13 @@ export default function PartnersAdminPage() {
         writeScope: 'own',
         deleteScope: 'own'
       });
-      notifySuccess('Сотрудник добавлен в организацию.');
       const items = await readRegistry(offset => api.partners.listMembers(selectedPartnerId, { top: 100, offset }));
+      if (memberTarget.current !== selectedPartnerId) return;
       setMembers(items);
+      setMembersFor(selectedPartnerId);
       setSelectedMemberUserId(items.at(-1)?.user_id);
     } catch (err: any) {
-      setInviteError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setInviteError(String(err?.message || err));
     } finally {
       setInviteLoading(false);
     }
@@ -554,7 +567,7 @@ export default function PartnersAdminPage() {
 
   async function onSaveMember() {
     if (memberSaveLoading) return;
-    if (!selectedPartnerId || !selectedMember || !memberEditor) return;
+    if (!selectedPartnerId || !selectedMember || !memberEditor || !canManageMembers) return;
 
     setMemberSaveLoading(true);
     setMemberSaveError(undefined);
@@ -565,18 +578,19 @@ export default function PartnersAdminPage() {
         write_scope: memberEditor.writeScope,
         delete_scope: memberEditor.deleteScope
       });
+      notifySuccess('Доступ сотрудника обновлён.');
+      if (memberTarget.current !== selectedPartnerId) return;
       setMembers(prev => prev.map(member => member.user_id === updated.user_id ? updated : member));
       setMemberEditor(memberToEditor(updated));
-      notifySuccess('Доступ сотрудника обновлён.');
     } catch (err: any) {
-      setMemberSaveError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setMemberSaveError(String(err?.message || err));
     } finally {
       setMemberSaveLoading(false);
     }
   }
 
   async function onRemoveMember() {
-    if (!selectedPartnerId || !selectedMember) return;
+    if (!selectedPartnerId || !selectedMember || !canManageMembers) return;
 
     const confirmed = await confirmAction({
       title: 'Удалить сотрудника из организации?',
@@ -586,16 +600,16 @@ export default function PartnersAdminPage() {
       tone: 'danger'
     });
 
-    if (!confirmed) return;
+    if (!confirmed || memberTarget.current !== selectedPartnerId) return;
 
     try {
       await api.partners.removeMember(selectedPartnerId, selectedMember.user_id);
       notifySuccess('Сотрудник отключён от организации.');
-      const next = members.filter(member => member.user_id !== selectedMember.user_id);
-      setMembers(next);
-      setSelectedMemberUserId(next[0]?.user_id);
+      if (memberTarget.current !== selectedPartnerId) return;
+      setMembers(current => current.filter(member => member.user_id !== selectedMember.user_id));
+      setSelectedMemberUserId(undefined);
     } catch (err: any) {
-      setMemberSaveError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setMemberSaveError(String(err?.message || err));
     }
   }
 
@@ -847,7 +861,7 @@ export default function PartnersAdminPage() {
                   <div className="profile-form-grid">
                     <Field label="Роль в организации">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.userRole}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -859,7 +873,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на чтение">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.readScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -871,7 +885,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на изменение">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.writeScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -883,7 +897,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на удаление">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.deleteScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -902,14 +916,14 @@ export default function PartnersAdminPage() {
                         setMemberSaveError(undefined);
                         setMemberEditor(memberToEditor(selectedMember));
                       }}
-                      disabled={memberSaveLoading || !hasMemberChanges || !canUpdateMembers}
+                      disabled={memberSaveLoading || !hasMemberChanges || !canManageMembers}
                     >
                       Сбросить
                     </Button>
-                    <Button onClick={onSaveMember} disabled={memberSaveLoading || !hasMemberChanges || !canUpdateMembers}>
+                    <Button onClick={onSaveMember} disabled={memberSaveLoading || !hasMemberChanges || !canManageMembers}>
                       {memberSaveLoading ? 'Сохранение...' : 'Сохранить доступ'}
                     </Button>
-                    <Button variant="danger" onClick={onRemoveMember} disabled={memberSaveLoading || !canDisableMembers}>
+                    <Button variant="danger" onClick={onRemoveMember} disabled={memberSaveLoading || !canManageMembers}>
                       Отключить сотрудника
                     </Button>
                   </div>
@@ -918,13 +932,13 @@ export default function PartnersAdminPage() {
 
               <div className="section-panel profile-form-panel" style={{ padding: 12 }}>
                 <h2>Добавить сотрудника</h2>
-                {!canInviteMembers && <div className="notice warning">Недостаточно прав для добавления сотрудников.</div>}
-                {canInviteMembers && !canViewUsers && <div className="notice warning">Нет доступа к списку пользователей, поэтому выбрать сотрудника нельзя.</div>}
+                {!canManageMembers && <div className="notice warning">Недостаточно прав для добавления сотрудников.</div>}
+                {canManageMembers && !canViewUsers && <div className="notice warning">Нет доступа к списку пользователей, поэтому выбрать сотрудника нельзя.</div>}
                 <div className="profile-form-grid">
                   <Field label="Пользователь">
                     <Select
                       value={inviteForm.userId}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => {
                         setInviteError(undefined);
                         setInviteForm(prev => ({ ...prev, userId: e.target.value }));
@@ -941,7 +955,7 @@ export default function PartnersAdminPage() {
                   <Field label="Роль в организации">
                     <Select
                       value={inviteForm.userRole}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, userRole: e.target.value }))}
                     >
                       {memberRoleOptions.map(role => <option key={role} value={role}>{formatPartnerRole(role)}</option>)}
@@ -950,7 +964,7 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на чтение">
                     <Select
                       value={inviteForm.readScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, readScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
@@ -959,7 +973,7 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на изменение">
                     <Select
                       value={inviteForm.writeScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, writeScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
@@ -968,7 +982,7 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на удаление">
                     <Select
                       value={inviteForm.deleteScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, deleteScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
@@ -977,7 +991,7 @@ export default function PartnersAdminPage() {
                 </div>
                 {inviteError && <div className="notice error">{inviteError}</div>}
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
-                  <Button onClick={onInviteMember} disabled={inviteLoading || !canInviteMembers || !canViewUsers}>
+                  <Button onClick={onInviteMember} disabled={inviteLoading || !canManageMembers || !canViewUsers}>
                     {inviteLoading ? 'Добавление...' : 'Добавить сотрудника'}
                   </Button>
                 </div>

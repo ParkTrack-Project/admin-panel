@@ -25,11 +25,15 @@ export function Field({ label, children, htmlFor, error }: {
   error?: string;
 }) {
   const errorId = useId();
-  const input = error && isValidElement<{ 'aria-invalid'?: boolean; 'aria-describedby'?: string }>(children)
-    ? cloneElement(children, { 'aria-invalid': true, 'aria-describedby': errorId }) : children;
+  const control = isValidElement<{ id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }>(children) ? children : undefined;
+  const labelable = control && ([Input, Select, Textarea, 'input', 'textarea', 'select'].some(type => type === control.type));
+  const controlId = htmlFor ?? (labelable ? control?.props.id ?? `${errorId}-input` : undefined);
+  const input = control && (controlId && labelable || error)
+    ? cloneElement(control, { ...(controlId && labelable ? { id: controlId } : {}),
+      ...(error ? { 'aria-invalid': true, 'aria-describedby': [control.props['aria-describedby'], errorId].filter(Boolean).join(' ') } : {}) }) : children;
   return (
     <div className="col">
-      {htmlFor ? <label className="small" htmlFor={htmlFor}>{label}</label> : <div className="small">{label}</div>}
+      {controlId ? <label className="small" htmlFor={controlId}>{label}</label> : <div className="small">{label}</div>}
       {input}
       {error && <span className="small admin-field-error" id={errorId}>{error}</span>}
     </div>

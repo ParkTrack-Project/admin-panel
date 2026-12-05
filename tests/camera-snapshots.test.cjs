@@ -23,6 +23,10 @@ function setup(items = [{ detection_run_id: 42 }], detail = {}) {
           calls.push(['detail', id]);
           if (detail instanceof Error) throw detail;
           return { detection_run_id: 42, started_at: '2026-10-19T10:00:00Z', ...detail };
+        },
+        detectionArtifact: async (id, variant) => {
+          calls.push(['protected', id, variant]);
+          return { blob: 'protected-blob', headers: new Map() };
         }
       }
     } : {
@@ -56,6 +60,14 @@ for (const [mode, field, variant] of [
 test('annotated does not fall back to raw', async () => {
   const { api } = setup(undefined, { raw_snapshot_url: 'https://s3.example/raw', annotated_snapshot_url: null });
   await assert.rejects(api.getSnapshot(7, 'annotated'), /нет размеченного снимка/);
+});
+
+test('canonical detections load protected snapshots as object URLs rather than unauthenticated image links', async () => {
+  const { api, calls } = setup(undefined, { canonical_detection_run_id: 42, has_raw_snapshot: true,
+    raw_snapshot_url: '/api/v1/admin/analytics/detections/42/snapshot?variant=raw' });
+  const snapshot = await api.getSnapshot(7, 'detection');
+  assert.equal(snapshot.image_url, 'blob:live');
+  assert.deepEqual(calls, [['list', 7, 1], ['detail', 42], ['protected', '42', 'raw'], ['objectURL', 'protected-blob']]);
 });
 
 test('missing and blank raw URLs produce a useful error', async () => {
