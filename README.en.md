@@ -45,10 +45,10 @@ The application works with the `api-server` backend, uses role-based access cont
 - camera search beside the map by name and ID, synchronized map/list selection, and direct links to camera analytics;
 - preserved map zoom and center during metric refreshes; selecting another camera focuses its location;
 - dedicated analytics pages for zones, cameras, and detection runs;
-- sequential review of up to 100 recent camera detections from the past 7 days, with marks kept while the camera page is open;
-- separate ZIP downloads for annotated images and YOLO labels from marked detections;
-- recognition quality assessment and feedback review;
-- independent caching of the latest snapshot, last detection snapshot, and annotated snapshot until the page is refreshed;
+- cursor-paginated review of all available camera detections, with configurable time ranges;
+- comparison of 2–4 selected runs with synchronized zoom and pan;
+- personal feedback, quality registries, saved detection lists and background ZIP exports;
+- bounded snapshot caching within the current session and organization;
 - snapshot switching and refresh controls in fullscreen view.
 
 ### Users
@@ -262,6 +262,8 @@ Run TypeScript checks and build with Vite:
 npm run build
 ```
 
+Run `npm run lint` and `npm test` to check regressions. For a local synthetic API fixture, run `npm run smoke`, then open `http://127.0.0.1:5192/__smoke` (or add `?page=quality` / `?page=lists`). It never calls the Dev API.
+
 Preview the production build locally:
 
 ```bash
@@ -300,11 +302,11 @@ The interface supports three camera snapshot modes:
 - `Last detection`: the latest detection's `raw_snapshot_url`;
 - `Latest snapshot`: a fresh frame from the video stream.
 
-The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection ID; stored artifact URLs come only from `/admin/analytics/detections/{id}` and require `analytics.view`. Missing variants are not substituted. The live frame is requested through `/admin/cameras/{camera_id}/snapshot` and requires `admin.monitoring.view`. Each mode is cached independently until the page is refreshed, while refresh invalidates only the active variant.
+The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection ID; artifact availability comes from `/admin/analytics/detections/{id}`. Current API clients load images with authorization via `/admin/analytics/detections/{id}/snapshot?variant=raw|annotated` and labels via `/admin/analytics/detections/{id}/labels`. Missing variants are not substituted. Live frames use `/admin/cameras/{camera_id}/snapshot` and require `admin.monitoring.view`. The bounded cache is cleared when the session or organization changes; refresh invalidates the active variant.
 
-The detection page downloads `yolo_labels_url` as `detection-{id}-labels.txt`. Storage must allow CORS GET from the application origin; API credentials are never sent to S3. A missing URL disables the button, and HTTP/network errors appear next to it. Images use direct URLs without object URLs.
+Current API downloads preserve the original bytes and use protected endpoints. Published detector URLs remain a display fallback on HTTP 404, not on access denial. Compatibility with older APIs without canonical IDs uses published links without forwarding API credentials to storage.
 
-On the camera analytics page, use the review button in recent detections to browse them in order. Marks survive navigation between detections and the list while the camera page is open. Bulk downloads use detail API links to create separate ZIP files for annotated images and YOLO labels. Storage must allow CORS GET from the application origin for both artifact types. Each archive includes up to 64 MiB of source files and reports skipped files with their reasons.
+On the camera analytics page, start reviewing detections in order. Arrow keys navigate, and 1/2/3 select a rating. Marks can be used for comparisons and saved lists. Quick ZIP downloads of marked images/labels are limited to 64 MiB; saved list exports run in the API worker and create `images/`, `labels/` and `manifest.json` according to the selected options, even after the page is closed.
 
 Primary analytics endpoints:
 
