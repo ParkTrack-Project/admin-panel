@@ -24,6 +24,10 @@ let cfg: Config = { baseUrl: detectDefaultApiBase() };
 let unauthorizedHandler: (() => void) | undefined;
 let contextReads = new AbortController();
 
+export function contextReadSignal() {
+  return contextReads.signal;
+}
+
 export function abortContextReads() {
   contextReads.abort();
   contextReads = new AbortController();
@@ -238,7 +242,7 @@ export async function request<T>(method: HttpMethod, path: string, body?: any, s
   return data as T;
 }
 
-export async function requestBlob(path: string, readSignal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
+export async function requestBinary(path: string, readSignal?: AbortSignal): Promise<Response> {
   const signal = readSignal ? AbortSignal.any([readSignal, contextReads.signal]) : contextReads.signal;
   const url = `${cfg.baseUrl}${path}`;
   const headers: Record<string, string> = {};
@@ -280,6 +284,12 @@ export async function requestBlob(path: string, readSignal?: AbortSignal): Promi
     throw new ApiRequestError(errorMessage, res.status, data);
   }
 
+  return res;
+}
+
+export async function requestBlob(path: string, readSignal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
+  const signal = readSignal ? AbortSignal.any([readSignal, contextReads.signal]) : contextReads.signal;
+  const res = await requestBinary(path, signal);
   const blob = await res.blob();
   signal.throwIfAborted();
   return {

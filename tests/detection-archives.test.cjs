@@ -9,14 +9,28 @@ const source = ts.transpileModule(readFileSync(`${__dirname}/../src/api/detectio
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText;
 
-function setup(detection, fetch) {
+function setup(detection, fetch, detectionArtifactResponse) {
   const exports = {};
   vm.runInNewContext(source, {
     exports, URL, Blob, fetch,
-    require: name => name === './analytics' ? { analyticsApi: { detection } } : require(name)
+    require: name => name === './analytics' ? { analyticsApi: { detection, detectionArtifactResponse } } : require(name)
   });
   return exports.buildDetectionArchive;
 }
+
+test('modern batch downloads use canonical protected endpoints without contacting storage URLs', async () => {
+  const calls = [];
+  const bytes = new TextEncoder().encode('0 0.5 0.5 0.2 0.2\r\n');
+  const build = setup(async id => detection(id, { canonical_detection_run_id: id, has_labels: true, yolo_labels_url: 'https://storage.example/file.txt' }),
+    () => { throw new Error('Public storage URL should not be fetched'); }, async (id, kind) => {
+      calls.push([id, kind]); return new Response(bytes, { headers: { 'content-type': 'text/plain' } });
+    });
+  const result = await build({ cameraId: 8, detections: [detection(12)], kind: 'labels' });
+  assert.deepEqual(calls, [['12', 'labels']]);
+  assert.equal(result.includedCount, 1);
+  const extracted = unzipSync(new Uint8Array(await result.archive.blob.arrayBuffer()));
+  assert.deepEqual(Object.values(extracted)[0], bytes);
+});
 
 function detection(id, properties = {}) {
   return { detection_run_id: id, camera_id: 8, ...properties };

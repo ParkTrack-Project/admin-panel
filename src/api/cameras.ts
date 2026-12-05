@@ -102,7 +102,21 @@ async function getStoredCameraSnapshot(
   const detection = await analyticsApi.detection(latestDetection.detection_run_id, signal);
   const annotatedUrl = detection.annotated_snapshot_url?.trim();
   const rawUrl = detection.raw_snapshot_url?.trim();
-  const imageUrl = mode === 'annotated' ? annotatedUrl : rawUrl;
+  let imageUrl = mode === 'annotated' ? annotatedUrl : rawUrl;
+  const variant = mode === 'annotated' ? 'annotated' : 'raw';
+  const available = variant === 'annotated' ? detection.has_annotated_snapshot : detection.has_raw_snapshot;
+  if (detection.canonical_detection_run_id != null && (available ?? Boolean(imageUrl))) {
+    try {
+      const { blob } = await analyticsApi.detectionArtifact(String(detection.canonical_detection_run_id), variant, signal);
+      signal?.throwIfAborted();
+      imageUrl = URL.createObjectURL(blob);
+    } catch (error) {
+      // Published detector links are still supported for display when the detector
+      // has not supplied storage metadata for the protected artifact endpoint.
+      if (!(error instanceof ApiRequestError) || error.status !== 404 || !imageUrl?.startsWith('https://')
+        || /\/admin\/analytics\/detections\/[^/]+\/snapshot(?:\?|$)/.test(imageUrl)) throw error;
+    }
+  } else if (detection.canonical_detection_run_id != null && available === false) imageUrl = undefined;
 
   if (!imageUrl) {
     const message = mode === 'annotated'
@@ -114,7 +128,7 @@ async function getStoredCameraSnapshot(
   return {
     image_url: imageUrl,
     captured_at: detection.started_at || detection.finished_at || undefined,
-    variant: mode === 'annotated' ? 'annotated' : 'raw',
+    variant,
     detection_run_id: detection.detection_run_id
   };
 }
