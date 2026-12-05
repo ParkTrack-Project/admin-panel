@@ -4,6 +4,7 @@ import { useSessionStore } from '@/auth/sessionStore';
 import { Button, DataState, Input, Select, Textarea } from '@/components/UiKit';
 import { collectionError, useCursorRows } from '@/components/useCursorRows';
 import DetectionResultReview, { canonicalId } from '@/components/DetectionResultReview';
+import DetectionExports from '@/components/DetectionExports';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { routeHref } from '@/router/routes';
 
@@ -127,6 +128,7 @@ function ListDetails({ id }: { id: number }) {
         </tr>)}</tbody>
       </table></div>}
     <CursorStatus state={items} empty={camera ? 'В списке нет распознаваний с этой камеры.' : 'Нет доступных распознаваний.'} />
+    <DetectionExports listId={id} itemCount={record.items_count} />
   </section>;
 }
 
