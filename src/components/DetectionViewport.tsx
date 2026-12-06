@@ -3,6 +3,7 @@ import { analyticsApi, type DetectionRunDetail } from '@/api/analytics';
 import { ApiRequestError } from '@/api/http';
 import { acquireDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
 import { Button } from './UiKit';
+import { UiIcon } from './UiIcon';
 
 const variants = [['raw', 'Исходный кадр'], ['annotated', 'Кадр с разметкой'], ['labels', 'Метки YOLO']] as const;
 
@@ -15,7 +16,7 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
   useEffect(() => () => downloadRequest.current?.abort(), [detail.detection_run_id]);
   const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id);
 
-  async function download(kind: typeof variants[number][0]) {
+  async function download(kind: typeof variants[number][0] | 'zip') {
     if (downloadingRef.current) return;
     const controller = new AbortController();
     downloadRequest.current = controller;
@@ -23,14 +24,31 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
     setDownloading(true);
     setError(undefined);
     try {
-      const { blob, headers } = await analyticsApi.detectionArtifact(id, kind, controller.signal);
+      let blob: Blob, filename: string;
+      if (kind === 'zip') {
+        const files: Record<string, Uint8Array> = {};
+        let size = 0;
+        for (const [part] of variants) {
+          const response = await analyticsApi.detectionArtifact(id, part, controller.signal);
+          size += response.blob.size;
+          if (size > 64 * 1024 * 1024) throw new Error('Архив превышает 64 МиБ.');
+          const ext = part === 'labels' ? 'txt' : response.blob.type === 'image/png' ? 'png' : response.blob.type === 'image/webp' ? 'webp' : 'jpg';
+          files[`${part}.${ext}`] = new Uint8Array(await response.blob.arrayBuffer());
+        }
+        const { zipSync } = await import('fflate');
+        blob = new Blob([zipSync(files)], { type: 'application/zip' });
+        filename = `detection-${id}.zip`;
+      } else {
+        const response = await analyticsApi.detectionArtifact(id, kind, controller.signal);
+        blob = response.blob;
+        const extension = ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' } as Record<string, string>)[blob.type] ?? 'jpg';
+        filename = response.headers.get('content-disposition')?.match(/filename="([^"/\\]+)"/i)?.[1] ?? `detection-${id}-${kind}.${kind === 'labels' ? 'txt' : extension}`;
+      }
       controller.signal.throwIfAborted();
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = href;
-      const filename = headers.get('content-disposition')?.match(/filename="([^"/\\]+)"/i)?.[1];
-      const extension = ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' } as Record<string, string>)[blob.type] ?? 'jpg';
-      anchor.download = filename ?? `detection-${id}-${kind}.${kind === 'labels' ? 'txt' : extension}`;
+      anchor.download = filename;
       document.body.appendChild(anchor);
       try { anchor.click(); } finally { anchor.remove(); }
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
@@ -50,25 +68,28 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
     <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ detail, variant: kind as PreviewVariant, title }))}
       controls={<Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>} />
     <div className="analytics-review-controls">
-      {variants.map(([kind, title]) => <Button variant="outline" key={kind} disabled={!available[kind] || downloading}
-        onClick={() => void download(kind)}>{available[kind] ? `Скачать · ${title}` : `Недоступно · ${title}`}</Button>)}
+      <details className="artifact-menu"><summary className="button icon-button" title="Скачать артефакты" aria-label="Скачать артефакты"><UiIcon name="download" /></summary>
+        <div className="artifact-menu-items">
+          {variants.map(([kind, title]) => <Button type="button" variant="ghost" key={kind} disabled={!available[kind] || downloading} onClick={() => void download(kind)}>{title}</Button>)}
+          <Button variant="ghost" disabled={downloading || !Object.values(available).every(Boolean)} onClick={() => void download('zip')}>Все три файла (ZIP)</Button>
+        </div>
+      </details>{downloading && <small role="status">Скачивание…</small>}
     </div>
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-export function DetectionRunComparison({ runs, onClose }: { runs: DetectionRunDetail[]; onClose: () => void }) {
-  const [variant, setVariant] = useState<PreviewVariant>('raw');
+export function DetectionRunComparison({ runs, onClose, onRemove }: { runs: DetectionRunDetail[]; onClose: () => void; onRemove: (id: string) => void }) {
+  const [variantsById, setVariantsById] = useState<Record<string, PreviewVariant>>({});
   return <section className="section-panel page-stack" aria-label="Сравнение распознаваний">
     <h3>Сравнение распознаваний</h3>
-    <ImagePanes frames={runs.map(detail => ({ detail, variant, title: `#${detail.canonical_detection_run_id ?? detail.detection_run_id} · Камера #${detail.camera_id}` }))}
-      controls={<><Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariant('raw')}>Исходные</Button>
-        <Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariant('annotated')}>С разметкой</Button>
-        <Button variant="outline" onClick={onClose}>Закрыть сравнение</Button></>} />
+    <ImagePanes frames={runs.map(detail => { const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id); const variant = variantsById[id] ?? 'raw'; return { detail, variant, title: `#${id} · Камера #${detail.camera_id}`,
+      actions: <><Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'raw' }))}>Исходный</Button><Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'annotated' }))}>С разметкой</Button><Button className="icon-button" variant="ghost" title="Убрать из выбранных" aria-label={`Убрать #${id} из выбранных`} onClick={() => onRemove(id)}><UiIcon name="x" /></Button></> }; })}
+      controls={<Button variant="outline" onClick={onClose}>Закрыть сравнение</Button>} />
   </section>;
 }
 
-function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail; variant: PreviewVariant; title: string }[]; controls: ReactNode }) {
+function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail; variant: PreviewVariant; title: string; actions?: ReactNode }[]; controls: ReactNode }) {
   const [zoom, setZoom] = useState(1);
   const [error, setError] = useState<string>();
   const host = useRef<HTMLDivElement>(null);
@@ -105,10 +126,11 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
     </div>
     {error && <p role="alert">{error}</p>}
     <div className={frames.length > 1 ? 'analytics-image-compare' : undefined}>
-      {frames.map(({ detail, variant, title }) => {
+      {frames.map(({ detail, variant, title, actions }) => {
         const key = `${detail.canonical_detection_run_id ?? detail.detection_run_id}:${variant}`;
         return <section key={key} className="detection-image-pane">
           <h3>{title}</h3>
+          {actions && <div className="analytics-review-controls">{actions}</div>}
           <div className="detection-viewport-frame" ref={node => { if (node) panes.current.set(key, node); else panes.current.delete(key); }} tabIndex={0}
             data-zoomed={zoom > 1} aria-label={title} onScroll={event => syncScroll(event.currentTarget)}
             onPointerDown={event => {

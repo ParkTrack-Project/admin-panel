@@ -297,6 +297,8 @@ export type DetectionFeedback = {
   updated_at?: string | null;
   created_by_user_id?: number | null;
   created_by_email?: string | null;
+  created_by_name?: string | null;
+  is_read?: boolean | null;
   user_id?: number | null;
   user_email?: string | null;
   rating?: DetectionFeedbackRating | string | null;

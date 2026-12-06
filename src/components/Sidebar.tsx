@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -9,6 +9,7 @@ import { routeHref } from '@/router/routes';
 import { parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
 import { GeometryHistory, VertexFields } from './GeometryControls';
 import { Button, Field, Input, Select } from './UiKit';
+import { UiIcon } from './UiIcon';
 
 export default function Sidebar() {
   const state = useStore();
@@ -23,6 +24,7 @@ export default function Sidebar() {
   const canDraw = redrawZoneId === undefined || Number(redrawZoneId) < 0 ? canCreate : canUpdate;
   const feedback = useFeedbackStore.getState();
   const active = viewMode === 'labeler';
+  const [listCollapsed, setListCollapsed] = useState(false);
 
   useEffect(() => {
     if (cameraId && !useStore.getState().cameraMeta) void useStore.getState().loadCameraMeta(Number(cameraId));
@@ -84,13 +86,13 @@ export default function Sidebar() {
       }}>Карточка камеры</a>}
       {canUpdateCamera && <Button variant="ghost" onClick={() => state.setViewMode('cameraMapSelector')}>Камера на карте</Button>}
     </div>
+    {(zone || tool === 'drawZone') && <div className="labeler-tools">
     <div className="row geometry-controls" role="group" aria-label="Инструмент разметки">
-      <Button variant="outline" aria-pressed={tool === 'select'} onClick={selectTool}>Выбрать</Button>
-      <Button variant="outline" aria-pressed={tool === 'drawZone'} disabled={!canCreate || loading} onClick={() => state.addZone()}>Создать</Button>
-      <Button variant="outline" aria-pressed={tool === 'editZone'} disabled={!canEditZone || loading} onClick={editTool}>Редактировать</Button>
+      <Button variant="outline" title="Выбор зон и перемещение изображения" aria-pressed={tool === 'select'} onClick={selectTool}>Выбор зон</Button>
+      <Button variant="outline" title="Перемещение вершин выбранного контура" aria-pressed={tool === 'editZone'} disabled={!canEditZone || loading} onClick={editTool}>Изменить вершины</Button>
     </div>
     {(canCreate || canUpdate) && <GeometryHistory enabled={active} />}
-    <label><input type="checkbox" checked={state.hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>
+    {zone && <label><input type="checkbox" checked={state.hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>}
     <details><summary>Горячие клавиши</summary>
       <ul className="geometry-shortcuts"><li><kbd>N</kbd> Создать зону</li><li><kbd>E</kbd> Редактировать</li>
         <li><kbd>Esc</kbd> Выбор или отмена рисования</li><li><kbd>S</kbd> Сохранить</li><li><kbd>M</kbd> Открыть карту</li>
@@ -110,22 +112,30 @@ export default function Sidebar() {
           state.createZoneFromDraft();
         } else if (zone) state.updateZone(zone.id, { image_quad: zone.image_quad.map((value, i) => i === index ? point : value) as typeof zone.image_quad });
       }} />}
-    <div className="row geometry-controls"><h3>Зоны</h3><Button variant="ghost" disabled={loading} onClick={async () => {
+    </div>}
+    <section className="labeler-zone-list-panel">
+    <div className="row geometry-controls labeler-zone-heading"><h3>Парковочные зоны</h3><div className="row">
+      {canCreate && <Button type="button" variant="ghost" className="icon-button" aria-label="Новая зона" title="Новая зона" disabled={loading || !image} onClick={() => { setListCollapsed(false); state.addZone(); }}><UiIcon name="plus" /></Button>}
+      {zone && <Button type="button" variant="ghost" className="icon-button" aria-label={listCollapsed ? 'Развернуть список зон' : 'Свернуть список зон'} title={listCollapsed ? 'Развернуть список зон' : 'Свернуть список зон'} aria-expanded={!listCollapsed} onClick={() => setListCollapsed(value => !value)}><UiIcon name={listCollapsed ? 'chevron-down' : 'panel-left'} /></Button>}
+      <Button variant="ghost" className="icon-button" title="Обновить зоны" aria-label="Обновить зоны" disabled={loading} onClick={async () => {
       if (!await state.loadZones()) feedback.error(useStore.getState().error || 'Не удалось обновить список зон.');
-    }}>Обновить</Button></div>
-    <div className="list labeler-zones">
+    }}><UiIcon name="refresh" /></Button></div></div>
+    {(!listCollapsed || !zone) && <div className="list labeler-zones">
       {!zones.length && <p className="small" role="status">{loading ? 'Загрузка зон…' : state.error || 'У камеры пока нет зон.'}</p>}
-      {zones.map(item => {
+      {zones.map((item, index) => {
         const geometry = zoneGeometry(item);
-        return <button key={item.id} type="button" className={`item${item.id === activeZoneId ? ' active' : ''}`}
-          aria-pressed={item.id === activeZoneId} onClick={() => state.selectZone(item.id)}>
+        return <Fragment key={item.id}>{index > 0 && <hr />}
+          <button type="button" className={`item${item.id === activeZoneId ? ' active' : ''}`}
+          aria-pressed={item.id === activeZoneId} onClick={() => { state.selectZone(item.id); if (tool !== 'drawZone') state.setTool(Number(item.id) < 0 ? (canCreate ? 'editZone' : 'select') : (canUpdate ? 'editZone' : 'select')); }}>
           <strong>{Number(item.id) < 0 ? 'Новая зона' : `Зона #${item.id}`}</strong>
-          <span className="small">{geometry.frame ? 'Кадр ✓' : 'Нет контура на кадре'} · {geometry.map ? 'Карта ✓' : 'Нет контура на карте'}</span>
+          <span className="small">{item.capacity} мест{!geometry.frame || !geometry.map ? ' · требуется геометрия' : ''}</span>
           {zoneHasEdits(item, savedZones) && <span className="small">Черновик</span>}
-        </button>;
+        </button></Fragment>;
       })}
-    </div>
-    {zone && <>
+    </div>}
+    </section>
+    {zone && <section className="labeler-zone-detail">
+      <div className="row labeler-zone-heading"><h3>{Number(zone.id) < 0 ? 'Новая зона' : `Зона #${zone.id}`}</h3><Button type="button" variant="ghost" className="icon-button" title="Закрыть настройки зоны" aria-label="Закрыть настройки зоны" onClick={() => { state.selectZone(undefined); state.setTool('select'); useStore.setState({ hideOtherZones: false }); setListCollapsed(false); }}><UiIcon name="x" /></Button></div>
       <ZoneProperties key={zone.id} zone={zone} disabled={!canEditZone || loading} />
       {canEditZone && <div className="labeler-action-stack">
         {tool === 'editZone' && <Button variant="ghost" disabled={loading} onClick={() => state.addZone(zone.id)}>Нарисовать контур заново</Button>}
@@ -133,7 +143,7 @@ export default function Sidebar() {
         <Button disabled={loading} onClick={save}>Сохранить зону</Button>
       </div>}
       {(Number(zone.id) < 0 ? canCreate : canDelete) && <Button disabled={loading} variant="danger" onClick={remove}>Удалить зону</Button>}
-    </>}
+    </section>}
   </aside>;
 }
 

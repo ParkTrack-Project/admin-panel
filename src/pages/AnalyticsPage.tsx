@@ -2416,7 +2416,7 @@ function DetectionHistory({ cameraId, query, periodFilters, refreshKey }: {
             {legacy && selectedDetections.length > 0 && <Button variant="ghost" onClick={() => setSelectedIds(new Set())}>Снять все отметки</Button>}
           </div>
           <DetectionArchiveActions cameraId={cameraId} selected={selectedDetections} />
-          {!legacy && <DetectionSelectionActions runs={selectedDetections} onClear={() => setSelectedIds(new Set())} />}
+          {!legacy && <DetectionSelectionActions runs={selectedDetections} onClear={() => setSelectedIds(new Set())} onRemove={toggleSelection} />}
         </div>
       )}
       {history.error && (
@@ -2431,15 +2431,14 @@ function DetectionHistory({ cameraId, query, periodFilters, refreshKey }: {
             <Button variant="ghost" onClick={async () => { if (await confirmPendingChanges()) setReviewId(undefined); }}>К списку</Button>
             <div className="analytics-review-controls" role="group" aria-label="Перелистывание распознаваний">
               <Button variant="ghost" disabled={reviewIndex === 0} onClick={() => showDetection(reviewIndex - 1)}>← Предыдущее</Button>
-              <span className="small" role="status">{reviewIndex + 1} из {detections.length}</span>
+              <Select aria-label="Выбрать детекцию из истории" value={reviewId} onChange={event => void showDetection(detections.findIndex(item => String(item.detection_run_id) === event.target.value))}>
+                {detections.map(item => <option key={item.detection_run_id} value={String(item.detection_run_id)}>{formatDateTime(item.started_at)} · #{item.detection_run_id}</option>)}
+              </Select>
               <Button variant="ghost" disabled={reviewIndex + 1 === detections.length && !data?.next_cursor} onClick={() => showDetection(reviewIndex + 1)}>Следующее →</Button>
             </div>
             <Button variant="ghost" onClick={() => setAnalyticsRoute({ view: 'detection', detectionRunId: String(current.detection_run_id) })}>Детали и оценка</Button>
           </div>
-          <label className="analytics-review-check">
-            <input type="checkbox" checked={selectedIds.has(String(current.detection_run_id))} onChange={() => toggleSelection(String(current.detection_run_id))} />
-            Выбрать для сравнения и экспорта
-          </label>
+          <Button variant={selectedIds.has(String(current.detection_run_id)) ? 'primary' : 'outline'} aria-pressed={selectedIds.has(String(current.detection_run_id))} onClick={() => toggleSelection(String(current.detection_run_id))}>{selectedIds.has(String(current.detection_run_id)) ? 'Убрать из выбранных' : '+ В выбранные'}</Button>
           <DetectionReview key={String(current.detection_run_id)} cameraId={cameraId} item={current} variant={variant}
             onVariantChange={setVariant} legacy={legacy} cached={detailsCache.current.get(String(current.detection_run_id))}
             onFeedbackSaved={rating => setHistory(previous => ({ ...previous, data: previous.data && { ...previous.data,
@@ -3135,11 +3134,11 @@ function DetectionFeedbackForm({
           <option value="incorrect">Некорректно</option>
         </Select>
       </Field>
-      <Field label="Правильно занято" htmlFor={formId + '-occupied'}>
-        <Input id={formId + '-occupied'} type="number" min={0} max={2147483647} step={1} value={correctOccupied} onChange={event => setCorrectOccupied(event.target.value)} />
+      <Field label="Ожидается занято" htmlFor={formId + '-occupied'}>
+        <Input id={formId + '-occupied'} type="number" min={0} max={2147483647} step={1} placeholder="Количество мест" value={correctOccupied} onChange={event => setCorrectOccupied(event.target.value)} />
       </Field>
-      <Field label="Правильно свободно" htmlFor={formId + '-free'}>
-        <Input id={formId + '-free'} type="number" min={0} max={2147483647} step={1} value={correctFree} onChange={event => setCorrectFree(event.target.value)} />
+      <Field label="Ожидается свободно" htmlFor={formId + '-free'}>
+        <Input id={formId + '-free'} type="number" min={0} max={2147483647} step={1} placeholder="Количество мест" value={correctFree} onChange={event => setCorrectFree(event.target.value)} />
       </Field>
       <Field label="Тип ошибки" htmlFor={formId + '-error'}>
         <Select id={formId + '-error'} value={errorType} onChange={event => setErrorType(event.target.value as DetectionFeedbackErrorType | '')}>
@@ -3154,9 +3153,9 @@ function DetectionFeedbackForm({
         </Select>
       </Field>
       <Field label="Комментарий" htmlFor={formId + '-comment'}>
-        <textarea id={formId + '-comment'} className="input" maxLength={4000} value={comment} onChange={event => setComment(event.target.value)} rows={4} />
+        <textarea id={formId + '-comment'} className="input" maxLength={4000} placeholder="Опишите ошибку или оставьте комментарий" value={comment} onChange={event => setComment(event.target.value)} rows={4} />
       </Field>
-      {shortcuts && <small>1 — корректно, 2 — частично, 3 — некорректно. Стрелки ← → — переход между распознаваниями.</small>}
+      {shortcuts && <details><summary>Горячие клавиши</summary><small>1 — корректно, 2 — частично, 3 — некорректно. Стрелки ← → — переход между распознаваниями.</small></details>}
       {error && <div className="notice error" role="alert">{error}</div>}
       <Button type="submit" disabled={saving}>{saving ? 'Сохранение...' : 'Сохранить оценку'}</Button>
     </form>

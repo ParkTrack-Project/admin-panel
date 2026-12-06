@@ -11,6 +11,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { routeHref } from '@/router/routes';
 import { AdminRegistry, useRegistryPreference } from '@/components/AdminRegistry';
 import { camerasApi } from '@/api/cameras';
+import { UiIcon } from '@/components/UiIcon';
 
 export default function DetectionListsPage({ listId }: { listId?: number }) {
   return listId ? <ListDetails key={listId} id={listId} /> : <ListRegistry />;
@@ -19,16 +20,23 @@ export default function DetectionListsPage({ listId }: { listId?: number }) {
 function ListRegistry() {
   const [search, setSearch] = useRegistryPreference<string>('detection-lists', 'search', '');
   const [sort, setSort] = useRegistryPreference<string>('detection-lists', 'sort', 'desc');
+  const [creating, setCreating] = useState(false);
   const lists = useCursorRows(JSON.stringify([search, sort]), (cursor, signal) => collections.lists({ cursor, search: search.trim(), sort }, signal));
   return <section className="page-stack">
-    <h1>Мои списки</h1>
-    <ListForm onSave={collections.create} onSaved={item => setConfirmedHash(routeHref('detection-lists', { listId: String(item.list_id) }))} />
+    <div className="page-heading"><h1>Мои списки</h1><Button onClick={async () => {
+      if (!creating || await confirmPendingChanges()) setCreating(!creating);
+    }} aria-expanded={creating}><UiIcon name={creating ? 'x' : 'plus'} /> {creating ? 'Закрыть' : 'Новый список'}</Button></div>
+    {creating && <ListForm onSave={collections.create} onSaved={item => setConfirmedHash(routeHref('detection-lists', { listId: String(item.list_id) }))} />}
     <div className="analytics-filter-fields"><Input aria-label="Поиск списков" placeholder="Найти список" value={search} onChange={event => setSearch(event.target.value)} />
       <Select aria-label="Порядок списков" value={sort} onChange={event => setSort(event.target.value)}><option value="desc">Недавно обновлённые</option><option value="asc">Давно обновлённые</option></Select></div>
-    {lists.rows.map(item => <article className="section-panel" key={item.list_id}>
-      <a href={routeHref('detection-lists', { listId: String(item.list_id) })}>{item.name}</a>
-      <p>{item.items_count} распознаваний</p>{item.description && <p>{item.description}</p>}
-    </article>)}
+    <AdminRegistry<DetectionList> registry="detection-lists-table" label="Мои списки" rows={lists.rows} identify={row => row.list_id}
+      filterKey={JSON.stringify([search, sort])} loading={lists.loading} error={lists.error} more={lists.cursor ? lists.more : undefined}
+      empty={search ? 'Списки не найдены.' : 'У вас пока нет списков.'}
+      columns={[
+        { key: 'name', label: 'Название', value: row => <a href={routeHref('detection-lists', { listId: String(row.list_id) })}>{row.name}</a> },
+        { key: 'desc', label: 'Описание', value: row => row.description || '—' },
+        { key: 'count', label: 'Распознаваний', value: row => row.items_count }
+      ]} />
     <CursorStatus state={lists} empty={search ? 'Списки не найдены.' : 'У вас пока нет списков.'} />
   </section>;
 }
@@ -45,8 +53,7 @@ function ListForm({ record, onSave, onSaved }: {
   const pending = useRef(false);
   const [saved, setSaved] = useState({ name: record?.name ?? '', description: record?.description ?? '' });
   usePendingChanges(!saving && (name !== saved.name || description !== saved.description));
-  return <details><summary>{record ? 'Редактировать список' : 'Создать список'}</summary>
-    <form className="section-panel page-stack" onSubmit={async event => {
+  const form = <form className="section-panel page-stack" onSubmit={async event => {
       event.preventDefault();
       if (pending.current || !name.trim()) return;
       pending.current = true;
@@ -66,8 +73,8 @@ function ListForm({ record, onSave, onSaved }: {
       <Textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} aria-label="Описание" placeholder="Описание" />
       {error && <DataState tone="error">{error}</DataState>}
       <Button disabled={!name.trim() || saving}>{record ? 'Сохранить' : 'Создать'}</Button>
-    </form>
-  </details>;
+    </form>;
+  return record ? <details><summary>Редактировать список</summary>{form}</details> : form;
 }
 
 function ListDetails({ id }: { id: number }) {
@@ -148,7 +155,7 @@ function ListDetails({ id }: { id: number }) {
         <option value="observed_at:desc">Новые распознавания</option><option value="observed_at:asc">Старые распознавания</option>
       </Select>
     </div>
-    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} />
+    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle} />
     {active && runs.some(run => canonicalId(run) === active) ? <DetectionResultReview runs={runs} active={active} onChange={setActive}
       more={items.cursor ? items.more : undefined} loading={items.loading} error={items.error} selected={selected} onToggle={toggle}
       extra={<Button variant="danger" disabled={busy} onClick={() => void act('remove', Number(active))}>Удалить из списка</Button>} />
@@ -164,7 +171,7 @@ function ListDetails({ id }: { id: number }) {
           { key: 'observed', label: 'Время распознавания', value: row => collectionDate(row.detection.started_at) },
           { key: 'added', label: 'Добавлено', value: row => collectionDate(row.added_at) }
         ]} />}
-    {(active || items.error || items.cursor) && <CursorStatus state={items} empty={camera ? 'В списке нет распознаваний с этой камеры.' : 'Нет доступных распознаваний.'} />}
+    {(items.error || (!active && items.cursor)) && <CursorStatus state={items} empty={camera ? 'В списке нет распознаваний с этой камеры.' : 'Нет доступных распознаваний.'} />}
     <DetectionExports listId={id} itemCount={record.items_count} />
   </section>;
 }

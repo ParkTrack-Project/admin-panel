@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { api, Camera, CameraSnapshot, CreateCameraRequest } from '@/api/client';
-import { Button, Field, Input, Select, Textarea } from './UiKit';
+import { Button, Field, Input, Select } from './UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from './BulkActionBar';
 import { routeHref, routeQuery } from '@/router/routes';
 import { analyticsReturnHref } from '@/router/analyticsViewState';
@@ -20,6 +20,8 @@ import { useYandexMap } from '@/maps/useYandexMap';
 import { type CameraSnapshotMode } from '@/api/cameras';
 import { fetchCachedCameraSnapshot, invalidateCameraSnapshot } from '@/api/cameraSnapshotCache';
 import { useRegistryPreference } from './AdminRegistry';
+import CalibrationEditor from './CalibrationEditor';
+import { UiIcon } from './UiIcon';
 import {
   CAMERA_SNAPSHOT_MODE_CONTENT,
   CameraSnapshotModeSelector,
@@ -747,7 +749,7 @@ export default function CamerasPage() {
               {currentPartnerId !== undefined ? ` · организация #${currentPartnerId}` : ''}
             </p>
           </div>
-          {canCreateCamera && <Button onClick={() => setShowAddCamera(true)}>+ Добавить</Button>}
+          {canCreateCamera && <Button onClick={() => setShowAddCamera(true)}><UiIcon name="plus" /> Добавить камеру</Button>}
         </div>
 
         <div className="camera-mode-controls" role="group" aria-label="Вид реестра">
@@ -884,6 +886,7 @@ export default function CamerasPage() {
               ))}
             </div>
             <div className="camera-quick-links">
+              {canEditCamera && tab !== 'Настройки' && <Button type="button" variant="outline" onClick={() => void changeTab('Настройки')}>Редактировать камеру</Button>}
               {canViewZones && <Button type="button" variant="outline" onClick={() => openLabeler(selectedCamera)}>Открыть разметчик</Button>}
               {canViewAnalytics && <Button type="button" variant="ghost" onClick={() => void changeTab('Распознавания')}>Проверить распознавания</Button>}
             </div>
@@ -1000,21 +1003,6 @@ export default function CamerasPage() {
                     }}
                   />
                 </Field>
-                <details>
-                  <summary>Расширенные настройки</summary>
-                  <Field label="Калибровка (JSON)">
-                  <Textarea
-                    value={editor.calib}
-                    onChange={e => {
-                      setSaveState(prev => ({ loading: false, error: undefined }));
-                      setEditor(prev => prev ? ({ ...prev, calib: e.target.value }) : prev);
-                    }}
-                    placeholder='{"image_width": 1920, ...}'
-                    rows={7}
-                    style={{ fontFamily: 'monospace', fontSize: '12px' }}
-                  />
-                  </Field>
-                </details>
                 <Field label="Статус">
                   <label className="camera-status-toggle">
                     <input
@@ -1028,6 +1016,10 @@ export default function CamerasPage() {
                     <span className="small">Камера активна</span>
                   </label>
                 </Field>
+                <details>
+                  <summary>Расширенные настройки</summary>
+                  <CalibrationEditor value={editor.calib} onChange={calib => { setSaveState({ loading: false }); setEditor(prev => prev ? { ...prev, calib } : prev); }} />
+                </details>
               </div>
             )}
 
@@ -1313,16 +1305,7 @@ function AddCameraForm({
         <details><summary>Расширенные настройки</summary>
         <div className="row"><Field label="Ширина кадра"><Input aria-label="Ширина кадра" type="number" min={1} step={1} value={imageWidth} onChange={event => setImageWidth(event.target.value)} /></Field>
           <Field label="Высота кадра"><Input aria-label="Высота кадра" type="number" min={1} step={1} value={imageHeight} onChange={event => setImageHeight(event.target.value)} /></Field></div>
-        <Field label="Калибровка (JSON, опционально)">
-          <textarea
-            className="input"
-            aria-label="Калибровка" value={calib}
-            onChange={e => setCalib(e.target.value)}
-            placeholder='{"image_width": 1920, ...}'
-            rows={4}
-            style={{ fontFamily: 'monospace', fontSize: '12px' }}
-          />
-        </Field>
+        <CalibrationEditor value={calib} onChange={setCalib} />
         </details>
         <div className="row" style={{ marginTop: 12, gap: 8 }}>
           <Button type="submit" disabled={loading || sizeLoading || !title.trim() || !source.trim()}>

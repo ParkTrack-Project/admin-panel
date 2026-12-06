@@ -33,7 +33,9 @@ export const collections = {
   startExport: (id: number, body: ExportOptions) => request<ExportJob>('POST', lists + '/' + id + '/exports', body),
   exportStatus: (id: number, signal?: AbortSignal) => request<ExportJob>('GET', exportPath(id), undefined, signal),
   download: (id: number) => requestBinary(exportPath(id) + '/download'),
-  feedback: (params: Params, signal?: AbortSignal) => page<FeedbackRow>(root + '/feedback', params, signal)
+  feedback: (params: Params, signal?: AbortSignal) => page<FeedbackRow>(root + '/feedback', params, signal),
+  setFeedbackRead: (ids: number[], is_read: boolean) => request<{ updated_count: number }>('PATCH', root + '/feedback/read-status', { feedback_ids: ids, is_read }),
+  deleteFeedback: (ids: number[]) => request<{ updated_count: number }>('DELETE', root + '/feedback', { feedback_ids: ids })
 };
 
 export async function addDetectionListBatches(listId: number, runs: number[], signal?: AbortSignal) {

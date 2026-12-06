@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DetectionRegistryFilters } from '@/api/analytics';
 import { collections, type FeedbackRow } from '@/api/detectionCollections';
 import { readIncorrectFeedbackPage, uniqueFeedbackRuns } from '@/api/incorrectFeedback';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Input, Select } from '@/components/UiKit';
-import { useCursorRows } from '@/components/useCursorRows';
+import { collectionError, useCursorRows } from '@/components/useCursorRows';
 import DetectionResultReview, { canonicalId } from '@/components/DetectionResultReview';
 import DetectionSelectionActions from '@/components/DetectionSelectionActions';
 import { AdminRegistry } from '@/components/AdminRegistry';
 import { confirmPendingChanges } from '@/router/pendingChanges';
 import { collectionDate, CursorStatus, useDetectionCameraNames } from './DetectionListsPage';
+import { useFeedbackStore } from '@/feedback/feedbackStore';
+import { routeHref } from '@/router/routes';
+import { contextReadSignal } from '@/api/http';
 
 const ratingLabels: Record<string, string> = { correct: 'Верно', partially_correct: 'Частично верно', incorrect: 'Неверно' };
 const errorLabels: Record<string, string> = { false_positive_car: 'Ложное срабатывание', false_negative_car: 'Пропущен автомобиль',
@@ -27,7 +30,53 @@ export default function DetectionQualityPage() {
   </section>;
 }
 
-type QualityFilters = Omit<DetectionRegistryFilters, 'cursor'> & { user_id?: number; detection_run_id?: number; error_type?: string; include_history?: boolean };
+type QualityFilters = Omit<DetectionRegistryFilters, 'cursor'> & { user_id?: number; detection_run_id?: number; error_type?: string; include_history?: boolean; is_read?: boolean };
+
+function FeedbackAuthor({ row }: { row: FeedbackRow }) {
+  const self = useSessionStore(state => state.user?.user_id);
+  const name = row.created_by_name || row.created_by_email || (row.created_by_user_id ? `#${row.created_by_user_id}` : '—');
+  return row.created_by_user_id ? <a href={row.created_by_user_id === self ? routeHref('profile') : routeHref('users', { userId: String(row.created_by_user_id) })}>{name}</a> : <>{name}</>;
+}
+
+function useFeedbackActions(refresh: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const pending = useRef(false);
+  async function act(ids: number[], action: 'read' | 'unread' | 'delete') {
+    if (pending.current || !ids.length) return ids;
+    pending.current = true;
+    const signal = contextReadSignal();
+    setBusy(true); setError(undefined);
+    const failed: number[] = [];
+    try {
+      if (action === 'delete' && !await useFeedbackStore.getState().confirm({
+        title: 'Удалить выбранные оценки?', message: `Будет удалено оценок: ${ids.length}. Это действие нельзя отменить.`,
+        confirmLabel: 'Удалить', cancelLabel: 'Отмена', tone: 'danger'
+      })) return ids;
+      for (let offset = 0; offset < ids.length; offset += 1000) {
+        if (signal.aborted) return ids;
+        const batch = ids.slice(offset, offset + 1000);
+        try {
+          if (action === 'delete') await collections.deleteFeedback(batch);
+          else await collections.setFeedbackRead(batch, action === 'read');
+        } catch (err) { failed.push(...batch); setError(collectionError(err)); }
+      }
+      if (signal.aborted) return ids;
+      refresh();
+      if (!failed.length) useFeedbackStore.getState().success('Оценки обновлены.');
+      return failed;
+    } finally { pending.current = false; setBusy(false); }
+  }
+  return { act, busy, error };
+}
+
+function InboxActions({ ids, act, busy }: { ids: number[]; act: (action: 'read' | 'unread' | 'delete') => void; busy: boolean }) {
+  return <div className="row" style={{ flexWrap: 'wrap' }}>
+    <Button variant="outline" disabled={busy || !ids.length} onClick={() => act('read')}>Пометить прочитанным</Button>
+    <Button variant="outline" disabled={busy || !ids.length} onClick={() => act('unread')}>Пометить непрочитанным</Button>
+    <Button variant="danger" disabled={busy || !ids.length} onClick={() => act('delete')}>Удалить</Button>
+  </div>;
+}
 
 function QualityResults({ feedback }: { feedback: boolean }) {
   const partner = useSessionStore(state => state.currentPartnerId);
@@ -35,12 +84,16 @@ function QualityResults({ feedback }: { feedback: boolean }) {
   const [filters, setFilters] = useState<QualityFilters>({});
   const [active, setActive] = useState<string>();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selectedFeedback, setSelectedFeedback] = useState<Set<number>>(() => new Set());
+  const [activeFeedback, setActiveFeedback] = useState<number>();
   const [filterError, setFilterError] = useState<string>();
   const [reviewRevision, setReviewRevision] = useState(0);
+  const registryDirty = useRef(false);
   const query = { ...filters, partner_id: partner };
   const result = useCursorRows<FeedbackRow>(JSON.stringify([feedback, query]), (cursor, signal) =>
     feedback || filters.rating ? collections.feedback({ ...query, cursor }, signal)
       : readIncorrectFeedbackPage((rating, next) => collections.feedback({ ...query, rating, cursor: next }, signal), cursor, signal, 50, filters.sort ?? 'desc'));
+  const inbox = useFeedbackActions(result.refresh);
   const history = filters.include_history === true;
   const unique = uniqueFeedbackRuns(result.rows);
   const runs = unique.map(row => row.detection);
@@ -64,12 +117,13 @@ function QualityResults({ feedback }: { feedback: boolean }) {
       if (from && to && from > to) { setFilterError('Начало периода должно быть не позже конца.'); return; }
       if (!await confirmPendingChanges()) return;
       setFilterError(undefined);
-      setActive(undefined); setSelected(new Set());
+      setActive(undefined); setActiveFeedback(undefined); setSelected(new Set()); setSelectedFeedback(new Set());
       setFilters({ camera_id: value('camera'), zone_id: value('zone'), model_version: value('model'), rating: value('rating'),
         from, to,
           error_type: value('error'), user_id: value('user') ? Number(value('user')) : undefined,
           detection_run_id: value('detection') ? Number(value('detection')) : undefined, include_history: data.has('history'),
-          sort: value('sort') === 'asc' ? 'asc' : undefined
+          sort: value('sort') === 'asc' ? 'asc' : undefined,
+          is_read: feedback && value('read') ? value('read') === 'true' : undefined
         });
     }} onReset={async event => { event.preventDefault(); const form = event.currentTarget;
       if (!await confirmPendingChanges()) return;
@@ -77,7 +131,7 @@ function QualityResults({ feedback }: { feedback: boolean }) {
         if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = false;
         else input.value = '';
       });
-      setFilterError(undefined); setActive(undefined); setSelected(new Set()); setFilters({});
+      setFilterError(undefined); setActive(undefined); setActiveFeedback(undefined); setSelected(new Set()); setSelectedFeedback(new Set()); setFilters({});
     }}>
       <Input name="camera" type="number" min={1} max={2147483647} aria-label="ID камеры" placeholder="ID камеры" />
       <Input name="zone" type="number" min={1} max={2147483647} aria-label="ID зоны" placeholder="ID зоны" />
@@ -97,25 +151,34 @@ function QualityResults({ feedback }: { feedback: boolean }) {
         <Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
           {Object.entries(errorLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
         </Select>
-        {feedback && <label><input type="checkbox" name="history" /> Включить предыдущие версии</label>}
+        {feedback && <><Select name="read" aria-label="Прочитанность"><option value="">Все сообщения</option><option value="false">Непрочитанные</option><option value="true">Прочитанные</option></Select>
+          <label><input type="checkbox" name="history" /> Включить предыдущие версии оценок</label></>}
       </>
       <Button type="submit">Применить</Button><Button type="reset" variant="ghost">Сбросить</Button>
       {filterError && <p className="notice error" role="alert">{filterError}</p>}
       {!active && <Button type="button" variant="ghost" disabled={result.loading} onClick={result.refresh}>Обновить</Button>}
     </form>
-    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} />
+    {feedback && !active && selectedFeedback.size > 0 && <div className="section-panel page-stack">
+      <span>Выбрано сообщений: {selectedFeedback.size}</span>
+      <InboxActions ids={[...selectedFeedback]} busy={inbox.busy} act={async action => setSelectedFeedback(new Set(await inbox.act([...selectedFeedback], action)))} />
+      <Button variant="ghost" onClick={() => setSelectedFeedback(new Set())}>Снять выделение</Button>
+    </div>}
+    {inbox.error && <p role="alert" className="notice error">{inbox.error}</p>}
+    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle} />
     {active && runs.some(run => canonicalId(run) === active) ? <DetectionResultReview active={active} onChange={id => {
       setActive(id);
-      if (!id && reviewRevision) { setReviewRevision(0); result.refresh(); }
+      setActiveFeedback(undefined);
+      if (!id && (reviewRevision || registryDirty.current)) { setReviewRevision(0); registryDirty.current = false; result.refresh(); }
     }} runs={runs}
       more={result.cursor ? result.more : undefined} loading={result.loading} error={result.error} selected={selected} onToggle={toggle}
-      onFeedbackSaved={() => setReviewRevision(value => value + 1)} extra={<RunFeedback key={`${active}:${reviewRevision}`} id={active} />} />
+      onFeedbackSaved={() => setReviewRevision(value => value + 1)} extra={<RunFeedback key={`${active}:${reviewRevision}`} id={active} activeFeedback={activeFeedback} onChanged={() => { registryDirty.current = true; }} />} />
       : <AdminRegistry<FeedbackRow> registry={feedback ? 'quality-feedback' : 'quality-incorrect'} label="Реестр качества" rows={tableRows}
         identify={identify} filterKey={JSON.stringify(query)} loading={result.loading} error={result.error} more={result.cursor ? result.more : undefined} empty={empty}
-        selected={new Set(tableRows.filter(row => selected.has(canonicalId(row.detection))).map(identify))}
-        open={rowId => { const item = runForRow(rowId); if (item) setActive(canonicalId(item)); }}
-        toggle={rowId => { const item = runForRow(rowId); if (item) toggle(canonicalId(item)); }}
-        selectAll={checked => setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())}
+        busy={inbox.busy} unread={row => feedback && row.is_read === false}
+        selected={feedback ? selectedFeedback : new Set(tableRows.filter(row => selected.has(canonicalId(row.detection))).map(identify))}
+        open={rowId => { const item = runForRow(rowId); if (item) { setActive(canonicalId(item)); setActiveFeedback(feedback ? rowId : undefined); } }}
+        toggle={(rowId, checked) => { if (feedback) setSelectedFeedback(previous => { const next = new Set(previous); if (checked) next.add(rowId); else next.delete(rowId); return next; }); else { const item = runForRow(rowId); if (item) toggle(canonicalId(item)); } }}
+        selectAll={checked => feedback ? setSelectedFeedback(checked ? new Set(tableRows.map(identify)) : new Set()) : setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())}
         columns={[
           { key: 'run', label: 'Распознавание', value: row => `#${canonicalId(row.detection)}` },
           { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
@@ -124,26 +187,30 @@ function QualityResults({ feedback }: { feedback: boolean }) {
           { key: 'rating', label: 'Оценка', value: row => row.rating ? ratingLabels[row.rating] ?? row.rating : '—' },
           { key: 'error', label: 'Тип ошибки', value: row => row.error_type ? errorLabels[row.error_type] ?? row.error_type : '—' },
           { key: 'comment', label: 'Комментарий', value: row => row.comment || '—' },
-          { key: 'author', label: 'Автор', value: row => row.created_by_email ?? (row.created_by_user_id ? `#${row.created_by_user_id}` : '—') },
+          { key: 'author', label: 'Автор', value: row => <FeedbackAuthor row={row} /> },
+          ...(feedback ? [{ key: 'read', label: 'Статус', value: (row: FeedbackRow) => row.is_read == null ? '—' : row.is_read ? 'Прочитано' : 'Непрочитано' }] : []),
           { key: 'created', label: 'Время оценки', value: row => collectionDate(row.created_at) }
         ]} />}
-    {(active || result.error || result.cursor) && <CursorStatus state={result} empty={empty} />}
+    {(result.error || (!active && result.cursor)) && <CursorStatus state={result} empty={empty} />}
   </>;
 }
 
-function RunFeedback({ id }: { id: string }) {
-  const rows = useCursorRows(id, (cursor, signal) => collections.feedback({
+function RunFeedback({ id, activeFeedback, onChanged }: { id: string; activeFeedback?: number; onChanged: () => void }) {
+  const rows = useCursorRows<FeedbackRow>(id, (cursor, signal) => collections.feedback({
     cursor, detection_run_id: Number(id), include_history: true
   }, signal));
+  const actions = useFeedbackActions(() => { rows.refresh(); onChanged(); });
   return <section className="page-stack">
-    <h3>Все оценки распознавания</h3>
-    {rows.rows.map((row: FeedbackRow) => <article className="section-panel" key={row.feedback_id}>
+    <h3>История оценок этого распознавания</h3>
+    {actions.error && <p className="notice error" role="alert">{actions.error}</p>}
+    {rows.rows.map((row: FeedbackRow) => <article className="section-panel" key={row.feedback_id} data-selected={Number(row.feedback_id) === activeFeedback || undefined}>
       <strong>{row.rating ? ratingLabels[row.rating] ?? row.rating : '—'}</strong>
-      <p>{row.created_by_email ?? (row.created_by_user_id ? `#${row.created_by_user_id}` : '—')} · {collectionDate(row.created_at)}</p>
+      <p><FeedbackAuthor row={row} /> · {collectionDate(row.created_at)}{row.is_read === false && <strong> · Непрочитано</strong>}</p>
       {row.error_type && <p>{errorLabels[row.error_type] ?? row.error_type}</p>}
       {row.comment && <p>{row.comment}</p>}
       {(row.expected_occupied_count != null || row.expected_free_count != null) &&
         <p>Ожидалось занято {row.expected_occupied_count ?? '—'}, свободно {row.expected_free_count ?? '—'}</p>}
+      {row.feedback_id != null && <InboxActions ids={[Number(row.feedback_id)]} busy={actions.busy} act={action => void actions.act([Number(row.feedback_id)], action)} />}
     </article>)}
     <CursorStatus state={rows} empty="Оценок пока нет." />
   </section>;

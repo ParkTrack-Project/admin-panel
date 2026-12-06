@@ -1,4 +1,5 @@
 import type { CameraSnapshotMode } from '@/api/cameras';
+import { UiIcon, type IconName } from './UiIcon';
 
 export const CAMERA_SNAPSHOT_MODE_CONTENT: Record<
   CameraSnapshotMode,
@@ -50,11 +51,12 @@ export function defaultCameraSnapshotMode(access: CameraSnapshotAccess): CameraS
 }
 
 type CameraSnapshotModeSelectorProps = {
-  value: CameraSnapshotMode;
+  value: CameraSnapshotMode | undefined;
   canViewStoredSnapshots: boolean;
   canViewLiveSnapshot: boolean;
   onChange: (mode: CameraSnapshotMode) => void;
   ariaLabel?: string;
+  compact?: boolean;
 };
 
 export function CameraSnapshotModeSelector({
@@ -62,18 +64,21 @@ export function CameraSnapshotModeSelector({
   canViewStoredSnapshots,
   canViewLiveSnapshot,
   onChange,
-  ariaLabel = 'Режим просмотра кадра'
+  ariaLabel = 'Режим просмотра кадра', compact = false
 }: CameraSnapshotModeSelectorProps) {
-  const modes = availableCameraSnapshotModes({
+  const allowed = availableCameraSnapshotModes({
     canViewStoredSnapshots,
     canViewLiveSnapshot
   });
+  const modes = compact ? (['latest', 'annotated', 'detection'] as CameraSnapshotMode[]).filter(mode => allowed.includes(mode)) : allowed;
+  const icons: Record<CameraSnapshotMode, IconName> = { latest: 'video', annotated: 'image-annotated', detection: 'image' };
+  const titles = { latest: 'Live — свежий кадр', annotated: 'Снимок с разметкой', detection: 'Снимок без разметки' };
 
   if (modes.length === 0) return null;
 
   return (
     <div
-      className={`snapshot-mode-toggle ${modes.length === 3 ? 'three-options' : ''}`}
+      className={`snapshot-mode-toggle ${modes.length === 3 ? 'three-options' : ''}${compact ? ' compact' : ''}`}
       role="tablist"
       aria-label={ariaLabel}
     >
@@ -86,10 +91,11 @@ export function CameraSnapshotModeSelector({
             role="tab"
             aria-selected={value === mode}
             className={`snapshot-mode-option ${value === mode ? 'active' : ''}`}
-            title={content.label}
+            title={compact ? titles[mode] : content.label}
+            aria-label={compact ? titles[mode] : content.label}
             onClick={() => onChange(mode)}
           >
-            {content.label}
+            {compact ? <UiIcon name={icons[mode]} /> : content.label}
           </button>
         );
       })}

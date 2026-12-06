@@ -2,6 +2,7 @@ import { useStore } from '@/store/useStore';
 import { apiConfig, api } from '@/api/client';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, FilePicker } from './UiKit';
+import { UiIcon } from './UiIcon';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { routeHref } from '@/router/routes';
 import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
@@ -33,6 +34,7 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
   const cacheCameraIdRef = useRef(cameraId);
   const activeSnapshotModeRef = useRef(snapshotMode);
   const lastRequestedMode = useRef<CameraSnapshotMode>();
+  const customImageUrl = useRef<string>();
   const notifySuccess = useFeedbackStore(state => state.success);
   const notifyError = useFeedbackStore(state => state.error);
   const effectiveToken = sessionAccessToken || token;
@@ -72,8 +74,11 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
     const url = imageUrlInput.trim();
     if (!url) return;
     try {
-      clearSnapshotCache();
       const img = await loadImage(url);
+      if (useStore.getState().cameraId !== cameraId) return;
+      clearSnapshotCache();
+      customImageUrl.current = img.url;
+      lastRequestedMode.current = snapshotMode;
       setImage(img, cameraId || undefined);
       fitToView(img);
       notifySuccess('Изображение открыто.');
@@ -105,7 +110,8 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
       setLoadingSnapshot(false);
       setSnapshotError(undefined);
       if (image?.url !== cached.url || imageCameraId !== cameraId) {
-        setImage(cached, cameraId, { revokePrevious: false });
+        setImage(cached, cameraId, { revokePrevious: customImageUrl.current === image?.url });
+        customImageUrl.current = undefined;
         fitToView(cached);
       }
       return;
@@ -156,7 +162,8 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
         && useStore.getState().cameraId === cameraId
         && activeSnapshotModeRef.current === targetMode
       ) {
-        setImage(img, cameraId, { revokePrevious: false });
+        setImage(img, cameraId, { revokePrevious: customImageUrl.current === useStore.getState().image?.url });
+        customImageUrl.current = undefined;
         fitToView(img);
       }
     } catch (error: any) {
@@ -225,11 +232,11 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
     }
   }, [viewMode, cameraId, snapshotMode, loadByCameraId]);
 
-  return (
-    <div className="topbar">
+  return (<>
+    <div className="topbar labeler-header">
       <Button type="button" variant="ghost" aria-controls="labeler-zone-panel" aria-expanded={!collapsed}
         onClick={onTogglePanel}>{collapsed ? 'Показать панель зон' : 'Свернуть панель зон'}</Button>
-      <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <div className="row" style={{ gap: 6, marginRight: 16 }}>
           <span className="badge">Разметка зон</span>
           {cameraId && (
@@ -239,65 +246,55 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
           )}
         </div>
 
-        {isLabeler && cameraId && (
+      </div>
+    </div>
+    {isLabeler && <div className="labeler-imagebar">
+        <div className="labeler-file-controls">
+          <FilePicker accept="image/*" onPick={async (f) => {
+            let url: string | undefined;
+            try {
+              url = URL.createObjectURL(f);
+              const img = await loadImage(url);
+              if (useStore.getState().cameraId !== cameraId) { URL.revokeObjectURL(url); return; }
+              clearSnapshotCache();
+              customImageUrl.current = img.url;
+              lastRequestedMode.current = snapshotMode;
+              setImage(img, cameraId || undefined);
+              fitToView(img);
+              notifySuccess('Файл изображения открыт.');
+            } catch (error: any) { if (url) URL.revokeObjectURL(url); notifyError(String(error?.message || 'Не удалось открыть файл.')); }
+          }} />
+          <details className="labeler-url-picker"><summary>По ссылке</summary>
+            <Field label="Ссылка на изображение"><Input value={imageUrlInput} onChange={e => setImageUrlInput(e.target.value)} placeholder="https://…/frame.jpg" /></Field>
+            <Button type="button" onClick={loadImageFromUrl}>Открыть</Button>
+          </details>
+        </div>
+        {cameraId && (
           <div className="labeler-snapshot-controls">
             <CameraSnapshotModeSelector
-              value={snapshotMode}
+              value={image && image.url === customImageUrl.current ? undefined : snapshotMode}
               canViewStoredSnapshots={canViewStoredSnapshots}
               canViewLiveSnapshot={canViewLiveSnapshot}
-              onChange={setSnapshotMode}
+              onChange={mode => { if (mode === snapshotMode) void loadByCameraId(mode, true); else setSnapshotMode(mode); }}
               ariaLabel="Кадр для разметки"
+              compact
             />
             <Button
               variant="ghost"
+              title="Обновить кадр" aria-label="Обновить кадр"
               onClick={() => loadByCameraId(snapshotMode, true)}
               disabled={loadingSnapshot}
             >
-              {loadingSnapshot ? 'Загрузка...' : 'Обновить кадр'}
+              <UiIcon name="refresh" />
             </Button>
           </div>
         )}
 
-        {isLabeler && (
-          <Field label="Ссылка на изображение">
-            <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-              <Input
-                style={{ minWidth: 320 }}
-                value={imageUrlInput}
-                onChange={e => setImageUrlInput(e.target.value)}
-                placeholder="http://…/frame.jpg"
-              />
-              <Button onClick={loadImageFromUrl}>Открыть</Button>
-              {loadingSnapshot && <span className="small">Загрузка кадра...</span>}
-            </div>
-          </Field>
-        )}
-
-        {isLabeler && (
-          <Field label=" ">
-            <FilePicker
-              accept="image/*"
-              onPick={async (f) => {
-                try {
-                  clearSnapshotCache();
-                  const url = URL.createObjectURL(f);
-                  const img = await loadImage(url);
-                  setImage(img, cameraId || undefined);
-                  fitToView(img);
-                  notifySuccess('Файл изображения открыт.');
-                } catch (error: any) {
-                  notifyError(String(error?.message || 'Не удалось открыть файл.'));
-                }
-              }}
-            />
-          </Field>
-        )}
-      </div>
-      {isLabeler && snapshotError && (
+      {snapshotError && (
         <div className="notice warning labeler-snapshot-error">{snapshotError}</div>
       )}
-    </div>
-  );
+    </div>}
+  </>);
 }
 
 async function loadImage(url: string) {

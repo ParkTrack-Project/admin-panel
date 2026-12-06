@@ -4,8 +4,8 @@ import DetectionListPicker from './DetectionListPicker';
 import { DetectionRunComparison } from './DetectionViewport';
 import { Button } from './UiKit';
 
-export default function DetectionSelectionActions({ runs, onClear, canAdd = true }: {
-  runs: DetectionRunDetail[]; onClear: () => void; canAdd?: boolean;
+export default function DetectionSelectionActions({ runs, onClear, onRemove, canAdd = true }: {
+  runs: DetectionRunDetail[]; onClear: () => void; onRemove: (id: string) => void; canAdd?: boolean;
 }) {
   const [comparing, setComparing] = useState(false);
   const unique = [...new Map(runs.map(run => [String(run.canonical_detection_run_id ?? run.detection_run_id), run])).values()];
@@ -19,6 +19,6 @@ export default function DetectionSelectionActions({ runs, onClear, canAdd = true
       {!canCompare && <small>Для сравнения выберите от 2 до 4 детекций.</small>}
       {canAdd && <DetectionListPicker ids={unique.map(run => run.canonical_detection_run_id ?? run.detection_run_id)} />}
     </div>
-    {canCompare && comparing && <DetectionRunComparison runs={unique} onClose={() => setComparing(false)} />}
+    {canCompare && comparing && <DetectionRunComparison runs={unique} onClose={() => setComparing(false)} onRemove={onRemove} />}
   </section>;
 }
