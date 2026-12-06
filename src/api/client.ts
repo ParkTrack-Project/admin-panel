@@ -115,6 +115,7 @@ export type PasswordResetConfirmRequest = {
 };
 
 export type UpdateMeRequest = {
+  email?: string;
   full_name?: string;
   phone?: string | null;
 };

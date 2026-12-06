@@ -33,11 +33,12 @@ export async function readRegistry<T>(readPage: (offset: number) => Promise<{ it
   }
 }
 
-export function AdminRegistry<T>({ registry, label, rows, columns, identify, selected, active, open, toggle, selectAll, busy, loading, empty, filterKey, more, error }: {
+export function AdminRegistry<T>({ registry, label, rows, columns, identify, selected, active, open, toggle, selectAll, busy, loading, empty, filterKey, more, error, unread }: {
   registry: string; label: string; rows: T[]; columns: AdminColumn<T>[]; identify: (row: T) => number;
   selected?: Set<number>; active?: number; open?: (id: number) => void;
   toggle?: (id: number, checked: boolean) => void; selectAll?: (checked: boolean) => void;
   busy?: boolean; loading?: boolean; empty: string; filterKey: string; more?: () => void; error?: string;
+  unread?: (row: T) => boolean;
 }) {
   const [sort, setSort] = useRegistryPreference<string>(registry, 'sort', '');
   const [hidden, setHidden] = useRegistryPreference<string[]>(registry, 'columns', []);
@@ -99,7 +100,7 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
         </tr></thead>
         <tbody>{ordered.slice(current * size, (current + 1) * size).map(row => {
           const id = identify(row);
-          return <tr key={id} data-selected={active === id || selected?.has(id) || undefined}>
+          return <tr key={id} data-selected={active === id || selected?.has(id) || undefined} data-unread={unread?.(row) || undefined}>
             {hasSelection && <td><input type="checkbox" aria-label={`Выбрать запись #${id}`} checked={selected!.has(id)} disabled={busy}
               onChange={event => toggle!(id, event.target.checked)} /></td>}
             {shown.map((column, index) => index === 0 ? <th key={column.key} scope="row">

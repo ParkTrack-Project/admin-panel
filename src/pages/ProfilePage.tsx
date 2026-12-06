@@ -14,6 +14,7 @@ export default function ProfilePage() {
   const setSession = useSessionStore(s => s.setSession);
   const notifySuccess = useFeedbackStore(state => state.success);
   const [profileForm, setProfileForm] = useState({
+    email: '',
     fullName: '',
     phone: ''
   });
@@ -29,18 +30,19 @@ export default function ProfilePage() {
   const role = formatGlobalRole(user?.global_role);
   const memberships = user?.partner_memberships ?? [];
   const hasProfileChanges = useMemo(() => (
-    profileForm.fullName.trim() !== (user?.full_name ?? '')
+    profileForm.email.trim() !== (user?.email ?? '') || profileForm.fullName.trim() !== (user?.full_name ?? '')
     || profileForm.phone.trim() !== (user?.phone ?? '')
-  ), [profileForm, user?.full_name, user?.phone]);
+  ), [profileForm, user?.email, user?.full_name, user?.phone]);
   usePendingChanges(hasProfileChanges || Object.values(passwordForm).some(Boolean));
 
   useEffect(() => {
     if (!user) return;
     setProfileForm({
+      email: user.email,
       fullName: user.full_name ?? '',
       phone: user.phone ?? ''
     });
-  }, [user?.user_id, user?.full_name, user?.phone]);
+  }, [user?.user_id, user?.email, user?.full_name, user?.phone]);
 
   if (!user) {
     return (
@@ -53,6 +55,8 @@ export default function ProfilePage() {
   const currentUser = user;
 
   async function onSaveProfile() {
+    const email = profileForm.email.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setProfileError('Укажите корректный email.'); return; }
     const fullName = profileForm.fullName.trim();
     const phone = profileForm.phone.trim();
 
@@ -77,6 +81,7 @@ export default function ProfilePage() {
 
     try {
       const patch = {
+        email,
         full_name: fullName,
         phone: phone || null
       };
@@ -168,7 +173,7 @@ export default function ProfilePage() {
           <h2>Данные аккаунта</h2>
           <div className="profile-form-grid">
             <Field label="Email">
-              <Input value={user.email} disabled />
+              <Input type="email" value={profileForm.email} onChange={event => { setProfileError(undefined); setProfileForm(prev => ({ ...prev, email: event.target.value })); }} />
             </Field>
             <Field label="Полное имя">
               <Input
@@ -201,6 +206,7 @@ export default function ProfilePage() {
               onClick={() => {
                 setProfileError(undefined);
                 setProfileForm({
+                  email: user.email,
                   fullName: user.full_name ?? '',
                   phone: user.phone ?? ''
                 });

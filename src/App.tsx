@@ -200,7 +200,7 @@ export default function App() {
 function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
   if (route === 'dashboard') return <DashboardPage />;
   if (route === 'profile') return <ProfilePage />;
-  if (route === 'users') return <UsersAdminPage />;
+  if (route === 'users') return <UsersAdminPage key={hash} />;
   if (route === 'partners') return <PartnersAdminPage />;
   if (route === 'analytics') return <AnalyticsPage />;
   if (route === 'quality') return <DetectionQualityPage />;

@@ -194,7 +194,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     if (hasAdminRole(user)) return true;
     const membershipGrants = activeMembershipsOf(user).filter(m => m.permissions.includes(permission));
     if (currentPartnerId !== undefined
-      && /^(partner_|cameras\.(create|update|delete)|zones\.(create|update|delete)|analytics\.feedback\.create)/.test(permission)
+      && /^(partner_|cameras\.(view|create|update|delete)|zones\.(view|create|update|delete)|analytics\.(view|feedback\.create))/.test(permission)
       && membershipGrants.length) {
       // The API includes grants from all memberships in its effective permission list.
       return membershipGrants.some(membership => membership.partner_id === currentPartnerId);

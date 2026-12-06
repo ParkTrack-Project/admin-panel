@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDetectionListBatches, collections } from '@/api/detectionCollections';
 import { contextReadSignal } from '@/api/http';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
-import { Button, Input } from './UiKit';
+import { Button, Input, Textarea } from './UiKit';
 import { collectionError, useCursorRows } from './useCursorRows';
 
 export default function DetectionListPicker({ ids }: { ids: Array<number | string> }) {
@@ -36,6 +36,7 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
   const lists = useCursorRows('picker', (cursor, signal) => collections.lists({ cursor }, signal));
   const [selected, setSelected] = useState<number[]>([]);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string>();
@@ -75,10 +76,11 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
     try {
       const destinations = [...selected];
       if (name.trim()) {
-        const list = await collections.create({ name: name.trim(), description: null });
+        const list = await collections.create({ name: name.trim(), description: description.trim() || null });
         signal.throwIfAborted();
         destinations.push(list.list_id);
         setName('');
+        setDescription('');
         setSelected(destinations);
       }
       signal.throwIfAborted();
@@ -116,10 +118,11 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
     {lists.rows.map(list => <label key={list.list_id}>
       <input type="checkbox" checked={selected.includes(list.list_id)} disabled={saving}
         onChange={event => setSelected(previous => event.target.checked ? [...previous, list.list_id] : previous.filter(id => id !== list.list_id))} />
-      {' '}{list.name}{checking ? '' : counts[list.list_id] ? ` · уже в списке: ${counts[list.list_id]}/${runs.length}` : ''}
+      {' '}{list.name}{checking ? '' : counts[list.list_id] ? ` (уже в списке: ${counts[list.list_id]}/${runs.length})` : ''}
     </label>)}
     {lists.cursor && <Button type="button" variant="ghost" onClick={lists.more} disabled={lists.loading}>Ещё списки</Button>}
     <Input aria-label="Название нового списка" placeholder="Создать список" maxLength={100} value={name} disabled={saving} onChange={event => setName(event.target.value)} />
+    {name.trim() && <Textarea aria-label="Описание нового списка" placeholder="Описание (необязательно)" maxLength={2000} value={description} disabled={saving} onChange={event => setDescription(event.target.value)} />}
     <div className="row">
       <Button type="button" variant="ghost" disabled={saving} onClick={() => closeForCurrentOpening()()}>Закрыть</Button>
       <Button type="submit" disabled={saving || !runs.length || (!selected.length && !name.trim())}>Добавить</Button>

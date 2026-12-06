@@ -122,3 +122,5 @@
 .source-registry-columns summary { cursor: pointer; }
 .source-registry-columns label { display: inline-flex; min-height: 28px; align-items: center; margin-inline-end: var(--space-3); }
 .admin-field-error { color: var(--text); font-weight: 600; }
+.admin-registry tr[data-unread="true"] { font-weight: 700; }
+.admin-registry tr[data-unread="true"] .admin-registry-open { font-weight: 700; }

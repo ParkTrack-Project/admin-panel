@@ -4,7 +4,7 @@ import { DetectionReview } from '@/pages/AnalyticsPage';
 import { ignoreViewerShortcut } from '@/utils/viewerShortcuts';
 import { preloadDetectionPreview } from '@/api/detectionPreviews';
 import { confirmPendingChanges } from '@/router/pendingChanges';
-import { Button } from './UiKit';
+import { Button, Select } from './UiKit';
 
 export function canonicalId(item: DetectionRunDetail) {
   return String(item.canonical_detection_run_id ?? item.detection_run_id);
@@ -68,8 +68,10 @@ export default function DetectionResultReview({ runs, active, onChange, more, lo
       <Button variant="ghost" onClick={async () => { if (await confirmPendingChanges()) onChange(); }}>К результатам</Button>
       <Button variant="ghost" disabled={index === 0} onClick={() => move(-1)}>← Предыдущее</Button>
       <Button variant="ghost" disabled={!more && index === unique.length - 1} onClick={() => move(1)}>Следующее →</Button>
-      <span role="status">{index + 1} из {unique.length} загруженных</span>
-      {onToggle && <label><input type="checkbox" checked={selected?.has(active) ?? false} onChange={() => onToggle(active)} /> Выбрать для действий</label>}
+      <Select aria-label="Выбрать детекцию из истории" value={active} onChange={async event => { const next = event.target.value; if (await confirmPendingChanges()) onChange(next); }}>
+        {unique.map(item => <option key={canonicalId(item)} value={canonicalId(item)}>{item.started_at ? new Date(item.started_at).toLocaleString('ru-RU') : ''} · #{canonicalId(item)}</option>)}
+      </Select>
+      {onToggle && <Button variant={selected?.has(active) ? 'primary' : 'outline'} aria-pressed={selected?.has(active) ?? false} onClick={() => onToggle(active)}>{selected?.has(active) ? 'Убрать из выбранных' : '+ В выбранные'}</Button>}
     </div>
     <DetectionReview key={active} cameraId={current.camera_id} item={current} cached={current}
       variant={variant} onVariantChange={setVariant} legacy={false} onFeedbackSaved={onFeedbackSaved} />
