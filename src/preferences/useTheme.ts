@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { readPreference, writePreference } from './localPreferences';
 
-type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark';
 
 function initialTheme(): Theme {
   const saved = readPreference('theme');
@@ -13,7 +13,10 @@ export function useTheme() {
   const [theme, setTheme] = useState(initialTheme);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    const background = getComputedStyle(root).getPropertyValue('--bg').trim();
+    if (background) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
     return () => { delete document.documentElement.dataset.theme; };
   }, [theme]);
 

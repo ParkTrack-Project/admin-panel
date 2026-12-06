@@ -1,4 +1,5 @@
 import { useStore } from '@/store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { apiConfig, api } from '@/api/client';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, FilePicker } from './UiKit';
@@ -18,7 +19,11 @@ import {
 export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
   returnHref?: string; collapsed: boolean; onTogglePanel: () => void;
 }) {
-  const { apiBase, token, cameraId, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore();
+  const { apiBase, token, cameraId, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore(useShallow(state => ({
+    apiBase: state.apiBase, token: state.token, cameraId: state.cameraId, viewMode: state.viewMode,
+    setImage: state.setImage, image: state.image, imageCameraId: state.imageCameraId,
+    setViewMode: state.setViewMode, labelerReturnRoute: state.labelerReturnRoute
+  })));
   const sessionAccessToken = useSessionStore(state => state.accessToken);
   const canViewStoredSnapshots = useSessionStore(state => state.hasPermission('analytics.view'));
   const canViewLiveSnapshot = useSessionStore(state => state.hasPermission('admin.monitoring.view'));
@@ -277,7 +282,7 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
               canViewLiveSnapshot={canViewLiveSnapshot}
               onChange={mode => { if (mode === snapshotMode) void loadByCameraId(mode, true); else setSnapshotMode(mode); }}
               ariaLabel="Кадр для разметки"
-              compact
+              presentation="icons"
             />
             <Button
               variant="ghost"

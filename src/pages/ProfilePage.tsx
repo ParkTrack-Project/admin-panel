@@ -169,14 +169,18 @@ export default function ProfilePage() {
       </div>
 
       <div className="details-grid profile-panels-grid">
-        <div className="section-panel profile-form-panel">
+        <form className="section-panel profile-form-panel" noValidate onSubmit={event => {
+          event.preventDefault();
+          if (!profileSaving && hasProfileChanges) void onSaveProfile();
+        }}>
           <h2>Данные аккаунта</h2>
           <div className="profile-form-grid">
             <Field label="Email">
-              <Input type="email" value={profileForm.email} onChange={event => { setProfileError(undefined); setProfileForm(prev => ({ ...prev, email: event.target.value })); }} />
+              <Input type="email" name="email" autoComplete="email" spellCheck={false} value={profileForm.email} onChange={event => { setProfileError(undefined); setProfileForm(prev => ({ ...prev, email: event.target.value })); }} />
             </Field>
             <Field label="Полное имя">
               <Input
+                name="full_name" autoComplete="name"
                 value={profileForm.fullName}
                 onChange={e => {
                   setProfileError(undefined);
@@ -187,6 +191,7 @@ export default function ProfilePage() {
             </Field>
             <Field label="Телефон">
               <Input
+                type="tel" name="phone" autoComplete="tel"
                 value={profileForm.phone}
                 onChange={e => {
                   setProfileError(undefined);
@@ -195,11 +200,11 @@ export default function ProfilePage() {
                 placeholder="+79991234567"
               />
             </Field>
-            <Field label="Текущий partner context">
+            <Field label="Текущая организация">
               <Input value={currentPartnerId === undefined ? 'Все организации' : `#${currentPartnerId}`} disabled />
             </Field>
           </div>
-          {profileError && <div className="notice error">{profileError}</div>}
+          {profileError && <div className="notice error" role="alert">{profileError}</div>}
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Button
               variant="ghost"
@@ -215,18 +220,23 @@ export default function ProfilePage() {
             >
               Сбросить
             </Button>
-            <Button onClick={onSaveProfile} disabled={profileSaving || !hasProfileChanges}>
+            <Button type="submit" disabled={profileSaving || !hasProfileChanges}>
               {profileSaving ? 'Сохранение...' : 'Сохранить профиль'}
             </Button>
           </div>
-        </div>
+        </form>
 
-        <div className="section-panel profile-form-panel">
+        <form className="section-panel profile-form-panel" onSubmit={event => {
+          event.preventDefault();
+          if (!passwordSaving && passwordForm.newPassword && passwordForm.confirmPassword) void onChangePassword();
+        }}>
           <h2>Смена пароля</h2>
+          <input type="hidden" name="username" autoComplete="username" value={user.email} />
           <div className="profile-form-grid">
             <Field label="Текущий пароль">
               <Input
                 type="password"
+                name="old_password" autoComplete="current-password"
                 value={passwordForm.currentPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -238,6 +248,7 @@ export default function ProfilePage() {
             <Field label="Новый пароль">
               <Input
                 type="password"
+                name="new_password" autoComplete="new-password"
                 value={passwordForm.newPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -249,6 +260,7 @@ export default function ProfilePage() {
             <Field label="Подтверждение">
               <Input
                 type="password"
+                name="confirm_password" autoComplete="new-password"
                 value={passwordForm.confirmPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -258,16 +270,16 @@ export default function ProfilePage() {
               />
             </Field>
           </div>
-          {passwordError && <div className="notice error">{passwordError}</div>}
+          {passwordError && <div className="notice error" role="alert">{passwordError}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button
-              onClick={onChangePassword}
+              type="submit"
               disabled={passwordSaving || !passwordForm.newPassword || !passwordForm.confirmPassword}
             >
               {passwordSaving ? 'Обновление...' : 'Обновить пароль'}
             </Button>
           </div>
-        </div>
+        </form>
       </div>
 
       <div className="section-panel">

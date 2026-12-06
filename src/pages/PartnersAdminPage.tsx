@@ -687,7 +687,7 @@ export default function PartnersAdminPage() {
         </Button>
       </div>
 
-      <BulkActionBar
+      {selectedPartnerIds.size > 0 && <BulkActionBar
         selectedCount={selectedPartnerIds.size}
         totalCount={filteredPartners.length}
         busy={bulkLoading}
@@ -695,7 +695,7 @@ export default function PartnersAdminPage() {
         onActivate={() => onBulkSetPartnersActive(true)}
         onDeactivate={() => onBulkSetPartnersActive(false)}
         onDelete={onBulkDeletePartners}
-      />
+      />}
 
       {error && <div className="notice error">{error}</div>}
 
@@ -729,8 +729,10 @@ export default function PartnersAdminPage() {
         <AdminRegistry<AdminPartner> registry="partners" label="Организации" rows={filteredPartners} identify={row => row.partner_id}
           active={selectedPartnerId} open={setSelectedPartnerId} loading={loading} busy={bulkLoading}
           filterKey={JSON.stringify([query, statusFilter])}
-          selected={canManagePartners ? selectedPartnerIds : undefined} toggle={toggleSelectedPartner}
-          selectAll={checked => setSelectedPartnerIds(checked ? new Set(filteredPartnerIds) : new Set())}
+          selection={canManagePartners ? {
+            ids: selectedPartnerIds, onToggle: toggleSelectedPartner,
+            onSelectAll: checked => setSelectedPartnerIds(checked ? new Set(filteredPartnerIds) : new Set())
+          } : undefined}
           empty={error ? 'Реестр недоступен.' : partners.length ? 'По выбранным условиям ничего не найдено.' : 'Организаций пока нет.'}
           columns={[
             { key: 'name', label: 'Организация', value: partner => partner.name, sort: partner => partner.name },
@@ -859,9 +861,11 @@ export default function PartnersAdminPage() {
                   <AdminRegistry<PartnerMemberResponse> registry="organization-members" label="Сотрудники организации" rows={members} identify={member => member.user_id}
                     active={selectedMemberUserId} open={async id => { if (await confirmPendingChanges()) setSelectedMemberUserId(id); }} loading={membersLoading} busy={membersBulkBusy}
                     filterKey={String(selectedPartnerId)} empty="У организации пока нет сотрудников."
-                    selected={canManageMembers ? selectedMembers : undefined}
-                    toggle={(id, checked) => setSelectedMembers(previous => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; })}
-                    selectAll={checked => setSelectedMembers(checked ? new Set(members.map(member => member.user_id)) : new Set())}
+                    selection={canManageMembers ? {
+                      ids: selectedMembers,
+                      onToggle: (id, checked) => setSelectedMembers(previous => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; }),
+                      onSelectAll: checked => setSelectedMembers(checked ? new Set(members.map(member => member.user_id)) : new Set())
+                    } : undefined}
                     columns={[
                       { key: 'name', label: 'Сотрудник', value: member => member.full_name || member.email, sort: member => member.full_name || member.email },
                       { key: 'email', label: 'Email', value: member => member.email },

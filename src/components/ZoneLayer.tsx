@@ -1,13 +1,19 @@
 import { useStore } from '@/store/useStore';
+import { memo, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Group, Line, Circle, Rect } from 'react-konva';
 import { isZoneQuad } from '@/geometry/zoneGeometry';
 import { useSessionStore } from '@/auth/sessionStore';
 
-export default function ZoneLayer() {
+export default memo(function ZoneLayer() {
   const {
     zones, image, activeZoneId, selectZone, updateZone, tool,
     zoneDraft, zoneDraftAddPoint, recordGeometryEdit, hideOtherZones, scale, loading
-  } = useStore();
+  } = useStore(useShallow(state => ({
+    zones: state.zones, image: state.image, activeZoneId: state.activeZoneId, selectZone: state.selectZone,
+    updateZone: state.updateZone, tool: state.tool, zoneDraft: state.zoneDraft, zoneDraftAddPoint: state.zoneDraftAddPoint,
+    recordGeometryEdit: state.recordGeometryEdit, hideOtherZones: state.hideOtherZones, scale: state.scale, loading: state.loading
+  })));
   const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const canUpdate = useSessionStore(state => state.hasPermission('zones.update'));
   const redrawZoneId = useStore(state => state.redrawZoneId);
@@ -15,10 +21,10 @@ export default function ZoneLayer() {
   const W = image?.naturalWidth ?? 0;
   const H = image?.naturalHeight ?? 0;
   const activeZone = zones.find(z => String(z.id) === String(activeZoneId));
-  const orderedZones = [
+  const orderedZones = useMemo(() => [
     ...zones.filter(z => String(z.id) !== String(activeZoneId)),
     ...zones.filter(z => String(z.id) === String(activeZoneId))
-  ];
+  ], [zones, activeZoneId]);
 
   function onCanvasClick(e: any) {
     const canDraw = redrawZoneId === undefined || Number(redrawZoneId) < 0 ? canCreate : canUpdate;
@@ -135,4 +141,4 @@ export default function ZoneLayer() {
       )}
     </Group>
   );
-}
+});

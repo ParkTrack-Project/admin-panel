@@ -1,18 +1,21 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
 import type { DetectionRegistryFilters } from '@/api/analytics';
 import { collections, type FeedbackRow } from '@/api/detectionCollections';
 import { readIncorrectFeedbackPage, uniqueFeedbackRuns } from '@/api/incorrectFeedback';
 import { useSessionStore } from '@/auth/sessionStore';
-import { Button, Input, Select } from '@/components/UiKit';
+import { Button, DataState, Field, Input, Select } from '@/components/UiKit';
 import { collectionError, useCursorRows } from '@/components/useCursorRows';
-import DetectionResultReview, { canonicalId } from '@/components/DetectionResultReview';
+import { canonicalId } from '@/api/detectionHistory';
 import DetectionSelectionActions from '@/components/DetectionSelectionActions';
 import { AdminRegistry } from '@/components/AdminRegistry';
 import { confirmPendingChanges } from '@/router/pendingChanges';
-import { collectionDate, CursorStatus, useDetectionCameraNames } from './DetectionListsPage';
+import { collectionDate, CursorStatus, useDetectionCameraNames } from '@/components/DetectionRegistrySupport';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { routeHref } from '@/router/routes';
 import { contextReadSignal } from '@/api/http';
+import { UiIcon } from '@/components/UiIcon';
+
+const DetectionResultReview = lazy(() => import('@/components/DetectionResultReview'));
 
 const ratingLabels: Record<string, string> = { correct: 'Верно', partially_correct: 'Частично верно', incorrect: 'Неверно' };
 const errorLabels: Record<string, string> = { false_positive_car: 'Ложное срабатывание', false_negative_car: 'Пропущен автомобиль',
@@ -87,6 +90,8 @@ function QualityResults({ feedback }: { feedback: boolean }) {
   const [selectedFeedback, setSelectedFeedback] = useState<Set<number>>(() => new Set());
   const [activeFeedback, setActiveFeedback] = useState<number>();
   const [filterError, setFilterError] = useState<string>();
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const filterFormId = useId();
   const [reviewRevision, setReviewRevision] = useState(0);
   const registryDirty = useRef(false);
   const query = { ...filters, partner_id: partner };
@@ -105,7 +110,15 @@ function QualityResults({ feedback }: { feedback: boolean }) {
     setSelected(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   return <>
-    <form className="section-panel analytics-filter-fields" onSubmit={async event => {
+    <div className="quality-filter-panel" data-review={Boolean(active)}>
+      <Button type="button" variant="outline" className="quality-filter-toggle" aria-controls={filterFormId}
+        aria-expanded={filtersExpanded} onClick={() => setFiltersExpanded(value => !value)}>
+        <UiIcon name="chevron-down" /> {filtersExpanded ? 'Скрыть фильтры' : 'Фильтры'}
+        {Object.entries(filters).some(([key, value]) => key === 'include_history' ? value === true :
+          value !== undefined && value !== null && value !== '') && <span className="small">Заданы</span>}
+      </Button>
+    <form id={filterFormId} className="section-panel analytics-filter-fields quality-filter-form"
+      data-expanded={filtersExpanded} autoComplete="off" onSubmit={async event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const value = (key: string) => String(data.get(key) ?? '').trim() || undefined;
@@ -117,6 +130,7 @@ function QualityResults({ feedback }: { feedback: boolean }) {
       if (from && to && from > to) { setFilterError('Начало периода должно быть не позже конца.'); return; }
       if (!await confirmPendingChanges()) return;
       setFilterError(undefined);
+      setFiltersExpanded(false);
       setActive(undefined); setActiveFeedback(undefined); setSelected(new Set()); setSelectedFeedback(new Set());
       setFilters({ camera_id: value('camera'), zone_id: value('zone'), model_version: value('model'), rating: value('rating'),
         from, to,
@@ -133,31 +147,34 @@ function QualityResults({ feedback }: { feedback: boolean }) {
       });
       setFilterError(undefined); setActive(undefined); setActiveFeedback(undefined); setSelected(new Set()); setSelectedFeedback(new Set()); setFilters({});
     }}>
-      <Input name="camera" type="number" min={1} max={2147483647} aria-label="ID камеры" placeholder="ID камеры" />
-      <Input name="zone" type="number" min={1} max={2147483647} aria-label="ID зоны" placeholder="ID зоны" />
-      <Input name="detection" type="number" min={1} max={2147483647} aria-label="ID распознавания" placeholder="ID распознавания" />
-      <Input name="model" aria-label="Версия модели" placeholder="Версия модели" />
-      <Select name="rating" aria-label="Оценка">
+      <Field label="ID камеры"><Input name="camera" type="number" min={1} max={2147483647} placeholder="Например, 12" /></Field>
+      <Field label="ID зоны"><Input name="zone" type="number" min={1} max={2147483647} placeholder="Например, 3" /></Field>
+      <Field label="ID распознавания"><Input name="detection" type="number" min={1} max={2147483647} placeholder="Например, 124" /></Field>
+      <Field label="Версия модели"><Input name="model" placeholder="Например, v1" /></Field>
+      <Field label="Оценка"><Select name="rating" aria-label="Оценка">
         <option value="">{feedback ? 'Все оценки' : 'Неверно и частично верно'}</option>
         {Object.entries(ratingLabels).filter(([key]) => feedback || key !== 'correct')
           .sort(([a], [b]) => Number(b === 'incorrect') - Number(a === 'incorrect'))
           .map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-      </Select>
-      <Select name="sort" aria-label="Порядок оценок"><option value="">Сначала новые оценки</option><option value="asc">Сначала ранние оценки</option></Select>
-      <label>Оценки с <Input name="from" type="datetime-local" aria-label="Начало периода оценок" /></label>
-      <label>По <Input name="to" type="datetime-local" aria-label="Конец периода оценок" /></label>
+      </Select></Field>
+      <Field label="Порядок оценок"><Select name="sort" aria-label="Порядок оценок"><option value="">Сначала новые оценки</option><option value="asc">Сначала ранние оценки</option></Select></Field>
+      <Field label="Оценки с"><Input name="from" type="datetime-local" aria-label="Начало периода оценок" /></Field>
+      <Field label="Оценки по"><Input name="to" type="datetime-local" aria-label="Конец периода оценок" /></Field>
       <>
-        <Input name="user" type="number" min={1} max={2147483647} aria-label="ID автора" placeholder="ID автора" />
-        <Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
+        <Field label="ID автора"><Input name="user" type="number" min={1} max={2147483647} placeholder="Например, 9" /></Field>
+        <Field label="Тип ошибки"><Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
           {Object.entries(errorLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-        </Select>
-        {feedback && <><Select name="read" aria-label="Прочитанность"><option value="">Все сообщения</option><option value="false">Непрочитанные</option><option value="true">Прочитанные</option></Select>
-          <label><input type="checkbox" name="history" /> Включить предыдущие версии оценок</label></>}
+        </Select></Field>
+        {feedback && <><Field label="Прочитанность"><Select name="read" aria-label="Прочитанность"><option value="">Все сообщения</option><option value="false">Непрочитанные</option><option value="true">Прочитанные</option></Select></Field>
+          <label className="quality-filter-history"><input type="checkbox" name="history" /> Включить предыдущие версии оценок</label></>}
       </>
-      <Button type="submit">Применить</Button><Button type="reset" variant="ghost">Сбросить</Button>
+      <div className="quality-filter-actions">
+        <Button type="submit">Применить</Button><Button type="reset" variant="ghost">Сбросить</Button>
+        {!active && <Button type="button" variant="ghost" disabled={result.loading} onClick={result.refresh}>Обновить</Button>}
+      </div>
       {filterError && <p className="notice error" role="alert">{filterError}</p>}
-      {!active && <Button type="button" variant="ghost" disabled={result.loading} onClick={result.refresh}>Обновить</Button>}
     </form>
+    </div>
     {feedback && !active && selectedFeedback.size > 0 && <div className="section-panel page-stack">
       <span>Выбрано сообщений: {selectedFeedback.size}</span>
       <InboxActions ids={[...selectedFeedback]} busy={inbox.busy} act={async action => setSelectedFeedback(new Set(await inbox.act([...selectedFeedback], action)))} />
@@ -165,20 +182,22 @@ function QualityResults({ feedback }: { feedback: boolean }) {
     </div>}
     {inbox.error && <p role="alert" className="notice error">{inbox.error}</p>}
     <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle} />
-    {active && runs.some(run => canonicalId(run) === active) ? <DetectionResultReview active={active} onChange={id => {
+    {active && runs.some(run => canonicalId(run) === active) ? <Suspense fallback={<DataState tone="loading">Загрузка просмотра…</DataState>}><DetectionResultReview active={active} onChange={id => {
       setActive(id);
       setActiveFeedback(undefined);
       if (!id && (reviewRevision || registryDirty.current)) { setReviewRevision(0); registryDirty.current = false; result.refresh(); }
     }} runs={runs}
       more={result.cursor ? result.more : undefined} loading={result.loading} error={result.error} selected={selected} onToggle={toggle}
-      onFeedbackSaved={() => setReviewRevision(value => value + 1)} extra={<RunFeedback key={`${active}:${reviewRevision}`} id={active} activeFeedback={activeFeedback} onChanged={() => { registryDirty.current = true; }} />} />
+      onFeedbackSaved={() => setReviewRevision(value => value + 1)} extra={<RunFeedback key={`${active}:${reviewRevision}`} id={active} activeFeedback={activeFeedback} onChanged={() => { registryDirty.current = true; }} />} /></Suspense>
       : <AdminRegistry<FeedbackRow> registry={feedback ? 'quality-feedback' : 'quality-incorrect'} label="Реестр качества" rows={tableRows}
         identify={identify} filterKey={JSON.stringify(query)} loading={result.loading} error={result.error} more={result.cursor ? result.more : undefined} empty={empty}
         busy={inbox.busy} unread={row => feedback && row.is_read === false}
-        selected={feedback ? selectedFeedback : new Set(tableRows.filter(row => selected.has(canonicalId(row.detection))).map(identify))}
-        open={rowId => { const item = runForRow(rowId); if (item) { setActive(canonicalId(item)); setActiveFeedback(feedback ? rowId : undefined); } }}
-        toggle={(rowId, checked) => { if (feedback) setSelectedFeedback(previous => { const next = new Set(previous); if (checked) next.add(rowId); else next.delete(rowId); return next; }); else { const item = runForRow(rowId); if (item) toggle(canonicalId(item)); } }}
-        selectAll={checked => feedback ? setSelectedFeedback(checked ? new Set(tableRows.map(identify)) : new Set()) : setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())}
+        open={rowId => { const item = runForRow(rowId); if (item) { setFiltersExpanded(false); setActive(canonicalId(item)); setActiveFeedback(feedback ? rowId : undefined); } }}
+        selection={{
+          ids: feedback ? selectedFeedback : new Set(tableRows.filter(row => selected.has(canonicalId(row.detection))).map(identify)),
+          onToggle: (rowId, checked) => { if (feedback) setSelectedFeedback(previous => { const next = new Set(previous); if (checked) next.add(rowId); else next.delete(rowId); return next; }); else { const item = runForRow(rowId); if (item) toggle(canonicalId(item)); } },
+          onSelectAll: checked => feedback ? setSelectedFeedback(checked ? new Set(tableRows.map(identify)) : new Set()) : setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())
+        }}
         columns={[
           { key: 'run', label: 'Распознавание', value: row => `#${canonicalId(row.detection)}` },
           { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },

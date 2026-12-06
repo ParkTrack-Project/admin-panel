@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '@/auth/sessionStore';
 import { isMapQuad, mapVertices } from '@/geometry/zoneEdits';
 import { GeometryHistory, VertexFields } from './GeometryControls';
@@ -297,8 +298,11 @@ export function YandexZoneGeometryMap({
 }
 
 export default function ZoneMapSelector({ returnHref }: { returnHref?: string }) {
-  const state = useStore();
-  const { zones, activeZoneId, cameraMeta, loading, hideOtherZones } = state;
+  const { zones, activeZoneId, cameraMeta, loading, hideOtherZones } = useStore(useShallow(state => ({
+    zones: state.zones, activeZoneId: state.activeZoneId, cameraMeta: state.cameraMeta,
+    loading: state.loading, hideOtherZones: state.hideOtherZones
+  })));
+  const state = useStore.getState();
   const zone = zones.find(item => item.id === activeZoneId);
   const canCreate = useSessionStore(session => session.hasPermission('zones.create'));
   const canUpdate = useSessionStore(session => session.hasPermission('zones.update'));

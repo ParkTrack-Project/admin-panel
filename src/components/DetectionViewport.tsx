@@ -144,7 +144,7 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
               start.node.scrollLeft = start.left + start.x - event.clientX;
               start.node.scrollTop = start.top + start.y - event.clientY;
             }} onLostPointerCapture={() => { drag.current = undefined; }}>
-            {hasDetectionPreview(detail, variant) ? <div className="detection-image-fit" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
+            {hasDetectionPreview(detail, variant) ? <div className="detection-image-fit" style={{ width: `${zoom * 100}%`, height: zoom > 1 ? `${zoom * 100}%` : undefined }}>
               <ReviewImage detail={detail} variant={variant} title={title} />
             </div> : <p className="empty-state">Кадр отсутствует.</p>}
           </div>

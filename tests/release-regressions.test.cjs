@@ -22,6 +22,60 @@ const items = (first, last) => Array.from({ length: first - last + 1 }, (_, inde
   detection_run_id: first - index
 }));
 
+test('a fitted image remains fitted when the labeling viewport becomes narrow', () => {
+  const { fitImageView, resizeImageView } = load('geometry/transforms');
+  const image = { naturalWidth: 640, naturalHeight: 360 };
+  const desktop = { w: 900, h: 650 };
+  const mobile = { w: 320, h: 400 };
+  const view = resizeImageView(fitImageView(image, desktop), image, desktop, mobile);
+  assert.equal(view.scale, .5);
+  assert.equal(view.offsetX, 0);
+  assert.equal(view.offsetY, 110);
+});
+
+test('resizing a manually zoomed image preserves the center image point', () => {
+  const { screenToImage, resizeImageView } = load('geometry/transforms');
+  const image = { naturalWidth: 640, naturalHeight: 360 };
+  const desktop = { w: 800, h: 600 }, mobile = { w: 320, h: 400 };
+  const before = { scale: 2, offsetX: -140, offsetY: 30 };
+  const after = resizeImageView(before, image, desktop, mobile);
+  assert.equal(after.scale, 2);
+  assert.deepEqual(screenToImage(desktop.w / 2, desktop.h / 2, before), screenToImage(mobile.w / 2, mobile.h / 2, after));
+});
+
+test('list membership checks deduplicate runs and cursor overlaps with bounded concurrency', async () => {
+  const { collections, countDetectionListMemberships } = load('api/detectionCollections', { './http': {} });
+  let pending = 0, peak = 0;
+  const requests = [];
+  collections.lists = async ({ detection_run_id: run, cursor }) => {
+    requests.push([run, cursor]);
+    peak = Math.max(peak, ++pending);
+    await new Promise(setImmediate);
+    pending--;
+    return cursor
+      ? { items: [{ list_id: 1 }, { list_id: run + 10 }] }
+      : { items: [{ list_id: 1 }], next_cursor: 'next' };
+  };
+  const result = await countDetectionListMemberships([1, 2, 3, 4, 5, 6, 1]);
+  assert.equal(result[1], 6);
+  for (let run = 1; run <= 6; run++) assert.equal(result[run + 10], 1);
+  assert.equal(requests.length, 12);
+  assert.equal(peak, 4);
+});
+
+test('aborting membership checks prevents scheduling additional cursor requests', async () => {
+  const { collections, countDetectionListMemberships } = load('api/detectionCollections', { './http': {} });
+  const controller = new AbortController();
+  let requested = 0;
+  collections.lists = async () => {
+    requested++;
+    controller.abort();
+    return { items: [], next_cursor: 'next' };
+  };
+  await assert.rejects(countDetectionListMemberships([1, 2, 3, 4, 5, 6], controller.signal), { name: 'AbortError' });
+  assert.equal(requested, 1);
+});
+
 test('refresh stitches a burst of new runs onto a loaded cursor range beyond 100', async () => {
   const { refreshDetectionRuns } = load('api/detectionHistory');
   const requests = [];

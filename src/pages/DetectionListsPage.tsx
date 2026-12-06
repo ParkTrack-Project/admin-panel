@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { collections, type DetectionList, type ListItem } from '@/api/detectionCollections';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, DataState, Input, Select, Textarea } from '@/components/UiKit';
 import { collectionError, useCursorRows } from '@/components/useCursorRows';
-import DetectionResultReview, { canonicalId } from '@/components/DetectionResultReview';
+import { canonicalId } from '@/api/detectionHistory';
+import { collectionDate, CursorStatus, useDetectionCameraNames } from '@/components/DetectionRegistrySupport';
 import DetectionExports from '@/components/DetectionExports';
 import DetectionSelectionActions from '@/components/DetectionSelectionActions';
 import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { routeHref } from '@/router/routes';
 import { AdminRegistry, useRegistryPreference } from '@/components/AdminRegistry';
-import { camerasApi } from '@/api/cameras';
 import { UiIcon } from '@/components/UiIcon';
+
+const DetectionResultReview = lazy(() => import('@/components/DetectionResultReview'));
 
 export default function DetectionListsPage({ listId }: { listId?: number }) {
   return listId ? <ListDetails key={listId} id={listId} /> : <ListRegistry />;
@@ -40,7 +42,6 @@ function ListRegistry() {
     <CursorStatus state={lists} empty={search ? 'Списки не найдены.' : 'У вас пока нет списков.'} />
   </section>;
 }
-
 function ListForm({ record, onSave, onSaved }: {
   record?: DetectionList;
   onSave: (body: { name: string; description: string | null }) => Promise<DetectionList>;
@@ -72,7 +73,7 @@ function ListForm({ record, onSave, onSaved }: {
       <Input value={name} onChange={event => setName(event.target.value)} required maxLength={100} aria-label="Название" placeholder="Название" />
       <Textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} aria-label="Описание" placeholder="Описание" />
       {error && <DataState tone="error">{error}</DataState>}
-      <Button disabled={!name.trim() || saving}>{record ? 'Сохранить' : 'Создать'}</Button>
+      <Button type="submit" disabled={!name.trim() || saving}>{record ? 'Сохранить' : 'Создать'}</Button>
     </form>;
   return record ? <details><summary>Редактировать список</summary>{form}</details> : form;
 }
@@ -156,15 +157,18 @@ function ListDetails({ id }: { id: number }) {
       </Select>
     </div>
     <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle} />
-    {active && runs.some(run => canonicalId(run) === active) ? <DetectionResultReview runs={runs} active={active} onChange={setActive}
+    {active && runs.some(run => canonicalId(run) === active) ? <Suspense fallback={<DataState tone="loading">Загрузка просмотра…</DataState>}><DetectionResultReview runs={runs} active={active} onChange={setActive}
       more={items.cursor ? items.more : undefined} loading={items.loading} error={items.error} selected={selected} onToggle={toggle}
-      extra={<Button variant="danger" disabled={busy} onClick={() => void act('remove', Number(active))}>Удалить из списка</Button>} />
+      extra={<Button variant="danger" disabled={busy} onClick={() => void act('remove', Number(active))}>Удалить из списка</Button>} /></Suspense>
       : <AdminRegistry<ListItem> registry={`detection-list-items.${id}`} label="Распознавания списка" rows={items.rows}
         filterKey={JSON.stringify([camera, order])} loading={items.loading} error={items.error} more={items.cursor ? items.more : undefined}
         empty={camera ? 'В списке нет распознаваний с этой камеры.' : 'Нет доступных распознаваний.'}
         identify={row => row.detection_run_id} open={run => setActive(String(run))}
-        selected={new Set(items.rows.filter(row => selected.has(canonicalId(row.detection))).map(row => row.detection_run_id))}
-        toggle={run => toggle(String(run))} selectAll={checked => setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())}
+        selection={{
+          ids: new Set(items.rows.filter(row => selected.has(canonicalId(row.detection))).map(row => row.detection_run_id)),
+          onToggle: run => toggle(String(run)),
+          onSelectAll: checked => setSelected(checked ? new Set(runs.map(canonicalId)) : new Set())
+        }}
         columns={[
           { key: 'run', label: 'Распознавание', value: row => `#${row.detection_run_id}` },
           { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
@@ -174,33 +178,4 @@ function ListDetails({ id }: { id: number }) {
     {(items.error || (!active && items.cursor)) && <CursorStatus state={items} empty={camera ? 'В списке нет распознаваний с этой камеры.' : 'Нет доступных распознаваний.'} />}
     <DetectionExports listId={id} itemCount={record.items_count} />
   </section>;
-}
-
-export function useDetectionCameraNames(partnerId?: number) {
-  const canView = useSessionStore(state => state.hasPermission('cameras.view'));
-  const [names, setNames] = useState<Map<number, string>>(() => new Map());
-  useEffect(() => {
-    if (!canView) return;
-    const controller = new AbortController();
-    void camerasApi.list({ partner_id: partnerId }, controller.signal).then(rows => {
-      if (!controller.signal.aborted) setNames(new Map(rows.map(row => [row.camera_id, row.title])));
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [canView, partnerId]);
-  return names;
-}
-
-export function collectionDate(value?: string | null) {
-  return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('ru-RU') : '—';
-}
-
-export function CursorStatus({ state, empty }: {
-  state: { loading: boolean; rows: unknown[]; error?: string; cursor?: string; more: () => void; refresh: () => void }; empty: string;
-}) {
-  return <>
-    {state.loading && <DataState tone="loading">Загрузка…</DataState>}
-    {state.error && <DataState tone="error">{state.error} <Button variant="ghost" onClick={state.cursor ? state.more : state.refresh}>Повторить</Button></DataState>}
-    {!state.loading && !state.error && !state.rows.length && <DataState tone="empty">{empty}</DataState>}
-    {state.cursor && !state.error && <Button variant="outline" disabled={state.loading} onClick={state.more}>Загрузить ещё</Button>}
-  </>;
 }
