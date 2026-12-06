@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
-import { usePendingChanges } from '@/router/pendingChanges';
+import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
+import { routeHref, routeQuery } from '@/router/routes';
+import { UiIcon } from '@/components/UiIcon';
 import { api, type UserProfileResponse, type PartnerMemberResponse, type PartnerResponse } from '@/api/client';
 import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
 import { BulkActionBar } from '@/components/BulkActionBar';
@@ -92,7 +94,7 @@ function formatDate(dateStr?: string) {
 }
 
 const scopeOptions: Array<AccessScope | string> = ['none', 'own', 'assigned', 'own_or_assigned', 'partner_all', 'global_all'];
-const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer'];
+const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer', 'partner_parking_viewer'];
 const emptyCreateUserForm: CreateUserState = {
   email: '',
   password: '',
@@ -102,9 +104,15 @@ const emptyCreateUserForm: CreateUserState = {
 };
 
 export default function UsersAdminPage() {
+  const route = routeQuery();
+  const requestedId = Number(route.get('userId')) || undefined;
+  const createMode = route.get('create') === '1';
+  const registryMode = !createMode && !requestedId;
   const sessionUser = useSessionStore(state => state.user);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
   const isAdmin = useSessionStore(state => state.isAdmin());
+  const [userScope, setUserScope] = useRegistryPreference<string>('users', 'scope', currentPartnerId === undefined ? 'all' : 'organization');
+  const organizationOnly = !isAdmin || userScope === 'organization';
   const canManageUsers = useSessionStore(state => state.hasPermission('admin.users.manage'));
   const canViewPartnerMembers = isAdmin || hasPartnerMemberGrant(sessionUser, currentPartnerId, 'partner_members.view');
   // Scoped membership writes depend on target-organization enforcement in the API.
@@ -120,14 +128,14 @@ export default function UsersAdminPage() {
   useEffect(() => () => listRead.current?.abort(), []);
   const [error, setError] = useState<string | undefined>();
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState<number | undefined>();
+  const [selectedUserId, setSelectedUserId] = useState<number | undefined>(requestedId);
   const [selectedUser, setSelectedUser] = useState<AdminUser | undefined>();
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | undefined>();
   const [editor, setEditor] = useState<UserEditorState | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
   const [saveError, setSaveError] = useState<string | undefined>();
-  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showCreateUser, setShowCreateUser] = useState(createMode);
   const [createUserForm, setCreateUserForm] = useState<CreateUserState>(emptyCreateUserForm);
   const [createUserLoading, setCreateUserLoading] = useState(false);
   const [createUserError, setCreateUserError] = useState<string | undefined>();
@@ -160,11 +168,11 @@ export default function UsersAdminPage() {
       const matchesRole = roleFilter === 'all' || user.global_role === roleFilter;
       const matchesStatus = statusFilter === 'all'
         || (statusFilter === 'active' ? user.is_active : !user.is_active);
-      const inOrganization = currentPartnerId === undefined || !canViewPartnerMembers
+      const inOrganization = !organizationOnly || currentPartnerId === undefined || !canViewPartnerMembers
         || (membershipsByUserId[user.user_id] ?? []).some(membership => membership.partner_id === currentPartnerId);
       return matchesQuery && matchesRole && matchesStatus && inOrganization;
     });
-  }, [users, query, roleFilter, statusFilter, currentPartnerId, canViewPartnerMembers, membershipsByUserId]);
+  }, [users, query, roleFilter, statusFilter, organizationOnly, currentPartnerId, canViewPartnerMembers, membershipsByUserId]);
   const filteredUserIds = useMemo(
     () => filteredUsers.map(user => user.user_id),
     [filteredUsers]
@@ -179,7 +187,7 @@ export default function UsersAdminPage() {
     if (!selectedUser || !editor) return false;
     return JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(userToEditor(selectedUser)));
   }, [selectedUser, editor]);
-  usePendingChanges(hasEditorChanges);
+  usePendingChanges(hasEditorChanges || (createMode && !createUserLoading && JSON.stringify(createUserForm) !== JSON.stringify(emptyCreateUserForm)));
 
   async function loadUsers() {
     listRead.current?.abort();
@@ -192,11 +200,7 @@ export default function UsersAdminPage() {
       if (controller.signal.aborted) return;
       const mapped = records.map(mapUser);
       setUsers(mapped);
-      setSelectedUserId(current => (
-        current && mapped.some(user => user.user_id === current)
-          ? current
-          : mapped[0]?.user_id
-      ));
+      if (requestedId) setSelectedUserId(requestedId);
     } catch (err: any) {
       if (!controller.signal.aborted) setError(String(err?.message || err));
     } finally {
@@ -262,21 +266,20 @@ export default function UsersAdminPage() {
   }
 
   useEffect(() => {
-    loadUsers();
+    if (registryMode) loadUsers();
   }, []);
 
   useEffect(() => {
-    loadMemberships();
+    if (!createMode) loadMemberships();
   }, [canViewPartners, currentPartnerId, sessionUser]);
 
   useEffect(() => {
+    if (!registryMode) return;
     if (!filteredUsers.length) {
       setSelectedUserId(undefined);
       return;
     }
-    if (!selectedUserId || !filteredUsers.some(user => user.user_id === selectedUserId)) {
-      setSelectedUserId(filteredUsers[0].user_id);
-    }
+    // Registry rows open dedicated profile routes; do not preselect a profile.
   }, [filteredUsers, selectedUserId]);
 
   useEffect(() => {
@@ -347,6 +350,8 @@ export default function UsersAdminPage() {
       return;
     }
 
+    if (editor.globalRole !== selectedUser.global_role && isAdmin && selectedUser.user_id !== sessionUser?.user_id &&
+      !await confirmAction({ title: 'Изменить глобальную роль?', message: `Новая роль: ${formatGlobalRole(editor.globalRole)}.`, confirmLabel: 'Изменить', cancelLabel: 'Отмена' })) return;
     setSaveLoading(true);
     setSaveError(undefined);
     try {
@@ -354,7 +359,7 @@ export default function UsersAdminPage() {
         email,
         full_name: fullName,
         phone: phone || null,
-        global_role: editor.globalRole,
+        ...(isAdmin && selectedUser.user_id !== sessionUser?.user_id ? { global_role: editor.globalRole } : {}),
         is_active: editor.isActive
       });
       const mapped = mapUser(updated);
@@ -369,14 +374,14 @@ export default function UsersAdminPage() {
     }
   }
 
-  async function onDeactivateUser() {
+  async function onDeleteUser() {
     if (saveLoading || !canManageUsers) return;
     if (!selectedUser) return;
 
     const confirmed = await confirmAction({
-      title: 'Деактивировать пользователя?',
+      title: 'Удалить пользователя?',
       message: `Пользователь ${selectedUser.email} будет удалён без возможности восстановления.`,
-      confirmLabel: 'Деактивировать',
+      confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
       tone: 'danger'
     });
@@ -385,8 +390,8 @@ export default function UsersAdminPage() {
 
     try {
       await api.users.remove(selectedUser.user_id);
-      notifySuccess('Пользователь деактивирован.');
-      await loadUsers();
+      notifySuccess('Пользователь удалён.');
+      setConfirmedHash(routeHref('users'));
     } catch (err: any) {
       setSaveError(String(err?.message || err));
     }
@@ -434,6 +439,24 @@ export default function UsersAdminPage() {
     } finally {
       setBulkLoading(false);
     }
+  }
+
+  async function onBulkSetRole(role: 'admin' | 'user') {
+    if (!isAdmin || bulkLoading) return;
+    const ids = [...selectedUserIds].filter(id => id !== sessionUser?.user_id);
+    if (!ids.length) return;
+    if (!await confirmAction({ title: role === 'admin' ? 'Назначить администраторами?' : 'Снять глобальные права администратора?',
+      message: `Будет изменена глобальная роль ${ids.length} выбранных пользователей.`, confirmLabel: 'Изменить роль', cancelLabel: 'Отмена' })) return;
+    setBulkLoading(true); setError(undefined);
+    try {
+      const results = await Promise.allSettled(ids.map(id => api.users.update(id, { global_role: role })));
+      const updates = new Map(results.flatMap(result => result.status === 'fulfilled' ? [[result.value.user_id, mapUser(result.value)] as const] : []));
+      setUsers(previous => previous.map(user => updates.get(user.user_id) ?? user));
+      const failed = ids.filter((_, index) => results[index].status === 'rejected');
+      setSelectedUserIds(new Set(failed));
+      if (failed.length) setError(`Не удалось изменить роль: ${failed.join(', ')}.`);
+      if (updates.size) notifySuccess(`Изменено пользователей: ${updates.size}.`);
+    } finally { setBulkLoading(false); }
   }
 
   async function onBulkDeleteUsers() {
@@ -499,14 +522,14 @@ export default function UsersAdminPage() {
         password,
         full_name: fullName || null,
         phone: phone || null,
-        global_role: createUserForm.globalRole
+        global_role: isAdmin ? createUserForm.globalRole : 'user'
       }));
       notifySuccess('Пользователь создан.');
       setCreateUserForm(emptyCreateUserForm);
       setShowCreateUser(false);
       setUsers(prev => [created, ...prev.filter(user => user.user_id !== created.user_id)]);
       setSelectedUserId(created.user_id);
-      await loadMemberships();
+      setConfirmedHash(routeHref('users', { userId: String(created.user_id) }));
     } catch (err: any) {
       setCreateUserError(String(err?.message || err));
     } finally {
@@ -559,20 +582,17 @@ export default function UsersAdminPage() {
     <section className="page-stack">
       <div className="page-heading">
         <div>
-          <h1>Пользователи</h1>
-          <p>Пользователи, роли, статусы и доступы к организациям.</p>
+          <h1>{createMode ? 'Новый пользователь' : requestedId ? 'Профиль пользователя' : 'Пользователи'}</h1>
+          {!registryMode && <a href={routeHref('users')}>← К пользователям</a>}
         </div>
-        <Button
-          onClick={() => {
-            setCreateUserError(undefined);
-            setShowCreateUser(prev => !prev);
-          }}
-          disabled={!canManageUsers}
-        >
-          {showCreateUser ? 'Скрыть форму' : 'Новый пользователь'}
-        </Button>
+        {registryMode && canManageUsers && <Button onClick={() => { window.location.hash = routeHref('users', { create: '1' }); }}><UiIcon name="plus" /> Новый пользователь</Button>}
       </div>
 
+      {registryMode && <>
+      <nav className="analytics-section-tabs" aria-label="Каталог пользователей">
+        {isAdmin && <Button variant={userScope === 'all' ? 'primary' : 'ghost'} onClick={() => setUserScope('all')}>Все пользователи</Button>}
+        {currentPartnerId !== undefined && <Button variant={organizationOnly ? 'primary' : 'ghost'} onClick={() => setUserScope('organization')}>Сотрудники организации</Button>}
+      </nav>
       <div className="metric-grid">
         <div className="metric-card">
           <div className="metric-label">Пользователей</div>
@@ -621,12 +641,18 @@ export default function UsersAdminPage() {
         onDeactivate={() => onBulkSetUsersActive(false)}
         onDelete={onBulkDeleteUsers}
       />
+      {isAdmin && selectedUserIds.size > 0 && <div className="analytics-review-controls">
+        <Button variant="outline" disabled={bulkLoading || ![...selectedUserIds].some(id => id !== sessionUser?.user_id)} onClick={() => void onBulkSetRole('admin')}>Назначить администраторами</Button>
+        <Button variant="outline" disabled={bulkLoading || ![...selectedUserIds].some(id => id !== sessionUser?.user_id)} onClick={() => void onBulkSetRole('user')}>Снять глобальную админку</Button>
+      </div>}
 
       {error && <div className="notice error">{error}</div>}
       {membershipsError && <div className="notice warning">{membershipsError}</div>}
       {!canManageUsers && (
         <div className="notice warning">Создание пользователей доступно только с правом admin.users.manage.</div>
       )}
+      </>}
+      {createMode && !canManageUsers && <p className="notice warning">Недостаточно прав для создания пользователя.</p>}
 
       {showCreateUser && canManageUsers && (
         <div className="section-panel profile-form-panel">
@@ -678,7 +704,7 @@ export default function UsersAdminPage() {
               />
             </Field>
             <Field label="Глобальная роль">
-              <Select
+              <Select disabled={!isAdmin}
                 value={createUserForm.globalRole}
                 onChange={e => {
                   setCreateUserError(undefined);
@@ -693,10 +719,8 @@ export default function UsersAdminPage() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
-                  setCreateUserError(undefined);
-                  setCreateUserForm(emptyCreateUserForm);
-                  setShowCreateUser(false);
+                onClick={async () => {
+                  if (await confirmPendingChanges()) setConfirmedHash(routeHref('users'));
                 }}
                 disabled={createUserLoading}
               >
@@ -711,10 +735,10 @@ export default function UsersAdminPage() {
         </div>
       )}
 
-      <div className="contract-grid">
-        <AdminRegistry<AdminUser> registry="users" label="Пользователи" rows={filteredUsers} identify={row => row.user_id}
-          active={selectedUserId} open={setSelectedUserId} loading={loading || (currentPartnerId !== undefined && membershipsLoading)} busy={bulkLoading}
-          filterKey={JSON.stringify([query, roleFilter, statusFilter])}
+      {!createMode && <div className="page-stack">
+        {registryMode && <AdminRegistry<AdminUser> registry="users" label="Пользователи" rows={filteredUsers} identify={row => row.user_id}
+          active={selectedUserId} open={id => { window.location.hash = routeHref('users', { userId: String(id) }); }} loading={loading || (organizationOnly && currentPartnerId !== undefined && membershipsLoading)} busy={bulkLoading}
+          filterKey={JSON.stringify([query, roleFilter, statusFilter, organizationOnly, currentPartnerId])}
           selected={canManageUsers ? selectedUserIds : undefined} toggle={toggleSelectedUser}
           selectAll={checked => setSelectedUserIds(checked ? new Set(filteredUserIds) : new Set())}
           empty={error ? 'Реестр недоступен.' : users.length ? 'По выбранным условиям ничего не найдено.' : 'Пользователей пока нет.'}
@@ -726,14 +750,14 @@ export default function UsersAdminPage() {
               partnerNameById.get(item.partner_id) ?? `Организация #${item.partner_id}`).join(', ') || '—' },
             { key: 'created', label: 'Создан', value: user => formatDate(user.created_at), sort: user => user.created_at ?? '' },
             { key: 'status', label: 'Состояние', value: row => <StatusPill tone={row.is_active ? 'success' : 'neutral'}>
-              {row.is_active ? 'Активный' : 'Отключён'}</StatusPill>, sort: row => Number(row.is_active) }
-          ]} />
+              {row.is_active ? 'Активный' : 'Отключён'}</StatusPill>, sort: row => Number(row.is_active) },
+            { key: 'profile', label: 'Профиль', value: row => <a href={routeHref('users', { userId: String(row.user_id) })} aria-label={`Открыть профиль ${row.full_name || row.email}`} title="Открыть профиль"><UiIcon name="chevron-right" /></a> }
+          ]} />}
 
-        <div className="section-panel contract-detail-panel">
+        {!registryMode && <div className="section-panel contract-detail-panel">
           {detailLoading && <div className="empty-state">Загрузка пользователя...</div>}
           {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
-          {!detailLoading && !detailError && selectedUser && editor && (currentPartnerId === undefined || !canViewPartnerMembers
-            || (membershipsByUserId[selectedUser.user_id] ?? []).some(membership => membership.partner_id === currentPartnerId)) && (
+          {!detailLoading && !detailError && selectedUser && editor && (
             <>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
@@ -798,7 +822,7 @@ export default function UsersAdminPage() {
                 </Field>
                 <Field label="Глобальная роль">
                   <Select
-                    disabled={!canManageUsers}
+                    disabled={!canManageUsers || !isAdmin || selectedUser.user_id === sessionUser?.user_id}
                     value={editor.globalRole}
                     onChange={e => {
                       setSaveError(undefined);
@@ -947,8 +971,8 @@ export default function UsersAdminPage() {
                 <Button onClick={onSaveUser} disabled={saveLoading || !hasEditorChanges || !canManageUsers}>
                   {saveLoading ? 'Сохранение...' : 'Сохранить пользователя'}
                 </Button>
-                <Button variant="danger" onClick={onDeactivateUser} disabled={saveLoading || !canManageUsers}>
-                  Деактивировать
+                <Button variant="danger" onClick={onDeleteUser} disabled={saveLoading || !canManageUsers || selectedUser.user_id === sessionUser?.user_id}>
+                  Удалить
                 </Button>
               </div>
             </>
@@ -956,8 +980,8 @@ export default function UsersAdminPage() {
           {!detailLoading && !detailError && !selectedUser && (
             <div className="empty-state">Выберите пользователя из списка, чтобы открыть карточку.</div>
           )}
-        </div>
-      </div>
+        </div>}
+      </div>}
     </section>
   );
 }

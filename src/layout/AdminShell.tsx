@@ -39,7 +39,6 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
   const [partners, setPartners] = useState<PartnerResponse[]>([]);
   const [partnersLoaded, setPartnersLoaded] = useState(false);
   const [info, setInfo] = useState<{ detail?: string; count?: number }>({});
-  const profileMenu = useRef<HTMLDetailsElement>(null);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const isAdmin = session.isAdmin();
   const canListPartners = session.hasPermission('admin.partners.view');
@@ -64,7 +63,6 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
 
   useEffect(() => {
     setMobileOpen(false);
-    if (profileMenu.current) profileMenu.current.open = false;
   }, [hash]);
 
   useEffect(() => {
@@ -90,15 +88,6 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
     return () => controller.abort();
   }, [canListPartners, partnersLoaded, currentPartnerId]);
 
-  useEffect(() => {
-    function onPointerDown(event: PointerEvent) {
-      const menu = profileMenu.current;
-      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
-    }
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, []);
-
   function toggleCollapsed() {
     setCollapsed(!collapsed);
     writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
@@ -109,7 +98,6 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
     event.preventDefault();
     if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
     setMobileOpen(false);
-    if (profileMenu.current) profileMenu.current.open = false;
     setConfirmedHash(routeHref(destination));
     if (mobileOpen) requestAnimationFrame(() => document.getElementById('admin-main')?.focus());
   }
@@ -123,6 +111,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
 
   async function signOut() {
     if (signingOut || !await confirmPendingChanges()) return;
+    if (!await useFeedbackStore.getState().confirm({ title: 'Выйти из аккаунта?', message: 'Для продолжения работы нужно будет войти снова.', confirmLabel: 'Выйти', cancelLabel: 'Остаться' })) return;
     setSigningOut(true);
     try {
       await api.auth.logout();
@@ -143,10 +132,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
       data-mobile-nav={mobileOpen ? 'open' : 'closed'}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
-        if (profileMenu.current?.open) {
-          profileMenu.current.open = false;
-          profileMenu.current.querySelector('summary')?.focus();
-        } else if (mobileOpen) {
+        if (mobileOpen) {
           setMobileOpen(false);
           mobileToggle.current?.focus();
         }
@@ -229,20 +215,16 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
             );
           })}
         </nav>
-        <details ref={profileMenu} className="admin-profile">
-          <summary aria-label={'Меню профиля — ' + username} title={username}>
+        <div className="admin-profile admin-profile-direct">
+          <a className="admin-profile-link" href={routeHref('profile')} aria-label={'Мой профиль — ' + username} title={username} onClick={event => void followNavigation(event, 'profile')}>
             <span className="admin-avatar" aria-hidden="true">{initialsOf(username)}</span>
             <span className="admin-profile-label">
               <strong>{username}</strong>
               <span>{formatGlobalRole(session.user?.global_role)}</span>
             </span>
-            <span className="admin-profile-chevron"><UiIcon name="chevron-down" /></span>
-          </summary>
-          <div className="admin-profile-actions">
-            <a href={routeHref('profile')} onClick={event => void followNavigation(event, 'profile')}>Мой профиль</a>
-            <button type="button" disabled={signingOut} onClick={() => void signOut()}>Выйти</button>
-          </div>
-        </details>
+          </a>
+          <button className="admin-profile-logout" type="button" title="Выйти из аккаунта" aria-label="Выйти из аккаунта" disabled={signingOut} onClick={() => void signOut()}><UiIcon name="log-out" /></button>
+        </div>
       </aside>
 
       <main id="admin-main" tabIndex={-1} className={'admin-content admin-content-' + route}

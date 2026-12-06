@@ -8,7 +8,8 @@ const partnerRoleLabels: Record<string, string> = {
   partner_admin: 'Администратор организации',
   partner_manager: 'Менеджер организации',
   partner_analyst: 'Аналитик организации',
-  partner_viewer: 'Наблюдатель организации'
+  partner_viewer: 'Наблюдатель организации',
+  partner_parking_viewer: 'Просматривать парковки (без камер)'
 };
 
 const accessScopeLabels: Record<string, string> = {

@@ -9,6 +9,9 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { validateOptionalPhone } from '@/utils/phone';
 import { formatAccessScope, formatPartnerRole } from '@/utils/accessLabels';
 import type { AccessScope } from '@/types';
+import { UiIcon } from '@/components/UiIcon';
+import { routeHref } from '@/router/routes';
+import { confirmPendingChanges } from '@/router/pendingChanges';
 
 type AdminPartner = {
   partner_id: number;
@@ -105,7 +108,7 @@ function formatDate(dateStr?: string) {
 }
 
 const scopeOptions: Array<AccessScope | string> = ['none', 'own', 'assigned', 'own_or_assigned', 'partner_all', 'global_all'];
-const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer'];
+const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer', 'partner_parking_viewer'];
 
 export default function PartnersAdminPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
@@ -153,6 +156,8 @@ export default function PartnersAdminPage() {
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | undefined>();
   const [selectedMemberUserId, setSelectedMemberUserId] = useState<number | undefined>();
+  const [selectedMembers, setSelectedMembers] = useState<Set<number>>(() => new Set());
+  const [membersBulkBusy, setMembersBulkBusy] = useState(false);
   const [memberEditor, setMemberEditor] = useState<MemberEditorState | null>(null);
   const [memberSaveLoading, setMemberSaveLoading] = useState(false);
   const [memberSaveError, setMemberSaveError] = useState<string | undefined>();
@@ -295,6 +300,7 @@ export default function PartnersAdminPage() {
 
     async function loadMembers() {
       setMembersFor(undefined);
+      setSelectedMembers(new Set());
       setSelectedMemberUserId(undefined);
       setMemberEditor(null);
       if (!selectedPartnerId || !canViewMembers) {
@@ -607,10 +613,30 @@ export default function PartnersAdminPage() {
       notifySuccess('Сотрудник отключён от организации.');
       if (memberTarget.current !== selectedPartnerId) return;
       setMembers(current => current.filter(member => member.user_id !== selectedMember.user_id));
+      setSelectedMembers(previous => new Set([...previous].filter(id => id !== selectedMember.user_id)));
       setSelectedMemberUserId(undefined);
     } catch (err: any) {
       if (memberTarget.current === selectedPartnerId) setMemberSaveError(String(err?.message || err));
     }
+  }
+
+  async function removeSelectedMembers() {
+    if (membersBulkBusy || !selectedPartnerId || !canManageMembers || !selectedMembers.size) return;
+    if (!await confirmPendingChanges()) return;
+    setMembersBulkBusy(true);
+    try {
+      const ids = [...selectedMembers];
+      if (!await confirmAction({ title: 'Отключить сотрудников от организации?', message: `Выбрано сотрудников: ${ids.length}.`,
+        confirmLabel: 'Отключить', cancelLabel: 'Отмена', tone: 'danger' }) || memberTarget.current !== selectedPartnerId) return;
+      const results = await Promise.allSettled(ids.map(id => api.partners.removeMember(selectedPartnerId, id)));
+      if (memberTarget.current !== selectedPartnerId) return;
+      const removed = new Set(ids.filter((_, index) => results[index].status === 'fulfilled'));
+      setMembers(previous => previous.filter(member => !removed.has(member.user_id)));
+      setSelectedMembers(new Set(ids.filter(id => !removed.has(id))));
+      if (selectedMemberUserId && removed.has(selectedMemberUserId)) setSelectedMemberUserId(undefined);
+      setMembersError(removed.size !== ids.length ? 'Часть сотрудников не удалось отключить.' : undefined);
+      if (removed.size) notifySuccess(`Отключено сотрудников: ${removed.size}.`);
+    } finally { setMembersBulkBusy(false); }
   }
 
   return (
@@ -622,7 +648,7 @@ export default function PartnersAdminPage() {
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <Button variant="ghost" onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
-            {showCreate ? 'Скрыть форму' : 'Создать организацию'}
+            <UiIcon name={showCreate ? 'x' : 'plus'} /> {showCreate ? 'Скрыть форму' : 'Создать организацию'}
           </Button>
           <Button variant="ghost" onClick={loadPartners} disabled={loading}>
             {loading ? 'Загрузка...' : 'Обновить'}
@@ -820,38 +846,32 @@ export default function PartnersAdminPage() {
               </div>
 
               <div className="contract-memberships">
-                <h3>Сотрудники и доступы</h3>
+                <h3>Сотрудники организации</h3>
                 {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников организации.</div>}
                 {membersError && <div className="notice warning">{membersError}</div>}
                 {membersLoading && <div className="empty-state">Загрузка сотрудников...</div>}
-                {!membersLoading && canViewMembers && (
-                  <div className="table-scroll">
-                    <div className="table-header memberships-contract">
-                      <span>Сотрудник</span>
-                      <span>Роль</span>
-                      <span>Чтение</span>
-                      <span>Изменение</span>
-                      <span>Удаление</span>
-                    </div>
-                    <div className="table-list">
-                      {members.map(member => (
-                        <button
-                          type="button"
-                          key={member.partner_membership_id}
-                          className={`table-row memberships-contract contract-row-button ${selectedMember?.partner_membership_id === member.partner_membership_id ? 'active' : ''}`}
-                          onClick={() => setSelectedMemberUserId(member.user_id)}
-                        >
-                          <span>{member.email}</span>
-                          <span>{formatPartnerRole(member.user_role)}</span>
-                          <span>{formatAccessScope(member.read_scope)}</span>
-                          <span>{formatAccessScope(member.write_scope)}</span>
-                          <span>{formatAccessScope(member.delete_scope)}</span>
-                        </button>
-                      ))}
-                      {!members.length && <div className="empty-state">У организации пока нет сотрудников.</div>}
-                    </div>
-                  </div>
-                )}
+                {canViewMembers && <>
+                  {canManageMembers && selectedMembers.size > 0 && <div className="row">
+                    <span>Выбрано: {selectedMembers.size}</span>
+                    <Button variant="danger" disabled={membersBulkBusy} onClick={() => void removeSelectedMembers()}>Отключить выбранных</Button>
+                    <Button variant="ghost" onClick={() => setSelectedMembers(new Set())}>Снять выделение</Button>
+                  </div>}
+                  <AdminRegistry<PartnerMemberResponse> registry="organization-members" label="Сотрудники организации" rows={members} identify={member => member.user_id}
+                    active={selectedMemberUserId} open={async id => { if (await confirmPendingChanges()) setSelectedMemberUserId(id); }} loading={membersLoading} busy={membersBulkBusy}
+                    filterKey={String(selectedPartnerId)} empty="У организации пока нет сотрудников."
+                    selected={canManageMembers ? selectedMembers : undefined}
+                    toggle={(id, checked) => setSelectedMembers(previous => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; })}
+                    selectAll={checked => setSelectedMembers(checked ? new Set(members.map(member => member.user_id)) : new Set())}
+                    columns={[
+                      { key: 'name', label: 'Сотрудник', value: member => member.full_name || member.email, sort: member => member.full_name || member.email },
+                      { key: 'email', label: 'Email', value: member => member.email },
+                      { key: 'role', label: 'Роль', value: member => formatPartnerRole(member.user_role) },
+                      { key: 'read', label: 'Чтение', value: member => formatAccessScope(member.read_scope) },
+                      { key: 'write', label: 'Изменение', value: member => formatAccessScope(member.write_scope) },
+                      { key: 'delete', label: 'Удаление', value: member => formatAccessScope(member.delete_scope) },
+                      { key: 'profile', label: 'Профиль', value: member => <a href={routeHref('users', { userId: String(member.user_id) })} title="Открыть профиль" aria-label={`Открыть профиль ${member.full_name || member.email}`}><UiIcon name="chevron-right" /></a> }
+                    ]} />
+                </>}
               </div>
 
               {selectedMember && memberEditor && (
