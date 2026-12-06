@@ -38,6 +38,38 @@ export const collections = {
   deleteFeedback: (ids: number[]) => request<{ updated_count: number }>('DELETE', root + '/feedback', { feedback_ids: ids })
 };
 
+/** The cursors for one run are sequential, but different runs are independent. */
+export async function countDetectionListMemberships(runs: number[], signal?: AbortSignal) {
+  const ids = [...new Set(runs)];
+  const counts: Record<number, number> = {};
+  let index = 0;
+  let failed = false;
+  async function worker() {
+    try {
+      while (!failed && index < ids.length) {
+        signal?.throwIfAborted();
+        const run = ids[index++];
+        const lists = new Set<number>();
+        let cursor: string | undefined;
+        do {
+          if (failed) return;
+          signal?.throwIfAborted();
+          const page = await collections.lists({ detection_run_id: run, cursor }, signal);
+          signal?.throwIfAborted();
+          for (const list of page.items) lists.add(list.list_id);
+          cursor = page.next_cursor ?? undefined;
+        } while (cursor);
+        for (const id of lists) counts[id] = (counts[id] ?? 0) + 1;
+      }
+    } catch (error) {
+      failed = true;
+      throw error;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(ids.length, 4) }, worker));
+  return counts;
+}
+
 export async function addDetectionListBatches(listId: number, runs: number[], signal?: AbortSignal) {
   const failed: number[] = [];
   let error: unknown;

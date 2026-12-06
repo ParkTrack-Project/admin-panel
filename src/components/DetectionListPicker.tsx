@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDetectionListBatches, collections } from '@/api/detectionCollections';
+import { addDetectionListBatches, collections, countDetectionListMemberships } from '@/api/detectionCollections';
 import { contextReadSignal } from '@/api/http';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { Button, Input, Textarea } from './UiKit';
@@ -43,28 +43,19 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
   const [failedRuns, setFailedRuns] = useState<Record<number, number[]>>({});
   const busy = useRef(false);
   const [saving, setSaving] = useState(false);
-  const listKey = lists.rows.map(item => item.list_id).join(',');
+  const [membershipRevision, setMembershipRevision] = useState(0);
+  const hasLists = lists.rows.length > 0;
   useEffect(() => {
     const controller = new AbortController();
-    const ids = new Set(listKey.split(',').filter(Boolean).map(Number));
+    if (!hasLists) { setCounts({}); setChecking(false); return; }
     setChecking(true);
-    async function check() {
-      const next: Record<number, number> = {};
-      for (const run of runs) {
-        let cursor: string | undefined;
-        do {
-          const page = await collections.lists({ detection_run_id: run, cursor }, controller.signal);
-          for (const list of page.items) if (ids.has(list.list_id)) next[list.list_id] = (next[list.list_id] ?? 0) + 1;
-          cursor = page.next_cursor ?? undefined;
-        } while (cursor);
-      }
+    void countDetectionListMemberships(runs, controller.signal).then(next => {
       if (!controller.signal.aborted) setCounts(next);
-    }
-    void (ids.size ? check() : Promise.resolve()).catch(err => {
+    }).catch(err => {
       if (!controller.signal.aborted) setError(collectionError(err));
     }).finally(() => { if (!controller.signal.aborted) setChecking(false); });
     return () => controller.abort();
-  }, [listKey, runs]);
+  }, [hasLists, membershipRevision, runs]);
   async function add(event: React.FormEvent) {
     event.preventDefault();
     if (busy.current || !runs.length || (!selected.length && !name.trim())) return;
@@ -100,6 +91,7 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
         const first = results.find(result => result.failed.length)!;
         setError(`${collectionError(first.error)} Не добавлено: ${results.reduce((total, result) => total + result.failed.length, 0)}.`);
         lists.refresh();
+        setMembershipRevision(value => value + 1);
         return;
       }
       useFeedbackStore.getState().success('Распознавания добавлены в списки.');
