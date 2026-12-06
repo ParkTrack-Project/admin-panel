@@ -10,8 +10,21 @@ const user = { user_id: 1, full_name: 'Тестовый администрато
 const token = 'local-smoke-only';
 const now = Date.now();
 const date = minutes => new Date(now - minutes * 60_000).toISOString();
+const users = [user, { user_id: 2, full_name: 'Тестовый оператор', email: 'operator@example.test', phone: '+7 900 000-00-00',
+  global_role: 'user', is_active: true, is_email_verified: true }];
+const partners = [{ partner_id: 1, legal_name: 'Тестовая организация', slug: 'fixture', contact_email: 'org@example.test',
+  contact_phone: null, is_active: true, created_at: date(1440) }];
+const members = [{ partner_membership_id: 1, user_id: 2, email: users[1].email, full_name: users[1].full_name,
+  user_role: 'partner_viewer', read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', created_at: date(1440) }];
 const cameras = Array.from({ length: 57 }, (_, i) => ({ camera_id: i + 1, title: `Камера ${i + 1}`, source: 'Синтетический кадр',
-  image_width: 640, image_height: 360, latitude: 55.75, longitude: 37.62, is_active: i % 7 !== 0, created_at: date(1440), updated_at: date(1) }));
+  image_width: 640, image_height: 360, latitude: 55.75, longitude: 37.62, calib: null, partner_id: 1,
+  is_active: i % 7 !== 0, created_at: date(1440), updated_at: date(1) }));
+const zones = Array.from({ length: 2 }, (_, i) => ({ zone_id: i + 1, camera_id: 1, partner_id: 1, zone_type: 'standard',
+  capacity: 10, pay: 0, occupied: 3, free_count: 7, confidence: .92, is_active: true, location_type: 'open_lot',
+  image_polygon: [[60 + 280 * i, 120], [280 + 280 * i, 120], [280 + 280 * i, 320], [60 + 280 * i, 320]],
+  geometry: { type: 'Polygon', coordinates: [[[37.62 + i * .001, 55.75], [37.6205 + i * .001, 55.75],
+    [37.6205 + i * .001, 55.7505], [37.62 + i * .001, 55.7505], [37.62 + i * .001, 55.75]]] },
+  created_at: date(1440), updated_at: date(1) }));
 const rows = Array.from({ length: 125 }, (_, i) => ({ detection_run_id: 1000 - i, canonical_detection_run_id: 1000 - i,
   camera_id: 1, zone_id: 1, zone_ids: [1], observed_at: date(i + 1), started_at: date(i + 1), finished_at: date(i + 1),
   status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
@@ -33,10 +46,14 @@ function page(res, items, params) {
   const next = cursor + limit < items.length ? String(cursor + limit) : null;
   json(res, { items: items.slice(cursor, cursor + limit), next_cursor: next, has_more: next != null });
 }
+function offsetPage(res, items, params) {
+  const offset = Number(params.get('offset') || 0), top = Number(params.get('top') || 100);
+  json(res, { items: items.slice(offset, offset + top), total: items.length, offset, top });
+}
 const publicList = ({ items, ...rest }) => ({ ...rest, items_count: items.length });
 async function body(req) { let text = ''; for await (const chunk of req) text += chunk; return JSON.parse(text || '{}'); }
-function snapshot(res, id, annotated) {
-  const tall = id % 2 === 0, width = tall ? 400 : 800, height = tall ? 700 : 350;
+function snapshot(res, id, annotated, size) {
+  const [width, height] = size ?? (id % 2 === 0 ? [400, 700] : [800, 350]);
   const cars = Array.from({ length: 3 }, (_, i) => `<rect x="${60 + i * 90}" y="${height / 2}" width="65" height="110" rx="10" fill="${['#b36042', '#426e9d', '#e2d7a1'][i]}" ${annotated ? 'stroke="#dcfa58" stroke-width="6"' : ''}/>`).join('');
   res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
   res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#384649"/><path d="M0 ${height / 3}H${width}" stroke="#fff" stroke-width="4"/>${cars}<text x="20" y="35" fill="white" font-size="24">#${id} ${annotated ? 'annotated' : 'raw'}</text><rect x="4" y="4" width="${width - 8}" height="${height - 8}" fill="none" stroke="#fff" stroke-width="5"/></svg>`);
@@ -53,11 +70,34 @@ const mock = { name: 'release-smoke', configureServer(server) {
     const path = url.pathname.slice(7), method = req.method;
     if (req.headers.authorization !== `Bearer ${token}`) return json(res, { detail: 'Fixture requires authentication' }, 401);
     if (path === '/auth/me') return json(res, user);
+    if (path === '/auth/logout') return res.writeHead(204).end();
     if (path === '/cameras') return json(res, cameras.filter(camera => (!params.get('q') || camera.title.includes(params.get('q'))) && (params.get('is_active') == null || camera.is_active === (params.get('is_active') === 'true'))));
-    if (/^\/cameras\/\d+$/.test(path)) return json(res, cameras.find(camera => camera.camera_id === Number(path.split('/').pop())));
-    if (path === '/zones') return json(res, { items: [], total: 0 });
-    if (path === '/partners' || path === '/users' || path === '/sources') return json(res, { items: [], total: 0 });
-    if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false);
+    if (/^\/cameras\/\d+$/.test(path)) {
+      const camera = cameras.find(camera => camera.camera_id === Number(path.split('/').pop()));
+      if (!camera) return json(res, { detail: 'Not found' }, 404);
+      if (method === 'PUT') Object.assign(camera, await body(req), { updated_at: date(0) });
+      return json(res, camera);
+    }
+    if (path === '/zones') return offsetPage(res, zones.filter(zone => !params.get('camera_id') || zone.camera_id === Number(params.get('camera_id'))), params);
+    if (/^\/zones\/\d+$/.test(path)) {
+      const zone = zones.find(zone => zone.zone_id === Number(path.split('/').pop()));
+      if (!zone) return json(res, { detail: 'Not found' }, 404);
+      if (method === 'PUT') Object.assign(zone, await body(req), { updated_at: date(0) });
+      return json(res, zone);
+    }
+    if (path === '/users') return offsetPage(res, users, params);
+    if (/^\/users\/(?:me|\d+)$/.test(path)) {
+      const id = path.endsWith('/me') ? 1 : Number(path.split('/').pop());
+      const profile = users.find(user => user.user_id === id);
+      if (!profile) return json(res, { detail: 'Not found' }, 404);
+      if (method === 'PUT') Object.assign(profile, await body(req));
+      return json(res, profile);
+    }
+    if (path === '/partners') return offsetPage(res, partners, params);
+    if (path === '/partners/1') return json(res, partners[0]);
+    if (path === '/partners/1/members') return offsetPage(res, members, params);
+    if (path === '/sources') return offsetPage(res, [], params);
+    if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360]);
     const analytics = path.replace(/^\/admin\/analytics/, '');
     if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, rows, params);
     const detection = /^\/detections\/(\d+)(?:\/(snapshot|labels|my-feedback|feedback))?$/.exec(analytics);
