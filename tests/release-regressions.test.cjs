@@ -288,3 +288,39 @@ test('membership grants stay within the target organization and Quality requires
   assert.equal(canViewDetectionQuality({ ...member, global_role: 'admin', permissions: [] }), false);
   assert.equal(canViewDetectionQuality({ ...member, global_role: 'admin' }), true);
 });
+
+test('parking-only membership does not expose cameras or detection review from a different organization', () => {
+  const { useSessionStore } = load('auth/sessionStore', {
+    '@/api/http': {}, '@/preferences/localPreferences': {}, '@/store/useStore': {}
+  });
+  const user = {
+    global_role: 'user', permissions: ['zones.view', 'cameras.view', 'analytics.view', 'analytics.feedback.create'],
+    partner_memberships: [
+      { partner_id: 1, role: 'partner_analyst', permissions: ['zones.view', 'cameras.view', 'analytics.view', 'analytics.feedback.create'] },
+      { partner_id: 2, role: 'partner_parking_viewer', permissions: ['zones.view'] }
+    ]
+  };
+  useSessionStore.setState({ user, currentPartnerId: 2 });
+  assert.equal(useSessionStore.getState().hasPermission('zones.view'), true);
+  for (const permission of ['cameras.view', 'analytics.view', 'analytics.feedback.create']) {
+    assert.equal(useSessionStore.getState().hasPermission(permission), false);
+  }
+  useSessionStore.setState({ currentPartnerId: 1 });
+  assert.equal(useSessionStore.getState().hasPermission('cameras.view'), true);
+  assert.equal(useSessionStore.getState().hasPermission('analytics.view'), true);
+});
+
+test('feedback read and delete operations use feedback IDs and preserve false read filters', async () => {
+  const calls = [];
+  const { buildQuery } = load('api/http', { './requestLog': {} }, { URLSearchParams });
+  const { collections } = load('api/detectionCollections', { './http': {
+    request: async (method, path, body) => calls.push({ method, path, body: body && JSON.parse(JSON.stringify(body)) }),
+    buildQuery
+  } });
+  await collections.feedback({ is_read: false });
+  await collections.setFeedbackRead([7, 8], false);
+  await collections.deleteFeedback([8]);
+  assert.equal(calls[0].path, '/admin/analytics/feedback?limit=50&is_read=false');
+  assert.deepEqual(calls[1], { method: 'PATCH', path: '/admin/analytics/feedback/read-status', body: { feedback_ids: [7, 8], is_read: false } });
+  assert.deepEqual(calls[2], { method: 'DELETE', path: '/admin/analytics/feedback', body: { feedback_ids: [8] } });
+});

@@ -23,7 +23,8 @@ let feedback = [
   { feedback_id: 3, detection_run_id: 999, rating: 'partially_correct', comment: 'Частичная оценка', error_type: 'wrong_zone_assignment', created_at: date(.4) },
   { feedback_id: 2, detection_run_id: 1000, rating: 'partially_correct', comment: 'Другой отзыв', error_type: 'other', created_at: date(.6) },
   { feedback_id: 1, detection_run_id: 998, rating: 'correct', comment: null, created_at: date(.8) },
-].map(row => ({ ...row, created_by_user_id: 2, created_by_email: 'operator@example.test', detection: run(row.detection_run_id) }));
+].map(row => ({ ...row, is_read: row.feedback_id % 2 === 0, created_by_user_id: 2, created_by_email: 'operator@example.test', created_by_name: 'Тестовый оператор', detection: run(row.detection_run_id) }));
+let nextFeedbackId = 5;
 const lists = [{ list_id: 1, name: 'Проверка', description: 'Тестовый список', items: [1000, 999, 998] }];
 const jobs = [];
 function json(res, body, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
@@ -67,7 +68,7 @@ const mock = { name: 'release-smoke', configureServer(server) {
       if (operation === 'labels') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Disposition': `attachment; filename="${id}.txt"` }).end('0 0.5 0.5 0.2 0.2\n');
       if (operation === 'my-feedback') {
         if (method === 'PUT') {
-          const rating = await body(req); const saved = { ...rating, detection_run_id: Number(id), feedback_id: feedback.length + 10, created_at: new Date().toISOString(), created_by_user_id: 1, created_by_email: user.email, detection: item };
+          const rating = await body(req); const saved = { ...rating, detection_run_id: Number(id), feedback_id: nextFeedbackId++, created_at: new Date().toISOString(), created_by_user_id: 1, created_by_email: user.email, created_by_name: user.full_name, is_read: false, detection: item };
           feedback = [saved, ...feedback.filter(row => row.detection_run_id !== Number(id) || row.created_by_user_id !== 1)];
           item.my_rating = saved.rating; item.has_feedback = true;
           return json(res, saved);
@@ -77,7 +78,17 @@ const mock = { name: 'release-smoke', configureServer(server) {
       if (operation === 'feedback') return json(res, { items: feedback.filter(row => row.detection_run_id === Number(id)) });
       return json(res, item);
     }
-    if (analytics === '/feedback') return page(res, feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) && (!params.get('detection_run_id') || row.detection_run_id === Number(params.get('detection_run_id')))), params);
+    if (analytics === '/feedback/read-status' && method === 'PATCH') {
+      const { feedback_ids, is_read } = await body(req);
+      for (const row of feedback) if (feedback_ids.includes(row.feedback_id)) row.is_read = is_read;
+      return json(res, { updated_count: feedback_ids.length });
+    }
+    if (analytics === '/feedback') {
+      if (method === 'DELETE') { const { feedback_ids } = await body(req); feedback = feedback.filter(row => !feedback_ids.includes(row.feedback_id)); return json(res, { updated_count: feedback_ids.length }); }
+      return page(res, feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) &&
+        (!params.get('detection_run_id') || row.detection_run_id === Number(params.get('detection_run_id'))) &&
+        (params.get('is_read') === null || row.is_read === (params.get('is_read') === 'true'))), params);
+    }
     if (analytics === '/detection-lists') {
       if (method === 'POST') { const record = { ...await body(req), list_id: lists.length + 1, items: [] }; lists.push(record); return json(res, publicList(record), 201); }
       return page(res, lists.filter(list => !params.get('detection_run_id') || list.items.includes(Number(params.get('detection_run_id')))).map(publicList), params);
