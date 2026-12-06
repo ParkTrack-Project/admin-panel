@@ -632,7 +632,7 @@ export default function UsersAdminPage() {
         </Field>
       </div>
 
-      <BulkActionBar
+      {selectedUserIds.size > 0 && <BulkActionBar
         selectedCount={selectedUserIds.size}
         totalCount={filteredUsers.length}
         busy={bulkLoading}
@@ -640,7 +640,7 @@ export default function UsersAdminPage() {
         onActivate={() => onBulkSetUsersActive(true)}
         onDeactivate={() => onBulkSetUsersActive(false)}
         onDelete={onBulkDeleteUsers}
-      />
+      />}
       {isAdmin && selectedUserIds.size > 0 && <div className="analytics-review-controls">
         <Button variant="outline" disabled={bulkLoading || ![...selectedUserIds].some(id => id !== sessionUser?.user_id)} onClick={() => void onBulkSetRole('admin')}>Назначить администраторами</Button>
         <Button variant="outline" disabled={bulkLoading || ![...selectedUserIds].some(id => id !== sessionUser?.user_id)} onClick={() => void onBulkSetRole('user')}>Снять глобальную админку</Button>
@@ -739,8 +739,10 @@ export default function UsersAdminPage() {
         {registryMode && <AdminRegistry<AdminUser> registry="users" label="Пользователи" rows={filteredUsers} identify={row => row.user_id}
           active={selectedUserId} open={id => { window.location.hash = routeHref('users', { userId: String(id) }); }} loading={loading || (organizationOnly && currentPartnerId !== undefined && membershipsLoading)} busy={bulkLoading}
           filterKey={JSON.stringify([query, roleFilter, statusFilter, organizationOnly, currentPartnerId])}
-          selected={canManageUsers ? selectedUserIds : undefined} toggle={toggleSelectedUser}
-          selectAll={checked => setSelectedUserIds(checked ? new Set(filteredUserIds) : new Set())}
+          selection={canManageUsers ? {
+            ids: selectedUserIds, onToggle: toggleSelectedUser,
+            onSelectAll: checked => setSelectedUserIds(checked ? new Set(filteredUserIds) : new Set())
+          } : undefined}
           empty={error ? 'Реестр недоступен.' : users.length ? 'По выбранным условиям ничего не найдено.' : 'Пользователей пока нет.'}
           columns={[
             { key: 'name', label: 'Имя', value: user => user.full_name || user.email, sort: user => user.full_name || user.email },

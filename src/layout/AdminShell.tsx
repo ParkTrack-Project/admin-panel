@@ -6,7 +6,7 @@ import { UiIcon } from '@/components/UiIcon';
 import { Select } from '@/components/UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
-import { useTheme } from '@/preferences/useTheme';
+import type { Theme } from '@/preferences/useTheme';
 import { canAccessRoute, navigationGroups, routeLabel } from '@/router/appNavigation';
 import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
@@ -29,9 +29,10 @@ function initialsOf(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru').slice(0, 2);
 }
 
-export default function AdminShell({ route, children }: { route: AppRoute; children: ReactNode }) {
+export default function AdminShell({ route, children, theme, toggleTheme }: {
+  route: AppRoute; children: ReactNode; theme: Theme; toggleTheme: () => void;
+}) {
   const session = useSessionStore();
-  const { theme, toggleTheme } = useTheme();
   const hash = useHashLocation();
   const [collapsed, setCollapsed] = useState(() => readPreference('sidebar') === 'collapsed');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -40,6 +41,8 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
   const [partnersLoaded, setPartnersLoaded] = useState(false);
   const [info, setInfo] = useState<{ detail?: string; count?: number }>({});
   const mobileToggle = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
   const isAdmin = session.isAdmin();
   const canListPartners = session.hasPermission('admin.partners.view');
   const currentPartnerId = session.currentPartnerId;
@@ -64,6 +67,28 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
   useEffect(() => {
     setMobileOpen(false);
   }, [hash]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const narrow = window.matchMedia('(max-width: 760px)');
+    if (!narrow.matches) { setMobileOpen(false); return; }
+    const content = main.current;
+    if (content) content.inert = true;
+    sidebar.current?.querySelector('a')?.focus();
+    function onResize(event: MediaQueryListEvent) {
+      if (!event.matches) setMobileOpen(false);
+    }
+    narrow.addEventListener('change', onResize);
+    return () => {
+      if (content) content.inert = false;
+      narrow.removeEventListener('change', onResize);
+    };
+  }, [mobileOpen, currentPartnerId]);
+
+  function closeMobileMenu() {
+    setMobileOpen(false);
+    mobileToggle.current?.focus();
+  }
 
   useEffect(() => {
     if (!canListPartners || partnersLoaded) return;
@@ -133,8 +158,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         if (mobileOpen) {
-          setMobileOpen(false);
-          mobileToggle.current?.focus();
+          closeMobileMenu();
         }
       }}
     >
@@ -187,7 +211,9 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
         </div>
       </header>
 
-      <aside className="admin-sidebar" id="admin-sidebar">
+      {mobileOpen && <button className="admin-mobile-backdrop" type="button" tabIndex={-1}
+        aria-label="Закрыть меню" onClick={closeMobileMenu} />}
+      <aside className="admin-sidebar" id="admin-sidebar" ref={sidebar}>
         <a className="brand-block" href={routeHref('dashboard')} aria-label="ParkTrack — обзор"
           onClick={event => void followNavigation(event, 'dashboard')}>
           <img className="brand-mark" src="/parktrack.png" alt="" width="32" height="32" />
@@ -227,7 +253,7 @@ export default function AdminShell({ route, children }: { route: AppRoute; child
         </div>
       </aside>
 
-      <main id="admin-main" tabIndex={-1} className={'admin-content admin-content-' + route}
+      <main id="admin-main" ref={main} tabIndex={-1} className={'admin-content admin-content-' + route}
         key={(session.user?.user_id ?? '') + ':' + (currentPartnerId ?? 'all')}>
         <PartnerNamesContext.Provider value={partnerNameById}>
           <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>

@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { Button, Field, Input } from '@/components/UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
-import { navigate } from '@/router/routes';
+import { navigate, routeHref } from '@/router/routes';
 
 export default function PasswordResetPage() {
   const [email, setEmail] = useState('');
@@ -106,7 +106,7 @@ export default function PasswordResetPage() {
           <div className="brand-mark"></div>
           <div>
             <div className="brand-name">ParkTrack</div>
-            <div className="brand-subtitle">Сброс пароля</div>
+            <h1 className="brand-subtitle">Сброс пароля</h1>
           </div>
         </div>
 
@@ -117,6 +117,8 @@ export default function PasswordResetPage() {
               <Field label="Новый пароль">
                 <Input
                   type="password"
+                  name="new_password"
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
                   placeholder="Минимум 6 символов"
@@ -126,6 +128,8 @@ export default function PasswordResetPage() {
               <Field label="Подтверждение">
                 <Input
                   type="password"
+                  name="confirm_password"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
                   placeholder="Повторите новый пароль"
@@ -133,10 +137,10 @@ export default function PasswordResetPage() {
                 />
               </Field>
             </div>
-            {info && <div className="notice warning">{info}</div>}
-            {error && <div className="notice error">{error}</div>}
+            {info && <div className="notice warning" role="status">{info}</div>}
+            {error && <div className="notice error" role="alert">{error}</div>}
             <Button type="submit" disabled={confirmLoading || !token || !newPassword || !confirmPassword}>
-              {confirmLoading ? 'Обновление...' : 'Обновить пароль'}
+              {confirmLoading ? 'Обновление…' : 'Обновить пароль'}
             </Button>
           </form>
         ) : (
@@ -146,6 +150,9 @@ export default function PasswordResetPage() {
               <Field label="Email">
                 <Input
                   type="email"
+                  name="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="user@example.com"
@@ -153,17 +160,17 @@ export default function PasswordResetPage() {
                 />
               </Field>
               <Button type="submit" variant="ghost" disabled={requestLoading || !email}>
-                {requestLoading ? 'Отправка...' : 'Отправить ссылку'}
+                {requestLoading ? 'Отправка…' : 'Отправить ссылку'}
               </Button>
             </form>
-            {info && <div className="notice warning auth-reset-message">{info}</div>}
-            {error && <div className="notice error auth-reset-message">{error}</div>}
+            {info && <div className="notice warning auth-reset-message" role="status">{info}</div>}
+            {error && <div className="notice error auth-reset-message" role="alert">{error}</div>}
           </>
         )}
 
         <div className="auth-actions">
-          <Button variant="ghost" onClick={() => navigate('login')}>К входу</Button>
-          <Button variant="ghost" onClick={() => navigate('register')}>Зарегистрироваться</Button>
+          <a className="button ghost" href={routeHref('login')}>К входу</a>
+          <a className="button ghost" href={routeHref('register')}>Зарегистрироваться</a>
         </div>
       </section>
     </div>

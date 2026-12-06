@@ -110,7 +110,7 @@
 @media (max-width: 1180px) {
   .registry-detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.admin-registry { min-width: 0; align-self: start; }
+.admin-registry { min-width: 0; width: 100%; align-self: stretch; }
 .admin-registry .registry-toolbar { padding-inline: var(--space-3); }
 .admin-registry .registry-toolbar summary { cursor: pointer; padding-block: var(--space-2); }
 .admin-registry .registry-toolbar label { display: inline-flex; align-items: center; min-height: 28px; margin-inline-end: var(--space-3); }
@@ -124,3 +124,7 @@
 .admin-field-error { color: var(--text); font-weight: 600; }
 .admin-registry tr[data-unread="true"] { font-weight: 700; }
 .admin-registry tr[data-unread="true"] .admin-registry-open { font-weight: 700; }
+@media (max-width: 760px) {
+  .registry-table :is(th, td) > input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+  .admin-registry .registry-toolbar label { min-height: 44px; }
+}

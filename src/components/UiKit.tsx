@@ -1,13 +1,13 @@
-import { cloneElement, isValidElement, useId, ComponentProps, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useId, ComponentProps, useState } from 'react';
 import { clsx } from 'clsx';
 
 export function Button(props: ComponentProps<'button'> & {variant?: 'primary'|'outline'|'ghost'|'danger'}) {
-  const { className, variant='primary', ...rest } = props;
-  return <button className={clsx('button', variant, className)} {...rest} />;
+  const { className, variant='primary', type='button', ...rest } = props;
+  return <button type={type} className={clsx('button', variant, className)} {...rest} />;
 }
 export function Input(props: ComponentProps<'input'>) {
-  const { className, ...rest } = props;
-  return <input className={clsx('input', className)} {...rest} />;
+  const { className, autoComplete = 'off', ...rest } = props;
+  return <input className={clsx('input', className)} autoComplete={autoComplete} {...rest} />;
 }
 export function Select(props: ComponentProps<'select'>) {
   const { className, ...rest } = props;
@@ -35,7 +35,7 @@ export function Field({ label, children, htmlFor, error }: {
     <div className="col">
       {controlId ? <label className="small" htmlFor={controlId}>{label}</label> : <div className="small">{label}</div>}
       {input}
-      {error && <span className="small admin-field-error" id={errorId}>{error}</span>}
+      {error && <span className="small admin-field-error" id={errorId} role="alert">{error}</span>}
     </div>
   );
 }
@@ -65,13 +65,14 @@ export function FilePicker({
   accept?: string;
   onPick: (file: File) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState<string>('Файл не выбран');
 
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
     setName(f.name);
+    // A file remains selected visually even when the user wants to select it again.
+    e.currentTarget.value = '';
     onPick(f);
   }
 
@@ -79,7 +80,6 @@ export function FilePicker({
     <div className="filepicker">
       <label className="button" style={{cursor:'pointer'}}>
         <input
-          ref={inputRef}
           type="file"
           accept={accept}
           onChange={onChange}
@@ -87,7 +87,7 @@ export function FilePicker({
         />
         Выбрать файл
       </label>
-      <span className="small">{name}</span>
+      <span className="small" aria-live="polite" title={name}>{name}</span>
     </div>
   );
 }

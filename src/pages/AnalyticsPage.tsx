@@ -2514,33 +2514,44 @@ export function DetectionReview({
   }, [cameraId, id, reloadKey, cached]);
 
   return (
-    <>
-      <div className="details-grid analytics-detail-grid">
-        <Detail label="ID распознавания" value={`#${id}`} />
-        <Detail label="Время" value={formatDateTime(metadata.started_at ?? metadata.finished_at)} />
-        <Detail label="Статус" value={formatDetectionStatus(metadata.status)} />
-        <Detail label="Версия модели" value={metadata.model_version || '—'} />
-        <Detail label="Машин найдено" value={formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)} />
-        <Detail label="Занято / свободно" value={`${formatNumber(metadata.occupied_count ?? metadata.occupied)} / ${formatNumber(metadata.free_count ?? metadata.free)}`} />
-        <Detail label="Уверенность модели" value={formatPercent(metadata.confidence_avg ?? metadata.confidence)} />
-        <Detail label="Время обработки" value={formatMs(metadata.processing_time_ms)} />
-      </div>
-      <div className="analytics-review-controls" role="group" aria-label="Вариант кадра">
-        <Button variant={variant === 'raw' ? 'primary' : 'ghost'} aria-pressed={variant === 'raw'} onClick={() => onVariantChange('raw')}>Исходный</Button>
-        <Button variant={variant === 'annotated' ? 'primary' : 'ghost'} aria-pressed={variant === 'annotated'} onClick={() => onVariantChange('annotated')}>С разметкой</Button>
-      </div>
-      {activeDetail?.error ? (
-        <div className="analytics-review-controls">
-          <div className="notice error" role="alert">Не удалось загрузить распознавание: {activeDetail.error}</div>
-          <Button variant="ghost" onClick={() => setReloadKey(key => key + 1)}>Повторить</Button>
+    <div className="detection-review-workspace">
+      <div className="detection-review-layout">
+        <div className="detection-review-media">
+          <div className="analytics-review-controls" role="group" aria-label="Вариант кадра">
+            <Button variant={variant === 'raw' ? 'primary' : 'ghost'} aria-pressed={variant === 'raw'} onClick={() => onVariantChange('raw')}>Исходный</Button>
+            <Button variant={variant === 'annotated' ? 'primary' : 'ghost'} aria-pressed={variant === 'annotated'} onClick={() => onVariantChange('annotated')}>С разметкой</Button>
+          </div>
+          {activeDetail?.error ? (
+            <div className="analytics-review-controls">
+              <div className="notice error" role="alert">Не удалось загрузить распознавание: {activeDetail.error}</div>
+              <Button variant="ghost" onClick={() => setReloadKey(key => key + 1)}>Повторить</Button>
+            </div>
+          ) : !activeDetail?.data ? <div className="empty-state" role="status">Загрузка кадра…</div> : (
+            legacy ? <ReviewFrame key={`${id}:${variant}:${image}`} url={image?.trim()} title={imageTitle} />
+              : <DetectionViewport detail={activeDetail.data} variant={variant} />
+          )}
+          {!legacy && activeDetail?.data && <div className="analytics-review-controls"><DetectionListPicker ids={[id]} /></div>}
         </div>
-      ) : !activeDetail?.data ? <div className="empty-state" role="status">Загрузка кадра…</div> : (
-        legacy ? <ReviewFrame key={`${id}:${variant}:${image}`} url={image?.trim()} title={imageTitle} />
-          : <DetectionViewport detail={activeDetail.data} variant={variant} />
-      )}
-      {!legacy && activeDetail?.data && <PersonalDetectionFeedback id={id} onSaved={onFeedbackSaved} />}
-      {!legacy && activeDetail?.data && <DetectionListPicker ids={[id]} />}
-    </>
+        <div className="detection-review-inspector" aria-label="Оценка и данные распознавания">
+          <div className="details-grid detection-review-counts">
+            <Detail label="Машин найдено" value={formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)} />
+            <Detail label="Занято / свободно" value={`${formatNumber(metadata.occupied_count ?? metadata.occupied)} / ${formatNumber(metadata.free_count ?? metadata.free)}`} />
+          </div>
+          {!legacy && activeDetail?.data && <PersonalDetectionFeedback id={id} onSaved={onFeedbackSaved} />}
+          <details className="detection-review-metadata" open={legacy || undefined}>
+            <summary>Параметры распознавания</summary>
+            <dl className="registry-properties">
+              <dt>ID распознавания</dt><dd>#{id}</dd>
+              <dt>Время</dt><dd>{formatDateTime(metadata.started_at ?? metadata.finished_at)}</dd>
+              <dt>Статус</dt><dd>{formatDetectionStatus(metadata.status)}</dd>
+              <dt>Версия модели</dt><dd>{metadata.model_version || '—'}</dd>
+              <dt>Уверенность модели</dt><dd>{formatPercent(metadata.confidence_avg ?? metadata.confidence)}</dd>
+              <dt>Время обработки</dt><dd>{formatMs(metadata.processing_time_ms)}</dd>
+            </dl>
+          </details>
+        </div>
+      </div>
+    </div>
   );
 }
 

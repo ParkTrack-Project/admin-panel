@@ -4,6 +4,7 @@ import Sidebar from '@/components/Sidebar';
 import { DataState } from '@/components/UiKit';
 import { useStore } from '@/store/useStore';
 import AdminShell from '@/layout/AdminShell';
+import { useTheme } from '@/preferences/useTheme';
 import { canAccessRoute } from '@/router/appNavigation';
 import { usePendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import AccessStatePage from '@/pages/AccessStatePage';
@@ -35,6 +36,7 @@ const ZoneMapSelector = lazy(() => import('@/components/ZoneMapSelector'));
 const ImageViewport = lazy(() => import('@/components/ImageViewport'));
 
 export default function App() {
+  const appearance = useTheme();
   const hash = useHashLocation(true);
   const route = routeFromHash(hash);
   const sessionUser = useSessionStore(state => state.user);
@@ -167,7 +169,7 @@ export default function App() {
   } else {
     if (!canOpenRoute) {
       content = (
-        <AdminShell route={route}>
+        <AdminShell route={route} {...appearance}>
           <AccessStatePage
             title="Доступ ограничен"
             subtitle="Для этого раздела у текущей сессии недостаточно прав."
@@ -178,7 +180,7 @@ export default function App() {
       );
     } else {
       content = (
-        <AdminShell route={route}>
+        <AdminShell route={route} {...appearance}>
           <AppErrorBoundary>
             <Suspense fallback={<DataState tone="loading">Загрузка раздела…</DataState>}>
               {renderRoute(route, viewMode, hash)}

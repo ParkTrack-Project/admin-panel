@@ -1,6 +1,7 @@
 import type { DetectionRunList } from './analytics';
 
 const runId = (item: DetectionRunList['items'][number]) => item.canonical_detection_run_id ?? item.detection_run_id;
+export const canonicalId = (item: DetectionRunList['items'][number]) => String(runId(item));
 
 export function uniqueDetectionRuns(items: DetectionRunList['items']) {
   const unique = new Map<string, DetectionRunList['items'][number]>();

@@ -5,10 +5,7 @@ import { ignoreViewerShortcut } from '@/utils/viewerShortcuts';
 import { preloadDetectionPreview } from '@/api/detectionPreviews';
 import { confirmPendingChanges } from '@/router/pendingChanges';
 import { Button, Select } from './UiKit';
-
-export function canonicalId(item: DetectionRunDetail) {
-  return String(item.canonical_detection_run_id ?? item.detection_run_id);
-}
+import { canonicalId } from '@/api/detectionHistory';
 
 export default function DetectionResultReview({ runs, active, onChange, more, loading, error, extra, selected, onToggle, onFeedbackSaved }: {
   runs: DetectionRunDetail[]; active: string; onChange: (id?: string) => void;
@@ -18,9 +15,14 @@ export default function DetectionResultReview({ runs, active, onChange, more, lo
 }) {
   const [variant, setVariant] = useState<'raw' | 'annotated'>('raw');
   const advanceFrom = useRef<string>();
+  const reviewPanel = useRef<HTMLElement>(null);
   const unique = [...new Map(runs.map(item => [canonicalId(item), item])).values()];
   const index = unique.findIndex(item => canonicalId(item) === active);
   const current = unique[index];
+  useEffect(() => {
+    reviewPanel.current?.scrollIntoView({ block: 'start' });
+    reviewPanel.current?.focus({ preventScroll: true });
+  }, []);
   async function move(delta: number) {
     const next = unique[index + delta];
     if (!next && (delta < 0 || !more)) return;
@@ -63,7 +65,7 @@ export default function DetectionResultReview({ runs, active, onChange, more, lo
     return () => window.removeEventListener('keydown', key);
   });
   if (!current) return null;
-  return <section className="section-panel page-stack">
+  return <section className="section-panel page-stack detection-result-review" ref={reviewPanel} tabIndex={-1} aria-label="Просмотр распознавания">
     <div className="analytics-review-controls">
       <Button variant="ghost" onClick={async () => { if (await confirmPendingChanges()) onChange(); }}>К результатам</Button>
       <Button variant="ghost" disabled={index === 0} onClick={() => move(-1)}>← Предыдущее</Button>
