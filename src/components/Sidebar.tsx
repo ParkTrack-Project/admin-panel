@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
 import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -12,8 +13,13 @@ import { Button, Field, Input, Select } from './UiKit';
 import { UiIcon } from './UiIcon';
 
 export default function Sidebar() {
-  const state = useStore();
-  const { cameraId, cameraMeta, activeZoneId, zones, savedZones, viewMode, tool, zoneDraft, redrawZoneId, image, loading } = state;
+  const { cameraId, cameraMeta, activeZoneId, zones, savedZones, viewMode, tool, zoneDraft, redrawZoneId, image, loading, hideOtherZones, error } = useStore(useShallow(state => ({
+    cameraId: state.cameraId, cameraMeta: state.cameraMeta, activeZoneId: state.activeZoneId,
+    zones: state.zones, savedZones: state.savedZones, viewMode: state.viewMode, tool: state.tool,
+    zoneDraft: state.zoneDraft, redrawZoneId: state.redrawZoneId, image: state.image,
+    loading: state.loading, hideOtherZones: state.hideOtherZones, error: state.error
+  })));
+  const state = useStore.getState();
   const zone = zones.find(item => item.id === activeZoneId);
   const canCreate = useSessionStore(session => session.hasPermission('zones.create'));
   const canUpdate = useSessionStore(session => session.hasPermission('zones.update'));
@@ -92,7 +98,7 @@ export default function Sidebar() {
       <Button variant="outline" title="Перемещение вершин выбранного контура" aria-pressed={tool === 'editZone'} disabled={!canEditZone || loading} onClick={editTool}>Изменить вершины</Button>
     </div>
     {(canCreate || canUpdate) && <GeometryHistory enabled={active} />}
-    {zone && <label><input type="checkbox" checked={state.hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>}
+    {zone && <label><input type="checkbox" checked={hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>}
     <details><summary>Горячие клавиши</summary>
       <ul className="geometry-shortcuts"><li><kbd>N</kbd> Создать зону</li><li><kbd>E</kbd> Редактировать</li>
         <li><kbd>Esc</kbd> Выбор или отмена рисования</li><li><kbd>S</kbd> Сохранить</li><li><kbd>M</kbd> Открыть карту</li>
@@ -121,7 +127,7 @@ export default function Sidebar() {
       if (!await state.loadZones()) feedback.error(useStore.getState().error || 'Не удалось обновить список зон.');
     }}><UiIcon name="refresh" /></Button></div></div>
     {(!listCollapsed || !zone) && <div className="list labeler-zones">
-      {!zones.length && <p className="small" role="status">{loading ? 'Загрузка зон…' : state.error || 'У камеры пока нет зон.'}</p>}
+      {!zones.length && <p className="small" role="status">{loading ? 'Загрузка зон…' : error || 'У камеры пока нет зон.'}</p>}
       {zones.map((item, index) => {
         const geometry = zoneGeometry(item);
         return <Fragment key={item.id}>{index > 0 && <hr />}

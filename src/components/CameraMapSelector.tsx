@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { api, Camera } from '@/api/client';
 import { Button, Field, Input } from './UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -93,7 +94,7 @@ function CameraLocationMap({
 }
 
 export default function CameraMapSelector() {
-  const { cameraId, setViewMode } = useStore();
+  const { cameraId, setViewMode } = useStore(useShallow(state => ({ cameraId: state.cameraId, setViewMode: state.setViewMode })));
   const notifySuccess = useFeedbackStore(state => state.success);
   const notifyError = useFeedbackStore(state => state.error);
   const [camera, setCamera] = useState<Camera | null>(null);

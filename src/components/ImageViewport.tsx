@@ -1,14 +1,19 @@
 import { Stage, Layer, Image as KImage } from 'react-konva';
 import useImage from 'use-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
 import ZoneLayer from './ZoneLayer';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Button } from './UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
+import { fitImageView, resizeImageView } from '@/geometry/transforms';
 
 export default function ImageViewport() {
-  const { image, scale, offsetX, offsetY, setView, tool } = useStore();
+  const { image, scale, offsetX, offsetY, setView, tool } = useStore(useShallow(state => ({
+    image: state.image, scale: state.scale, offsetX: state.offsetX, offsetY: state.offsetY,
+    setView: state.setView, tool: state.tool
+  })));
   const [img] = useImage(image?.url ?? '');
   const stageRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -17,7 +22,7 @@ export default function ImageViewport() {
   const [size, setSize] = useState({ w: 100, h: 100 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
-  const lastImageUrlRef = useRef<string | undefined>(undefined);
+  const lastLayout = useRef<{ url: string; w: number; h: number }>();
 
   useEffect(() => {
     viewRef.current = { scale, offsetX, offsetY };
@@ -30,20 +35,15 @@ export default function ImageViewport() {
   ) => {
     if (!image || viewportWidth <= 0 || viewportHeight <= 0) return;
 
-    const scaleX = viewportWidth / image.naturalWidth;
-    const scaleY = viewportHeight / image.naturalHeight;
-    const nextScale = nativeScale ? 1 : Math.min(scaleX, scaleY, 1);
-    const nextOffsetX = (viewportWidth - image.naturalWidth * nextScale) / 2;
-    const nextOffsetY = (viewportHeight - image.naturalHeight * nextScale) / 2;
-
-    setView(nextScale, nextOffsetX, nextOffsetY);
+    const view = fitImageView(image, { w: viewportWidth, h: viewportHeight }, nativeScale);
+    setView(view.scale, view.offsetX, view.offsetY);
   }, [image, setView, size.h, size.w]);
 
   useEffect(() => {
     function onResize() {
       if (!containerRef.current) return;
       const { clientWidth: w, clientHeight: h } = containerRef.current;
-      if (w > 0 && h > 0) setSize({ w, h });
+      if (w > 0 && h > 0) setSize(previous => previous.w === w && previous.h === h ? previous : { w, h });
     }
     onResize();
     window.addEventListener('resize', onResize);
@@ -94,34 +94,20 @@ export default function ImageViewport() {
     }
   }
 
-  // Auto-fit image to viewport on first load (only for new images, not on resize)
+  // Refit the default view on resize, preserving the center of manually zoomed views.
   useEffect(() => {
     if (!image) {
-      lastImageUrlRef.current = undefined;
+      lastLayout.current = undefined;
       return;
     }
     if (!img || size.w === 0 || size.h === 0) return;
-    
-    const isNewImage = lastImageUrlRef.current !== image.url;
-    if (!isNewImage) return;
-    
-    lastImageUrlRef.current = image.url;
-    
-    const imgWidth = image.naturalWidth;
-    const imgHeight = image.naturalHeight;
-    
-    // Calculate scale to fit image in viewport (don't upscale beyond 1:1)
-    const scaleX = size.w / imgWidth;
-    const scaleY = size.h / imgHeight;
-    const newScale = Math.min(scaleX, scaleY, 1);
-    
-    // Center the scaled image
-    const scaledWidth = imgWidth * newScale;
-    const scaledHeight = imgHeight * newScale;
-    const newOffsetX = (size.w - scaledWidth) / 2;
-    const newOffsetY = (size.h - scaledHeight) / 2;
-    
-    setView(newScale, newOffsetX, newOffsetY);
+    const previous = lastLayout.current;
+    if (previous?.url === image.url && previous.w === size.w && previous.h === size.h) return;
+    lastLayout.current = { url: image.url, ...size };
+    const view = previous?.url === image.url
+      ? resizeImageView(useStore.getState(), image, previous, size)
+      : fitImageView(image, size);
+    setView(view.scale, view.offsetX, view.offsetY);
   }, [image, img, size.w, size.h, setView]);
 
   function zoom(factor: number, pointer = { x: size.w / 2, y: size.h / 2 }) {
@@ -235,8 +221,8 @@ export default function ImageViewport() {
         event.preventDefault();
       }}>
       {!image ? (
-        <div style={{ padding: 16, color: '#7f86a8' }}>
-          Загрузите изображение сверху
+        <div className="viewport-empty-message" role="status">
+          Выберите файл или источник кадра на панели под изображением.
         </div>
       ) : (
         <>
@@ -287,6 +273,7 @@ export default function ImageViewport() {
             onTouchStart={onTouchStart}
             onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
+            onPointerCancel={onTouchEnd}
           >
             <Layer>
               {img && (

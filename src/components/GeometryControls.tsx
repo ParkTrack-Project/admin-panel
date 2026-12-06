@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useStore } from '@/store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import type { PxPoint } from '@/types';
 import { Button, Field, Input, Select } from './UiKit';
 
 export function GeometryHistory({ enabled }: { enabled: boolean }) {
-  const { geometryUndo, geometryRedo, undoGeometry, redoGeometry, loading } = useStore();
+  const { canUndo, canRedo, undoGeometry, redoGeometry, loading } = useStore(useShallow(state => ({
+    canUndo: state.geometryUndo.length > 0, canRedo: state.geometryRedo.length > 0,
+    undoGeometry: state.undoGeometry, redoGeometry: state.redoGeometry, loading: state.loading
+  })));
   useEffect(() => {
     if (!enabled) return;
     function onKey(event: KeyboardEvent) {
@@ -22,8 +26,8 @@ export function GeometryHistory({ enabled }: { enabled: boolean }) {
   }, [enabled, redoGeometry, undoGeometry]);
 
   return <div className="row geometry-controls" role="group" aria-label="История геометрии">
-    <Button type="button" variant="ghost" disabled={!enabled || loading || !geometryUndo.length} onClick={undoGeometry}>Отменить</Button>
-    <Button type="button" variant="ghost" disabled={!enabled || loading || !geometryRedo.length} onClick={redoGeometry}>Повторить</Button>
+    <Button type="button" variant="ghost" disabled={!enabled || loading || !canUndo} onClick={undoGeometry}>Отменить</Button>
+    <Button type="button" variant="ghost" disabled={!enabled || loading || !canRedo} onClick={redoGeometry}>Повторить</Button>
   </div>;
 }
 
