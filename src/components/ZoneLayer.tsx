@@ -88,7 +88,7 @@ export default memo(function ZoneLayer() {
               stroke="#ff7a45"
               fill="#0b1020"
               strokeWidth={2 / scale}
-              hitStrokeWidth={26 / scale}
+              hitStrokeWidth={30 / scale}
               draggable
               dragBoundFunc={position => {
                 const stage = useStore.getState();

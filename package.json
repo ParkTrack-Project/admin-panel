@@ -12,6 +12,8 @@
     "typecheck:ui": "tsc -p tsconfig.ui-tests.json",
     "test:e2e": "playwright test workflows.spec.ts",
     "test:a11y": "playwright test accessibility.spec.ts",
+    "test:responsive": "playwright test responsive.spec.ts responsive-touch.spec.ts responsive-mobile.spec.ts",
+    "test:responsive:cross-browser": "playwright test -c playwright.responsive.config.ts",
     "test:quality": "playwright test",
     "quality:baseline:check": "playwright test baseline.spec.ts",
     "quality:baseline:record": "node tests/ui-quality/record-baseline.mjs",

@@ -16,7 +16,7 @@
 }
 .camera-registry-panel, .camera-detail-panel { min-width: 0; }
 .camera-detail-panel { scroll-margin-top: var(--space-3); overflow-wrap: anywhere; }
-.camera-overview-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: var(--space-3); }
+.camera-overview-metadata { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin-block: var(--space-3); }
 .camera-overview-metadata .detail-value { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .camera-back-to-registry { align-self: flex-start; }
 .camera-settings-grid .col { min-width: 0; }
@@ -48,9 +48,9 @@
 .camera-coordinate-hint { display: block; color: var(--muted); font-weight: 400; }
 .camera-coordinate-filter { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-2); font-size: 13px; }
 .camera-registry-table tbody tr[data-hover='true'] { background: var(--panel-soft); }
-.camera-map-workspace { position: relative; }
+.camera-map-workspace { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .camera-map-workspace[hidden] { display: none; }
-.camera-map-fullscreen { position: absolute; z-index: 3; right: 12px; top: 12px; }
+.camera-map-fullscreen { justify-self: end; margin: 8px 12px; }
 .camera-map-workspace:fullscreen { width: 100%; height: 100%; }
 .camera-map-workspace .yandex-map-host { height: 100%; }
 .camera-linked-zones a { color: var(--link); }

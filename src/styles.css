@@ -107,8 +107,14 @@ a { color: var(--link); text-underline-offset: 2px; }
   cursor: pointer;
 }
 .analytics-section-tabs button[aria-selected='true'] { border-bottom-color: var(--link); color: var(--link); }
-.analytics-page .analytics-filter-bar { background: var(--panel); box-shadow: var(--shadow); }
+.analytics-page .analytics-filter-bar {
+  container: analytics-filters / inline-size;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
 .analytics-filter-fields > .select { width: auto; max-width: 100%; }
+.analytics-filter-fields > .col { flex: 0 1 240px; min-width: 0; max-width: 100%; }
+.analytics-filter-fields > .col .input { width: 100%; min-width: 0; }
 .analytics-filter-chips:empty { display: none; }
 .analytics-filter-chips .button { height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .analytics-filter-disclosure { position: relative; }
@@ -129,15 +135,22 @@ a { color: var(--link); text-underline-offset: 2px; }
   box-shadow: var(--shadow);
   overflow-wrap: anywhere;
 }
-.analytics-filter-menu input { min-width: 0; }
+.analytics-filter-menu :is(input, select) { min-width: 0; max-width: 100%; }
 .analytics-filter-menu label { min-height: 28px; }
 .analytics-result-title { margin: 0; }
 .chart-legend .forecast-legend-line { height: 0; border-top: 2px dashed currentColor; border-radius: 0; }
 @media (max-width: 720px) {
-  .analytics-filter-bar { max-height: 48dvh; overflow: auto; }
+  .analytics-page .analytics-filter-bar { max-height: 48dvh; overflow: auto; padding: var(--space-3); }
+  .analytics-page .analytics-chart svg { min-height: 0; }
+}
+/* A desktop sidebar also reduces the available filter width. Popovers anchored
+   to the last control can otherwise extend beyond the content scrollport. */
+@container analytics-filters (max-width: 900px) {
   .analytics-filter-disclosure[open] { flex: 1 1 100%; }
   .analytics-filter-menu { position: static; width: 100%; margin-top: var(--space-1); box-shadow: none; }
-  .analytics-page .analytics-chart svg { min-height: 0; }
+}
+@media (max-width: 1100px), (max-height: 650px) {
+  .analytics-page .analytics-controls-panel { position: static; }
 }
 
 .analytics-filters {
@@ -651,7 +664,12 @@ a { color: var(--link); text-underline-offset: 2px; }
 }
 
 .analytics-detail-grid.compact {
-  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .analytics-detail-grid.compact { grid-template-columns: minmax(0, 1fr); }
 }
 
 .analytics-forecast-quality-metrics {
@@ -676,6 +694,8 @@ a { color: var(--link); text-underline-offset: 2px; }
 
 .analytics-snapshot-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 12px;
 }
 
@@ -684,6 +704,7 @@ a { color: var(--link); text-underline-offset: 2px; }
   display: flex;
   width: fit-content;
   max-width: 100%;
+  min-width: 0;
   padding: 3px;
   gap: 3px;
   border: 1px solid var(--border);
@@ -1660,7 +1681,17 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
 .labeler-zone-fields, .geometry-vertex-fields form { display: grid; gap: var(--space-2); min-width: 0; }
 .labeler-zone-fields { margin: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .geometry-shortcuts { padding-inline-start: 1.5em; }
-.image-viewport > .toolbar { flex-wrap: wrap; max-width: calc(100% - 16px); background: var(--panel); }
+.image-viewport { display: flex; flex-direction: column; min-height: 0; }
+.image-viewport > .toolbar {
+  position: static;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  margin: 8px;
+  max-width: calc(100% - 16px);
+  background: var(--panel);
+}
+.image-viewport-stage { flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; }
 
 .legacy-map-grid {
   display: grid;
@@ -2402,6 +2433,11 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
   .legacy-labeler-grid { grid-template-areas: "topbar" "sidebar" "canvas" "imagebar"; grid-template-rows: auto auto clamp(280px, 48dvh, 480px) auto; min-height: 0; }
   .legacy-labeler-grid.labeler-collapsed { grid-template-areas: "topbar" "canvas" "imagebar"; grid-template-rows: auto clamp(280px, 64dvh, 600px) auto; }
 }
+@media (max-width: 420px) {
+  .legacy-labeler-grid { grid-template-rows: auto auto clamp(330px, 48dvh, 480px) auto; }
+  .legacy-labeler-grid.labeler-collapsed { grid-template-rows: auto clamp(330px, 64dvh, 600px) auto; }
+  .image-viewport > .toolbar { gap: 4px; margin: 6px; max-width: calc(100% - 12px); }
+}
 .detection-list-picker {
   width: min(100% - 2rem, 480px);
   max-height: 85dvh;
@@ -2454,7 +2490,7 @@ hr { border: none; height: 1px; background: var(--border); margin: 10px 0; }
 dialog { overscroll-behavior: contain; max-width: calc(100% - 24px); }
 :is(.button, button, a, summary, input[type='checkbox'], input[type='radio']) { touch-action: manipulation; }
 :is(.registry-table, .metric-value, .detail-value, .registry-footer) { font-variant-numeric: tabular-nums; }
-main :is(h1, h2, h3) { overflow-wrap: anywhere; }
+main :is(h1, h2, h3), .page-stack > p, .notice, .feedback-toast-message { overflow-wrap: anywhere; }
 .section-panel, .page-stack, .details-grid, .col { min-width: 0; }
 .input, .select, .button { max-width: 100%; }
 @media (max-width: 760px) {
@@ -2476,6 +2512,21 @@ main :is(h1, h2, h3) { overflow-wrap: anywhere; }
   .auth-reset-toggle { display: inline-flex; align-items: center; min-height: 44px; }
   .feedback-toast-stack { top: auto; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-height: 32dvh; overflow: auto; }
   .feedback-toast-close { min-width: 28px; min-height: 28px; }
+}
+@media (pointer: coarse) {
+  .button, .shell-icon-button, .snapshot-mode-option,
+  .admin-nav-item, .analytics-section-tabs button, .analytics-filter-menu label {
+    min-height: 44px;
+  }
+  .input, .select, .admin-partner-switch .select { min-height: 44px; font-size: 16px; }
+  .shell-icon-button, .icon-button, .admin-profile-logout { min-width: 44px; min-height: 44px; }
+  .registry-table :is(th, td) > input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+  .image-viewport .toolbar .button { min-width: 44px; min-height: 44px; }
+  .labeler-tools .button, .labeler-action-stack .button, .labeler-zone-list-panel .icon-button,
+  .labeler-zone-detail .icon-button, .snapshot-mode-toggle.compact .snapshot-mode-option {
+    min-height: 44px;
+  }
+  .labeler-zone-list-panel .icon-button, .labeler-zone-detail .icon-button { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button, .chart-point-marker { transition: none; }

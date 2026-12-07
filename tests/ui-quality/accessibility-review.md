@@ -56,3 +56,5 @@ The regression test in `tests/release-regressions.test.cjs` checks all primary/m
 ## Still outside this stage
 
 Zero confirmed automated findings is a regression gate, not full WCAG certification. Actual NVDA/VoiceOver speech and voice-control behavior, the complete alternative for graphical data with assistive technology, live map interactions, keyboard-only creation/editing of polygon vertices, real touch and screen-keyboard behavior, other browser engines, and browser zoom still need their separate checks. Geometry editing and the narrow forecast layout are intentionally deferred to the next planned PRs.
+
+The subsequent [responsive-layout review](responsive-review.md) records the fixed narrow forecast layout and the added cross-engine, emulated mobile and touch checks. Physical-device and assistive-technology testing remain separate.

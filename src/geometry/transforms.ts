@@ -20,6 +20,21 @@ export function resizeImageView(view: View, image: ImageSize, previous: Viewport
   return { scale: view.scale, offsetX: view.offsetX + (next.w - previous.w) / 2, offsetY: view.offsetY + (next.h - previous.h) / 2 };
 }
 
+type ScreenPoint = { x: number; y: number };
+
+// Keep the image point beneath the previous gesture center beneath the new
+// center. This applies to both anchored wheel zoom and moving pinch gestures.
+export function zoomImageView(view: View, factor: number, from: ScreenPoint, to = from): View {
+  const scale = factor < 1
+    ? Math.min(view.scale, Math.max(0.01, view.scale * factor))
+    : Math.max(view.scale, Math.min(12, view.scale * factor));
+  return {
+    scale,
+    offsetX: to.x - (from.x - view.offsetX) * scale / view.scale,
+    offsetY: to.y - (from.y - view.offsetY) * scale / view.scale
+  };
+}
+
 export function screenToImage(x: number, y: number, v: View) {
   return { x: (x - v.offsetX)/v.scale, y: (y - v.offsetY)/v.scale };
 }
