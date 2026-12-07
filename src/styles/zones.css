@@ -92,7 +92,8 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+.zone-frame-point[data-selected="true"] { width: 26px; height: 26px; border: 2px solid var(--accent);
+  background: var(--panel); color: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+.zone-create .geometry-vertex-fields { width: min(100%, 440px); }
 .zone-create-map { min-height: 300px; height: min(52vh, 560px); overflow: hidden; border-radius: var(--radius-control); }
 .zone-create-map .yandex-map-host { height: 100%; }
-.zone-coordinate-entry summary { width: fit-content; padding-block: var(--space-2); cursor: pointer; }
-.zone-coordinate-form { flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }

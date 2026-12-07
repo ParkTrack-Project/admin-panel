@@ -4,15 +4,18 @@ import { ApiRequestError } from '@/api/http';
 import { zonesApi } from '@/api/zones';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, Field, Input, Select } from '@/components/UiKit';
-import type { MapPoint } from '@/components/ZoneMapSelector';
+import { GeometryHistoryButtons, VertexFields, geometryHistoryCommand } from '@/components/GeometryControls';
 import { cameraHasCoordinates } from '@/dashboard/overview';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { isZoneQuad } from '@/geometry/zoneGeometry';
+import { isMapQuad } from '@/geometry/zoneEdits';
+import { frameVertexBounds, MAP_VERTEX_BOUNDS, vertexInBounds } from '@/geometry/keyboardGeometry';
+import { useVertexDraft } from '@/geometry/useVertexDraft';
 import { useShellPageInfo } from '@/layout/shellPageInfo';
 import { yandexPoint } from '@/maps/yandex';
 import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
 import { routeHref } from '@/router/routes';
-import { parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone, type PxPoint } from '@/types';
+import { parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
 
 const tabs = ['Контур на кадре', 'Свойства', 'Геометрия на карте'] as const;
 const noOverlays: [] = [];
@@ -31,8 +34,10 @@ export default function ZoneCreatePage() {
   const [loadingCameras, setLoadingCameras] = useState(true);
   const [cameraRetry, setCameraRetry] = useState(0);
   const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0]);
-  const [imagePoints, setImagePoints] = useState<PxPoint[]>([]);
-  const [mapPoints, setMapPoints] = useState<MapPoint[]>([]);
+  const imageDraft = useVertexDraft();
+  const mapDraft = useVertexDraft();
+  const imagePoints = imageDraft.points;
+  const mapPoints = useMemo(() => mapDraft.points.map(({ x, y }) => ({ lng: x, lat: y })), [mapDraft.points]);
   const [fitVersion, setFitVersion] = useState(0);
   const [zoneType, setZoneType] = useState<ParkingZone['zone_type']>('standard');
   const [capacity, setCapacity] = useState('');
@@ -52,8 +57,8 @@ export default function ZoneCreatePage() {
   const center = useMemo(() => camera && cameraHasCoordinates(camera)
     ? yandexPoint(camera.latitude, camera.longitude) : yandexPoint(59.9386, 30.3141), [camera]);
   const locationType = parseZoneLocationType(location);
-  const hasImage = isZoneQuad(imagePoints);
-  const hasMap = isZoneQuad(mapPoints.map(({ lng, lat }) => ({ x: lng, y: lat })));
+  const hasImage = isZoneQuad(imagePoints) && !!frameSize && imagePoints.every(point => vertexInBounds(point, frameVertexBounds(frameSize.width, frameSize.height)));
+  const hasMap = isMapQuad(mapDraft.points);
   const hasProperties = Boolean(camera && locationType && capacity.trim() && pay.trim()
     && Number.isSafeInteger(Number(capacity)) && Number(capacity) >= 1
     && Number.isSafeInteger(Number(pay)) && Number(pay) >= 0);
@@ -111,8 +116,8 @@ export default function ZoneCreatePage() {
     setCameraId(value);
     setSnapshot({});
     setFrameSize(undefined);
-    setImagePoints([]);
-    setMapPoints([]);
+    imageDraft.reset();
+    mapDraft.reset();
     setFitVersion(0);
   }
 
@@ -121,7 +126,7 @@ export default function ZoneCreatePage() {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = Math.min(frameSize.width - 1, Math.max(0, Math.round((event.clientX - bounds.left) / bounds.width * frameSize.width)));
     const y = Math.min(frameSize.height - 1, Math.max(0, Math.round((event.clientY - bounds.top) / bounds.height * frameSize.height)));
-    setImagePoints(points => points.length === 4 ? points : [...points, { x, y }]);
+    imageDraft.append({ x, y });
   }
 
   async function saveZone() {
@@ -168,7 +173,15 @@ export default function ZoneCreatePage() {
   if (!canCreate) return <div className="notice warning">Недостаточно прав для создания зоны.</div>;
   const activeTab = tabs.indexOf(tab);
 
-  return <section className="page-stack zone-create">
+  return <section className="page-stack zone-create" onKeyDown={event => {
+    if (saving) return;
+    const command = geometryHistoryCommand(event);
+    const draft = tab === tabs[0] ? imageDraft : tab === tabs[2] ? mapDraft : undefined;
+    if (!command || !draft) return;
+    event.preventDefault();
+    if (command === 'undo') draft.undo();
+    else draft.redo();
+  }}>
     <div className="page-heading"><h1>Создать парковочную зону</h1></div>
     <div className="zone-create-tabs" role="tablist" aria-label="Разметка зоны" onKeyDown={event => {
       const indexes: Record<string, number> = { ArrowRight: (activeTab + 1) % tabs.length,
@@ -197,7 +210,7 @@ export default function ZoneCreatePage() {
         </div>}
 
         {tab === tabs[0] && camera && <>
-          <div className="small">Отметьте четыре угла на кадре по порядку. На карте используйте тот же порядок.</div>
+          <div className="small">Отметьте четыре угла на кадре по порядку. Можно использовать координаты и перемещение вершин с клавиатуры. На карте используйте тот же порядок.</div>
           {snapshot.url && <div className="zone-create-frame" onClick={addImagePoint}>
             <img src={snapshot.url} alt="Кадр выбранной камеры" draggable={false}
               onLoad={event => setFrameSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
@@ -205,7 +218,7 @@ export default function ZoneCreatePage() {
             {frameSize && <svg aria-hidden="true" viewBox={`0 0 ${frameSize.width} ${frameSize.height}`} preserveAspectRatio="none">
               <polyline points={(imagePoints.length === 4 ? [...imagePoints, imagePoints[0]] : imagePoints).map(point => `${point.x},${point.y}`).join(' ')} />
             </svg>}
-            {frameSize && imagePoints.map((point, index) => <span key={index} className="zone-frame-point"
+            {frameSize && imagePoints.map((point, index) => <span key={index} className="zone-frame-point" data-selected={index === imageDraft.selectedIndex} aria-hidden="true"
               style={{ left: `${point.x / frameSize.width * 100}%`, top: `${point.y / frameSize.height * 100}%` }}>{index + 1}</span>)}
           </div>}
           {!canViewLive && !canViewStored && <div className="notice warning">Недостаточно прав для просмотра кадра камеры.</div>}
@@ -214,11 +227,12 @@ export default function ZoneCreatePage() {
             <Button variant="ghost" onClick={() => { setFrameSize(undefined); setSnapshotRetry(value => value + 1); }}>Повторить</Button>
           </div>}
           {imagePoints.length === 4 && !hasImage && <div className="notice warning">Отметьте четыре разные вершины выпуклого контура по порядку.</div>}
-          {frameSize && <CoordinateEntry key={cameraId} count={imagePoints.length}
-            x={{ label: 'X, пиксели', min: 0, max: frameSize.width - 1, step: 1 }}
-            y={{ label: 'Y, пиксели', min: 0, max: frameSize.height - 1, step: 1 }}
-            onAdd={point => setImagePoints(points => [...points, point])} />}
-          <Button variant="ghost" disabled={!imagePoints.length} onClick={() => setImagePoints(points => points.slice(0, -1))}>Убрать последнюю точку</Button>
+          {frameSize && <VertexFields key={cameraId} points={imagePoints} allowAdd
+            bounds={frameVertexBounds(frameSize.width, frameSize.height)} selectedIndex={imageDraft.selectedIndex}
+            onSelect={imageDraft.select} onChange={imageDraft.setVertex} disabled={saving} />}
+          <GeometryHistoryButtons canUndo={!saving && imageDraft.canUndo} canRedo={!saving && imageDraft.canRedo}
+            onUndo={imageDraft.undo} onRedo={imageDraft.redo} />
+          <Button variant="ghost" disabled={!imagePoints.length} onClick={imageDraft.removeLast}>Убрать последнюю точку</Button>
         </>}
 
         {tab === tabs[1] && <div className="zone-create-properties">
@@ -248,22 +262,25 @@ export default function ZoneCreatePage() {
           <div className="zone-create-map" role="group" aria-label="Карта для разметки зоны">
             <Suspense fallback={<div className="empty-state" role="status">Загрузка карты…</div>}>
               <YandexZoneGeometryMap center={center} points={mapPoints} otherZones={noOverlays} fitVersion={fitVersion}
+                selectedVertex={mapDraft.selectedIndex} onVertexSelect={mapDraft.select}
                 onMapClick={point => {
                   if (savingRef.current || Date.now() < ignoreMapClickUntil.current) return;
-                  setMapPoints(points => points.length === 4 ? points : [...points, point]);
+                  mapDraft.append({ x: point.lng, y: point.lat });
                 }}
-                onPointsCommit={points => { if (!savingRef.current) setMapPoints(points); }}
+                onPointsCommit={points => { if (!savingRef.current) mapDraft.replace(points.map(({ lng, lat }) => ({ x: lng, y: lat }))); }}
                 onInteractionStart={() => { ignoreMapClickUntil.current = Date.now() + 350; }} />
             </Suspense>
           </div>
           {mapPoints.length === 4 && !hasMap && <div className="notice warning">Укажите четыре разные вершины выпуклого контура по порядку.</div>}
-          <CoordinateEntry count={mapPoints.length} x={{ label: 'Долгота', min: -180, max: 180 }}
-            y={{ label: 'Широта', min: -90, max: 90 }}
-            onAdd={({ x, y }) => {
-              setMapPoints(points => [...points, { lng: x, lat: y }]);
+          <VertexFields space="map" bounds={MAP_VERTEX_BOUNDS} points={mapDraft.points} allowAdd
+            selectedIndex={mapDraft.selectedIndex} onSelect={mapDraft.select} disabled={saving}
+            onChange={(index, point) => {
+              mapDraft.setVertex(index, point);
               setFitVersion(value => value + 1);
             }} />
-          <Button variant="ghost" disabled={!mapPoints.length} onClick={() => setMapPoints(points => points.slice(0, -1))}>Убрать последнюю точку</Button>
+          <GeometryHistoryButtons canUndo={!saving && mapDraft.canUndo} canRedo={!saving && mapDraft.canRedo}
+            onUndo={mapDraft.undo} onRedo={mapDraft.redo} />
+          <Button variant="ghost" disabled={!mapPoints.length} onClick={mapDraft.removeLast}>Убрать последнюю точку</Button>
         </>}
       </fieldset>
       {error && <div className="notice error" role="alert">{error}</div>}
@@ -276,32 +293,4 @@ export default function ZoneCreatePage() {
       </div>
     </div>
   </section>;
-}
-
-type AxisInput = { label: string; min: number; max: number; step?: number };
-
-function CoordinateEntry({ count, x, y, onAdd }: { count: number; x: AxisInput; y: AxisInput; onAdd: (point: PxPoint) => void }) {
-  const [xValue, setX] = useState('');
-  const [yValue, setY] = useState('');
-  return <details className="zone-coordinate-entry">
-    <summary>Указать координаты вершины</summary>
-    <form className="row zone-coordinate-form" onSubmit={event => {
-      event.preventDefault();
-      if (count >= 4) return;
-      onAdd({ x: Number(xValue), y: Number(yValue) });
-      setX('');
-      setY('');
-      event.currentTarget.querySelector('input')?.focus();
-    }}>
-      <Field label={x.label} htmlFor="zone-vertex-x">
-        <Input id="zone-vertex-x" required type="number" min={x.min} max={x.max} step={x.step ?? 'any'} value={xValue}
-          disabled={count >= 4} onChange={event => setX(event.target.value)} />
-      </Field>
-      <Field label={y.label} htmlFor="zone-vertex-y">
-        <Input id="zone-vertex-y" required type="number" min={y.min} max={y.max} step={y.step ?? 'any'} value={yValue}
-          disabled={count >= 4} onChange={event => setY(event.target.value)} />
-      </Field>
-      <Button type="submit" variant="outline" disabled={count >= 4}>Добавить вершину ({count}/4)</Button>
-    </form>
-  </details>;
 }

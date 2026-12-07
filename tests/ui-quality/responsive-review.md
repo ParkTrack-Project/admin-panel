@@ -98,5 +98,9 @@ not actual browser zoom settings or the OS keyboard. Test those on real devices,
 including the live map when an authorized test map key/environment is available.
 The existing fallback for legacy fullscreen media is covered; labeling
 fullscreen availability still depends on the browser/OS and reports failure
-when the native request is denied. Screen-reader behavior and keyboard-only
-polygon geometry work remain separate tasks.
+when the native request is denied. Screen-reader behavior remains a separate
+manual task.
+
+Keyboard-only polygon creation/editing is covered by the subsequent
+[keyboard geometry review](keyboard-geometry-review.md). The physical-device,
+live-map and screen-reader checks remain separate.

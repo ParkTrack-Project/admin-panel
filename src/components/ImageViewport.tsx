@@ -9,7 +9,12 @@ import type { Stage as KonvaStage } from 'konva/lib/Stage';
 import { Button } from './UiKit';
 import { UiIcon } from './UiIcon';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
-import { fitImageView, resizeImageView, zoomImageView } from '@/geometry/transforms';
+import { fitImageView, resizeImageView, revealImagePoint, screenToImage, zoomImageView } from '@/geometry/transforms';
+import { clampVertex, describeVertex, frameVertexBounds, nextSelection, nudgeVertex, shortcutKey, vertexIndex } from '@/geometry/keyboardGeometry';
+import { canEditWorkspaceZone, saveActiveFrameZone } from '@/geometry/workspaceActions';
+import { useSessionStore } from '@/auth/sessionStore';
+import type { PxPoint } from '@/types';
+import type { KeyboardEvent } from 'react';
 
 function pinchSample(touches: Touch[], bounds: DOMRect) {
   if (touches.length !== 2) return undefined;
@@ -25,10 +30,13 @@ function pinchSample(touches: Touch[], bounds: DOMRect) {
 }
 
 export default function ImageViewport() {
-  const { image, scale, offsetX, offsetY, setView, tool } = useStore(useShallow(state => ({
+  const { image, scale, offsetX, offsetY, setView, tool, draft, activeVertexIndex, activeZone, loading, redrawZoneId } = useStore(useShallow(state => ({
     image: state.image, scale: state.scale, offsetX: state.offsetX, offsetY: state.offsetY,
-    setView: state.setView, tool: state.tool
+    setView: state.setView, tool: state.tool, draft: state.zoneDraft, activeVertexIndex: state.activeVertexIndex,
+    activeZone: state.zones.find(zone => zone.id === state.activeZoneId), loading: state.loading, redrawZoneId: state.redrawZoneId
   })));
+  const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
+  const canUpdate = useSessionStore(state => state.hasPermission('zones.update'));
   const [img] = useImage(image?.url ?? '');
   const shortcutsId = useId();
   const stageRef = useRef<KonvaStage>(null);
@@ -38,6 +46,8 @@ export default function ImageViewport() {
   const [size, setSize] = useState({ w: 100, h: 100 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
+  const [cursor, setCursor] = useState<PxPoint>();
   const lastLayout = useRef<{ url: string; w: number; h: number }>();
 
   const centerImage = useCallback((
@@ -54,7 +64,11 @@ export default function ImageViewport() {
   useEffect(() => {
     function onResize() {
       if (!stageHostRef.current) return;
-      const { clientWidth: w, clientHeight: h } = stageHostRef.current;
+      // clientWidth/clientHeight round to the nearest integer. At fractional
+      // CSS sizes (font metrics, zoom) that can make the canvas extend beyond
+      // its clipped host. An integer floor keeps every canvas pixel reachable.
+      const rect = stageHostRef.current.getBoundingClientRect();
+      const w = Math.floor(rect.width), h = Math.floor(rect.height);
       if (w > 0 && h > 0) setSize(previous => previous.w === w && previous.h === h ? previous : { w, h });
     }
     onResize();
@@ -118,6 +132,147 @@ export default function ImageViewport() {
     const view = zoomImageView(useStore.getState(), factor, pointer);
     setView(view.scale, view.offsetX, view.offsetY);
   }
+
+  function initialCursor(): PxPoint {
+    const state = useStore.getState();
+    if (!state.image) return { x: 0, y: 0 };
+    const center = screenToImage(size.w / 2, size.h / 2, state);
+    return clampVertex({ x: Math.round(center.x), y: Math.round(center.y) },
+      frameVertexBounds(state.image.naturalWidth, state.image.naturalHeight));
+  }
+
+  function reveal(point: PxPoint | undefined) {
+    if (!point) return;
+    const state = useStore.getState();
+    const view = revealImagePoint(state, point, size);
+    if (view.offsetX !== state.offsetX || view.offsetY !== state.offsetY) setView(view.scale, view.offsetX, view.offsetY);
+  }
+
+  function onGeometryKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget || !image || event.defaultPrevented || event.nativeEvent.isComposing
+      || event.ctrlKey || event.metaKey || event.altKey || useFeedbackStore.getState().confirmDialog) return;
+    const state = useStore.getState();
+    if (state.viewMode !== 'labeler') return;
+    const session = useSessionStore.getState();
+    const key = shortcutKey(event);
+    const selectedZone = state.zones.find(zone => zone.id === state.activeZoneId);
+    const editable = !state.loading && canEditWorkspaceZone(selectedZone?.id);
+    const drawing = state.tool === 'drawZone';
+    const canDraw = !state.loading && (state.redrawZoneId === undefined
+      ? session.hasPermission('zones.create') : canEditWorkspaceZone(state.redrawZoneId));
+    const bounds = frameVertexBounds(image.naturalWidth, image.naturalHeight);
+    const points = drawing ? state.zoneDraft ?? [] : selectedZone?.image_quad ?? [];
+    const count = Math.min(4, points.length + (drawing ? 1 : 0));
+    const index = vertexIndex(state.activeVertexIndex, count);
+    const candidate = clampVertex(cursor ?? state.zoneDraft?.at(-1) ?? initialCursor(), bounds);
+    const currentPoint = points[index] ?? (drawing && index === points.length ? candidate : undefined);
+
+    if (key === 'n' && !drawing && !state.loading && session.hasPermission('zones.create')) {
+      event.preventDefault();
+      if (event.repeat) return;
+      const start = initialCursor();
+      state.addZone();
+      setCursor(start);
+      reveal(start);
+      return;
+    }
+    if (key === 'escape' && !state.loading && state.tool !== 'select') {
+      event.preventDefault();
+      if (drawing) state.zoneDraftClear();
+      else state.setTool('select');
+      return;
+    }
+    if (key === 'e' && !drawing && editable) {
+      event.preventDefault();
+      state.setTool('editZone');
+      reveal(selectedZone?.image_quad[index]);
+      return;
+    }
+    if ((key === 's' || key === 'm') && !drawing && editable) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (key === 's') void saveActiveFrameZone();
+      else state.setViewMode('zoneMapSelector');
+      return;
+    }
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      zoom(1.2);
+      if (drawing || state.tool === 'editZone') reveal(currentPoint);
+      return;
+    }
+    if (event.key === '-') {
+      event.preventDefault();
+      zoom(1 / 1.2);
+      return;
+    }
+    if (state.tool === 'select') {
+      const zoneIndex = state.zones.findIndex(zone => zone.id === state.activeZoneId);
+      const selection = nextSelection(zoneIndex, state.zones.length, event.key);
+      if (selection !== undefined && !state.loading) {
+        event.preventDefault();
+        const zone = state.zones[selection];
+        state.selectZone(zone.id);
+        reveal(zone.image_quad[0]);
+        return;
+      }
+      if (event.key === 'Enter' && !state.loading && state.zones.length) {
+        event.preventDefault();
+        if (!selectedZone) {
+          state.selectZone(state.zones[0].id);
+          reveal(state.zones[0].image_quad[0]);
+        } else if (editable) {
+          state.setTool('editZone');
+          reveal(selectedZone.image_quad[index]);
+        }
+        return;
+      }
+      const offsets: Record<string, [number, number]> = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
+      const offset = offsets[event.key];
+      if (offset) {
+        event.preventDefault();
+        setView(state.scale, state.offsetX + offset[0], state.offsetY + offset[1]);
+      }
+      return;
+    }
+    if (drawing ? !canDraw : !editable) return;
+    const selection = nextSelection(index, count, event.key);
+    if (selection !== undefined) {
+      event.preventDefault();
+      state.selectVertex(selection);
+      reveal(points[selection] ?? candidate);
+      return;
+    }
+    if (drawing && index === points.length && points.length < 4 && event.key === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) {
+        state.setFrameVertex(index, candidate);
+        setCursor(candidate);
+      }
+      return;
+    }
+    const next = currentPoint && nudgeVertex(currentPoint, event.key, event.shiftKey, 'frame', bounds);
+    if (next) {
+      event.preventDefault();
+      if (drawing && index === points.length) setCursor(next);
+      else state.setFrameVertex(index, next);
+      reveal(next);
+    }
+  }
+
+  const editable = !loading && !!activeZone && (Number(activeZone.id) < 0 ? canCreate : canUpdate);
+  const canDraw = !loading && (redrawZoneId === undefined || Number(redrawZoneId) < 0 ? canCreate : canUpdate);
+  const drawing = tool === 'drawZone';
+  const selectedIndex = vertexIndex(activeVertexIndex, Math.min(4, (drawing ? draft?.length ?? 0 : activeZone?.image_quad.length ?? 0) + (drawing ? 1 : 0)));
+  const selectedPoint = drawing ? draft?.[selectedIndex] : activeZone?.image_quad[selectedIndex];
+  const adding = drawing && canDraw && selectedIndex === (draft?.length ?? 0) && selectedIndex < 4;
+  const keyboardCursor = image && adding && keyboardFocused
+    ? clampVertex(cursor ?? draft?.at(-1) ?? initialCursor(), frameVertexBounds(image.naturalWidth, image.naturalHeight)) : undefined;
+  const geometryStatus = drawing
+    ? `Вершины ${draft?.length ?? 0}/4 · ${adding ? `Новая вершина ${selectedIndex + 1}${keyboardCursor ? ': ' + describeVertex(keyboardCursor, 'frame') : ''}` : `Вершина ${selectedIndex + 1}${selectedPoint ? ': ' + describeVertex(selectedPoint, 'frame') : ''}`}`
+    : tool === 'editZone' && editable && selectedPoint
+      ? `Вершина ${selectedIndex + 1}: ${describeVertex(selectedPoint, 'frame')}`
+      : `Выбор зон${activeZone ? ` · ${Number(activeZone.id) < 0 ? 'Новая зона' : 'Зона #' + activeZone.id}` : ''} · PgUp/PgDn`;
 
   const onWheel = (e: KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -230,25 +385,23 @@ export default function ImageViewport() {
   };
 
   return (
-    <div className="canvas image-viewport" ref={containerRef} tabIndex={image ? 0 : undefined} role="group" aria-label="Кадр для разметки"
+    <div className="canvas image-viewport" ref={containerRef} tabIndex={image ? 0 : -1} role="group" aria-label="Кадр для разметки"
       aria-describedby={image ? shortcutsId : undefined}
-      onKeyDown={event => {
-        if (event.target !== event.currentTarget || !image) return;
-        const offsets: Record<string, [number, number]> = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
-        const pan = offsets[event.key];
-        if (pan) setView(scale, offsetX + pan[0], offsetY + pan[1]);
-        else if (event.key === '+' || event.key === '=') zoom(1.2);
-        else if (event.key === '-') zoom(1 / 1.2);
-        else return;
-        event.preventDefault();
-      }}>
+      onFocus={event => {
+        if (event.target === event.currentTarget) {
+          setKeyboardFocused(true);
+          setCursor(useStore.getState().zoneDraft?.at(-1) ?? initialCursor());
+        }
+      }}
+      onBlur={event => { if (event.target === event.currentTarget) setKeyboardFocused(false); }}
+      onKeyDown={onGeometryKey}>
       {!image ? (
         <div className="viewport-empty-message" role="status">
           Выберите файл или источник кадра на панели под изображением.
         </div>
       ) : (
         <>
-          <span className="visually-hidden" id={shortcutsId}>Стрелки перемещают кадр, плюс и минус меняют масштаб.</span>
+          <span className="visually-hidden" id={shortcutsId}>PgUp/PgDn — выбор зоны или вершины; Home и End — первая и последняя. N — новая зона, E — редактировать. Стрелки перемещают кадр в режиме выбора, курсор или вершину при разметке; Shift ускоряет. Enter добавляет вершину, Escape отменяет рисование или возвращает выбор. Плюс и минус меняют масштаб. S — сохранить, M — карта. Tab выводит из кадра.</span>
           <div className="toolbar">
             <span className="badge">{Math.round(scale * 100)}%</span>
             <Button type="button" variant="ghost" aria-label="Уменьшить масштаб" onClick={() => zoom(1 / 1.2)}><UiIcon name="minus" /></Button>
@@ -276,6 +429,7 @@ export default function ImageViewport() {
             >
               {isFullscreen ? 'Свернуть' : 'На весь экран'}
             </Button>
+            <span className="geometry-view-status small" role="status" aria-live={keyboardFocused ? 'polite' : 'off'} aria-atomic="true">{geometryStatus}</span>
           </div>
         </>
       )}
@@ -306,7 +460,7 @@ export default function ImageViewport() {
                   height={image.naturalHeight}
                 />
               )}
-              <ZoneLayer />
+              <ZoneLayer keyboardCursor={keyboardCursor} />
             </Layer>
           </Stage>}
       </div>

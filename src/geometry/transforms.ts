@@ -42,3 +42,13 @@ export function screenToImage(x: number, y: number, v: View) {
 export function imageToScreen(x: number, y: number, v: View) {
   return { x: x*v.scale + v.offsetX, y: y*v.scale + v.offsetY };
 }
+
+// Move only as far as necessary to keep the keyboard cursor/selected vertex
+// visible. Do not change the user's chosen zoom.
+export function revealImagePoint(view: View, point: ScreenPoint, viewport: ViewportSize, margin = 24): View {
+  const screen = imageToScreen(point.x, point.y, view);
+  const mx = Math.min(margin, viewport.w / 2), my = Math.min(margin, viewport.h / 2);
+  const x = Math.max(mx, Math.min(viewport.w - mx, screen.x));
+  const y = Math.max(my, Math.min(viewport.h - my, screen.y));
+  return { scale: view.scale, offsetX: view.offsetX + x - screen.x, offsetY: view.offsetY + y - screen.y };
+}

@@ -1,9 +1,13 @@
 import type { ParkingZone, PxPoint } from '@/types';
 import { isZoneQuad } from './zoneGeometry';
 
+export function mapVertexSlots(zone: ParkingZone): Array<PxPoint | undefined> {
+  return zone.points.map(({ longitude, latitude }) => longitude == null || latitude == null
+    ? undefined : { x: longitude, y: latitude });
+}
+
 export function mapVertices(zone: ParkingZone): PxPoint[] {
-  return zone.points.flatMap(({ longitude, latitude }) => longitude == null || latitude == null
-    ? [] : [{ x: longitude, y: latitude }]);
+  return mapVertexSlots(zone).filter((point): point is PxPoint => point !== undefined);
 }
 
 export function isMapQuad(points: PxPoint[]) {
@@ -13,7 +17,9 @@ export function isMapQuad(points: PxPoint[]) {
 export function changedZoneFields(zone: ParkingZone, saved: ParkingZone) {
   const frameChanged = JSON.stringify(zone.image_quad) !== JSON.stringify(saved.image_quad);
   const map = mapVertices(zone);
-  const mapChanged = JSON.stringify(map) !== JSON.stringify(mapVertices(saved));
+  // Missing legacy geographic vertices retain their original frame indexes.
+  // Comparing compacted arrays alone would miss a change of the missing slot.
+  const mapChanged = JSON.stringify(mapVertexSlots(zone)) !== JSON.stringify(mapVertexSlots(saved));
   const patch: Partial<ParkingZone> = {};
   if (zone.zone_type !== saved.zone_type) patch.zone_type = zone.zone_type;
   if (zone.capacity !== saved.capacity) patch.capacity = zone.capacity;
