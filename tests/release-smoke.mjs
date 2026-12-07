@@ -1,45 +1,63 @@
-// Local-only fixture for manually exercising the modern API contract. No Dev data.
-import { createServer } from 'vite';
+// Local-only fixture for manual smoke and automated browser tests. No Dev data.
+import { build, createServer, preview } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const port = 5192;
+const port = Number(process.env.LABELER_SMOKE_PORT ?? 5192);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid LABELER_SMOKE_PORT');
+const production = process.argv.includes('--preview');
+const outDir = fileURLToPath(new URL('../node_modules/.cache/labeler-smoke/dist/', import.meta.url));
 process.env.VITE_API_BASE_URL = '/api/v1';
-const user = { user_id: 1, full_name: 'Тестовый администратор', email: 'smoke@example.test', global_role: 'admin',
-  is_active: true, permissions: ['analytics.view', 'analytics.feedback.view', 'analytics.feedback.create', 'cameras.view', 'zones.view'], partner_memberships: [] };
+process.env.VITE_YANDEX_MAPS_API_KEY = '';
+process.env.VITE_YMAPS_API_KEY = '';
+process.env.VITE_ANALYTICS_STALE_MINUTES = '10';
 const token = 'local-smoke-only';
-const now = Date.now();
-const date = minutes => new Date(now - minutes * 60_000).toISOString();
-const users = [user, { user_id: 2, full_name: 'Тестовый оператор', email: 'operator@example.test', phone: '+7 900 000-00-00',
-  global_role: 'user', is_active: true, is_email_verified: true }];
-const partners = [{ partner_id: 1, legal_name: 'Тестовая организация', slug: 'fixture', contact_email: 'org@example.test',
-  contact_phone: null, is_active: true, created_at: date(1440) }];
-const members = [{ partner_membership_id: 1, user_id: 2, email: users[1].email, full_name: users[1].full_name,
-  user_role: 'partner_viewer', read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', created_at: date(1440) }];
-const cameras = Array.from({ length: 57 }, (_, i) => ({ camera_id: i + 1, title: `Камера ${i + 1}`, source: 'Синтетический кадр',
-  image_width: 640, image_height: 360, latitude: 55.75, longitude: 37.62, calib: null, partner_id: 1,
-  is_active: i % 7 !== 0, created_at: date(1440), updated_at: date(1) }));
-const zones = Array.from({ length: 2 }, (_, i) => ({ zone_id: i + 1, camera_id: 1, partner_id: 1, zone_type: 'standard',
-  capacity: 10, pay: 0, occupied: 3, free_count: 7, confidence: .92, is_active: true, location_type: 'open_lot',
-  image_polygon: [[60 + 280 * i, 120], [280 + 280 * i, 120], [280 + 280 * i, 320], [60 + 280 * i, 320]],
-  geometry: { type: 'Polygon', coordinates: [[[37.62 + i * .001, 55.75], [37.6205 + i * .001, 55.75],
-    [37.6205 + i * .001, 55.7505], [37.62 + i * .001, 55.7505], [37.62 + i * .001, 55.75]]] },
-  created_at: date(1440), updated_at: date(1) }));
-const rows = Array.from({ length: 125 }, (_, i) => ({ detection_run_id: 1000 - i, canonical_detection_run_id: 1000 - i,
-  camera_id: 1, zone_id: 1, zone_ids: [1], observed_at: date(i + 1), started_at: date(i + 1), finished_at: date(i + 1),
-  status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
-  free_count: 10 - i % 7, confidence_avg: .92, processing_time_ms: 250, has_raw_snapshot: true, has_annotated_snapshot: true,
-  has_labels: true, has_feedback: i < 3, my_rating: null }));
-const run = id => rows.find(row => row.detection_run_id === Number(id));
-let feedback = [
-  { feedback_id: 4, detection_run_id: 1000, rating: 'incorrect', comment: 'Пропущен автомобиль', error_type: 'false_negative_car', created_at: date(.2) },
-  { feedback_id: 3, detection_run_id: 999, rating: 'partially_correct', comment: 'Частичная оценка', error_type: 'wrong_zone_assignment', created_at: date(.4) },
-  { feedback_id: 2, detection_run_id: 1000, rating: 'partially_correct', comment: 'Другой отзыв', error_type: 'other', created_at: date(.6) },
-  { feedback_id: 1, detection_run_id: 998, rating: 'correct', comment: null, created_at: date(.8) },
-].map(row => ({ ...row, is_read: row.feedback_id % 2 === 0, created_by_user_id: 2, created_by_email: 'operator@example.test', created_by_name: 'Тестовый оператор', detection: run(row.detection_run_id) }));
-let nextFeedbackId = 5;
-const lists = [{ list_id: 1, name: 'Проверка', description: 'Тестовый список', items: [1000, 999, 998] }];
-const jobs = [];
+const parkingToken = 'local-smoke-parking-only';
+
+function createFixture() {
+  const now = process.env.LABELER_SMOKE_TIME ? Date.parse(process.env.LABELER_SMOKE_TIME) : Date.now();
+  const date = minutes => new Date(now - minutes * 60_000).toISOString();
+  const user = { user_id: 1, full_name: 'Тестовый администратор', email: 'smoke@example.test', global_role: 'admin',
+    is_active: true, permissions: ['analytics.view', 'analytics.feedback.view', 'analytics.feedback.create', 'cameras.view', 'zones.view'], partner_memberships: [] };
+  const parkingUser = { user_id: 3, full_name: 'Тестовый сотрудник парковок', email: 'parking@example.test', global_role: 'user',
+    is_active: true, is_email_verified: true, permissions: ['zones.view'], partner_memberships: [{ partner_id: 1, user_id: 3,
+      role: 'partner_parking_viewer', permissions: ['zones.view'], read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', is_active: true }] };
+  const users = [user, { user_id: 2, full_name: 'Тестовый оператор', email: 'operator@example.test', phone: '+7 900 000-00-00',
+    global_role: 'user', is_active: true, is_email_verified: true }, parkingUser];
+  const partners = [{ partner_id: 1, legal_name: 'Тестовая организация', slug: 'fixture', contact_email: 'org@example.test',
+    contact_phone: null, is_active: true, created_at: date(1440) }];
+  const members = [{ partner_membership_id: 1, user_id: 2, email: users[1].email, full_name: users[1].full_name,
+    user_role: 'partner_viewer', read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', created_at: date(1440) },
+    { partner_membership_id: 2, user_id: 3, email: parkingUser.email, full_name: parkingUser.full_name,
+      user_role: 'partner_parking_viewer', read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', created_at: date(1440) }];
+  const cameras = Array.from({ length: 57 }, (_, i) => ({ camera_id: i + 1, title: `Камера ${i + 1}`, source: 'Синтетический кадр',
+    image_width: 640, image_height: 360, latitude: 55.75, longitude: 37.62, calib: null, partner_id: 1,
+    is_active: i % 7 !== 0, created_at: date(1440), updated_at: date(1) }));
+  const zones = Array.from({ length: 2 }, (_, i) => ({ zone_id: i + 1, camera_id: 1, partner_id: 1, zone_type: 'standard',
+    capacity: 10, pay: 0, occupied: 3, free_count: 7, confidence: .92, is_active: true, location_type: 'open_lot',
+    image_polygon: [[60 + 280 * i, 120], [280 + 280 * i, 120], [280 + 280 * i, 320], [60 + 280 * i, 320]],
+    geometry: { type: 'Polygon', coordinates: [[[37.62 + i * .001, 55.75], [37.6205 + i * .001, 55.75],
+      [37.6205 + i * .001, 55.7505], [37.62 + i * .001, 55.7505], [37.62 + i * .001, 55.75]]] },
+    occupancy_updated_at: date(1), created_at: date(1440), updated_at: date(1) }));
+  const rows = Array.from({ length: 125 }, (_, i) => ({ detection_run_id: 1000 - i, canonical_detection_run_id: 1000 - i,
+    camera_id: 1, zone_id: 1, zone_ids: [1], observed_at: date(i + 1), started_at: date(i + 1), finished_at: date(i + 1),
+    status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
+    free_count: 10 - i % 7, confidence_avg: .92, processing_time_ms: 250, has_raw_snapshot: true, has_annotated_snapshot: true,
+    has_labels: true, has_feedback: i < 3, my_rating: null }));
+  const run = id => rows.find(row => row.detection_run_id === Number(id));
+  const feedback = [
+    { feedback_id: 4, detection_run_id: 1000, rating: 'incorrect', comment: 'Пропущен автомобиль', error_type: 'false_negative_car', created_at: date(.2) },
+    { feedback_id: 3, detection_run_id: 999, rating: 'partially_correct', comment: 'Частичная оценка', error_type: 'wrong_zone_assignment', created_at: date(.4) },
+    { feedback_id: 2, detection_run_id: 1000, rating: 'partially_correct', comment: 'Другой отзыв', error_type: 'other', created_at: date(.6) },
+    { feedback_id: 1, detection_run_id: 998, rating: 'correct', comment: null, created_at: date(.8) },
+  ].map(row => ({ ...row, is_read: row.feedback_id % 2 === 0, created_by_user_id: 2, created_by_email: 'operator@example.test', created_by_name: 'Тестовый оператор', detection: run(row.detection_run_id) }));
+  const lists = [{ list_id: 1, name: 'Проверка', description: 'Тестовый список', items: [1000, 999, 998] }];
+  const jobs = [];
+  const sources = [{ source_id: 1, partner_id: 1, entity_type: 'camera', entity_id: 1, source_type: 'detector',
+    title: 'Тестовый источник', status: 'active', is_active: true, last_data_at: date(1), created_at: date(1440), updated_at: date(1) }];
+  return { user, parkingUser, users, partners, members, cameras, zones, rows, run, feedback, nextFeedbackId: 5, lists, jobs, sources, date };
+}
+let state = createFixture();
 function json(res, body, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
 function page(res, items, params) {
   const cursor = Number(params.get('cursor') || 0), limit = Number(params.get('limit') || 50);
@@ -58,19 +76,44 @@ function snapshot(res, id, annotated, size) {
   res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
   res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#384649"/><path d="M0 ${height / 3}H${width}" stroke="#fff" stroke-width="4"/>${cars}<text x="20" y="35" fill="white" font-size="24">#${id} ${annotated ? 'annotated' : 'raw'}</text><rect x="4" y="4" width="${width - 8}" height="${height - 8}" fill="none" stroke="#fff" stroke-width="5"/></svg>`);
 }
-const mock = { name: 'release-smoke', configureServer(server) {
+const destinations = new Map([
+  ['dashboard', '#/'], ['cameras', '#/cameras'], ['zones', '#/zones'], ['analytics', '#/analytics'],
+  ['quality', '#/quality'], ['lists', '#/detection-lists?listId=1'], ['detection-lists', '#/detection-lists'],
+  ['users', '#/users'], ['partners', '#/partners'], ['sources', '#/sources'], ['profile', '#/profile']
+]);
+function installMock(server) {
   server.middlewares.use(async (req, res, next) => {
     const url = new URL(req.url, `http://localhost:${port}`), params = url.searchParams;
+    if (url.pathname === '/__smoke/health') return json(res, { fixture: true, production });
+    if (url.pathname === '/__smoke/reset' && req.method === 'POST') {
+      state = createFixture();
+      return res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+    }
+    const fixture = state;
+    const { user, parkingUser, users, partners, members, cameras, zones, rows, run, lists, jobs, sources, date } = fixture;
     if (url.pathname === '/__smoke') {
-      const dest = params.get('page') === 'quality' ? '#/quality' : params.get('page') === 'lists' ? '#/detection-lists?listId=1' : '#/cameras';
-      res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('parktrack.session.v1',${JSON.stringify(JSON.stringify({ user, accessToken: token }))});location.replace('/${dest}');</script>`);
+      const dest = destinations.get(params.get('page')) ?? '#/cameras';
+      const parking = params.get('role') === 'parking';
+      const session = { user: parking ? parkingUser : user, accessToken: parking ? parkingToken : token };
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('parktrack.session.v1',${JSON.stringify(JSON.stringify(session))});location.replace('/${dest}');</script>`);
       return;
     }
     if (!url.pathname.startsWith('/api/v1/')) return next();
     const path = url.pathname.slice(7), method = req.method;
-    if (req.headers.authorization !== `Bearer ${token}`) return json(res, { detail: 'Fixture requires authentication' }, 401);
-    if (path === '/auth/me') return json(res, user);
+    if (path === '/auth/login' && method === 'POST') {
+      const { login, password } = await body(req);
+      const account = [user, parkingUser].find(account => account.email === login);
+      if (!account || password !== 'smoke-password') return json(res, { detail: 'Неверный логин или пароль' }, 401);
+      return json(res, { access_token: account === user ? token : parkingToken, token_type: 'bearer', expires_in: 3600, user: account });
+    }
+    const actor = req.headers.authorization === `Bearer ${token}` ? user
+      : req.headers.authorization === `Bearer ${parkingToken}` ? parkingUser : undefined;
+    if (!actor) return json(res, { detail: 'Fixture requires authentication' }, 401);
+    if (path === '/auth/me') return json(res, actor);
     if (path === '/auth/logout') return res.writeHead(204).end();
+    if (actor === parkingUser && path !== '/users/me' && !(method === 'GET' && /^\/zones(?:\/\d+)?$/.test(path))) {
+      return json(res, { detail: 'Недостаточно прав' }, 403);
+    }
     if (path === '/cameras') return json(res, cameras.filter(camera => (!params.get('q') || camera.title.includes(params.get('q'))) && (params.get('is_active') == null || camera.is_active === (params.get('is_active') === 'true'))));
     if (/^\/cameras\/\d+$/.test(path)) {
       const camera = cameras.find(camera => camera.camera_id === Number(path.split('/').pop()));
@@ -87,7 +130,7 @@ const mock = { name: 'release-smoke', configureServer(server) {
     }
     if (path === '/users') return offsetPage(res, users, params);
     if (/^\/users\/(?:me|\d+)$/.test(path)) {
-      const id = path.endsWith('/me') ? 1 : Number(path.split('/').pop());
+      const id = path.endsWith('/me') ? actor.user_id : Number(path.split('/').pop());
       const profile = users.find(user => user.user_id === id);
       if (!profile) return json(res, { detail: 'Not found' }, 404);
       if (method === 'PUT') Object.assign(profile, await body(req));
@@ -96,7 +139,8 @@ const mock = { name: 'release-smoke', configureServer(server) {
     if (path === '/partners') return offsetPage(res, partners, params);
     if (path === '/partners/1') return json(res, partners[0]);
     if (path === '/partners/1/members') return offsetPage(res, members, params);
-    if (path === '/sources') return offsetPage(res, [], params);
+    if (path === '/sources') return offsetPage(res, sources, params);
+    if (path === '/sources/1') return json(res, sources[0]);
     if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360]);
     const analytics = path.replace(/^\/admin\/analytics/, '');
     if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, rows, params);
@@ -108,24 +152,24 @@ const mock = { name: 'release-smoke', configureServer(server) {
       if (operation === 'labels') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Disposition': `attachment; filename="${id}.txt"` }).end('0 0.5 0.5 0.2 0.2\n');
       if (operation === 'my-feedback') {
         if (method === 'PUT') {
-          const rating = await body(req); const saved = { ...rating, detection_run_id: Number(id), feedback_id: nextFeedbackId++, created_at: new Date().toISOString(), created_by_user_id: 1, created_by_email: user.email, created_by_name: user.full_name, is_read: false, detection: item };
-          feedback = [saved, ...feedback.filter(row => row.detection_run_id !== Number(id) || row.created_by_user_id !== 1)];
+          const rating = await body(req); const saved = { ...rating, detection_run_id: Number(id), feedback_id: fixture.nextFeedbackId++, created_at: date(0), created_by_user_id: actor.user_id, created_by_email: actor.email, created_by_name: actor.full_name, is_read: false, detection: item };
+          fixture.feedback = [saved, ...fixture.feedback.filter(row => row.detection_run_id !== Number(id) || row.created_by_user_id !== actor.user_id)];
           item.my_rating = saved.rating; item.has_feedback = true;
           return json(res, saved);
         }
-        return json(res, feedback.find(row => row.detection_run_id === Number(id) && row.created_by_user_id === 1) ?? { detail: 'No feedback' }, item.my_rating ? 200 : 404);
+        return json(res, fixture.feedback.find(row => row.detection_run_id === Number(id) && row.created_by_user_id === actor.user_id) ?? { detail: 'No feedback' }, item.my_rating ? 200 : 404);
       }
-      if (operation === 'feedback') return json(res, { items: feedback.filter(row => row.detection_run_id === Number(id)) });
+      if (operation === 'feedback') return json(res, { items: fixture.feedback.filter(row => row.detection_run_id === Number(id)) });
       return json(res, item);
     }
     if (analytics === '/feedback/read-status' && method === 'PATCH') {
       const { feedback_ids, is_read } = await body(req);
-      for (const row of feedback) if (feedback_ids.includes(row.feedback_id)) row.is_read = is_read;
+      for (const row of fixture.feedback) if (feedback_ids.includes(row.feedback_id)) row.is_read = is_read;
       return json(res, { updated_count: feedback_ids.length });
     }
     if (analytics === '/feedback') {
-      if (method === 'DELETE') { const { feedback_ids } = await body(req); feedback = feedback.filter(row => !feedback_ids.includes(row.feedback_id)); return json(res, { updated_count: feedback_ids.length }); }
-      return page(res, feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) &&
+      if (method === 'DELETE') { const { feedback_ids } = await body(req); fixture.feedback = fixture.feedback.filter(row => !feedback_ids.includes(row.feedback_id)); return json(res, { updated_count: feedback_ids.length }); }
+      return page(res, fixture.feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) &&
         (!params.get('detection_run_id') || row.detection_run_id === Number(params.get('detection_run_id'))) &&
         (params.get('is_read') === null || row.is_read === (params.get('is_read') === 'true'))), params);
     }
@@ -149,10 +193,26 @@ const mock = { name: 'release-smoke', configureServer(server) {
       return json(res, publicList(list));
     }
     if (/^\/detection-exports\/\d+$/.test(analytics)) { const job = jobs[Number(analytics.split('/').pop()) - 1]; job.status = 'completed'; job.processed_detections = job.total_detections; return json(res, job); }
-    if (path.startsWith('/admin/analytics/')) return json(res, { items: [], points: [] });
+    if (analytics === '/summary') return json(res, { active_zones_count: zones.length, total_capacity: 20, current_occupied_count: 6,
+      current_free_count: 14, avg_confidence: .92, freshest_update_at: date(1), zones: zones.map(zone => ({ zone_id: zone.zone_id,
+        camera_id: zone.camera_id, capacity: zone.capacity, occupied_count: zone.occupied, free_count: zone.free_count, last_update_at: date(1) })) });
+    if (analytics === '/detector-health') return json(res, { items: zones.map(zone => ({ zone_id: zone.zone_id, camera_id: zone.camera_id,
+      capacity: zone.capacity, occupied_count: zone.occupied, free_count: zone.free_count, confidence_avg: .92, status: 'online', last_update_at: date(1) })) });
+    if (['/occupancy-history', '/confidence', '/observations-rate', '/occupancy-heatmap'].includes(analytics)) return json(res, {
+      points: Array.from({ length: 8 }, (_, i) => ({ ts: date((8 - i) * 5), occupied_count: i + 2, capacity: 20,
+        free_count: 18 - i, confidence_avg: .9 + i / 100, observations_count: 7 })) });
+    if (['/update-frequency', '/occupancy-forecast', '/forecast-quality'].includes(analytics)) return json(res, { items: [], points: [] });
+    res.setHeader('X-Smoke-Unmocked', 'true');
     return json(res, { detail: 'Missing mock endpoint' }, 404);
   });
-} };
-const server = await createServer({ root, plugins: [mock], server: { host: '127.0.0.1', port, strictPort: true } });
-await server.listen();
+}
+const mock = { name: 'release-smoke', configureServer: installMock, configurePreviewServer: installMock };
+const binding = { host: '127.0.0.1', port, strictPort: true };
+if (production) {
+  await build({ root, build: { outDir, emptyOutDir: true, manifest: true } });
+  await preview({ root, plugins: [mock], build: { outDir }, preview: binding });
+} else {
+  const server = await createServer({ root, plugins: [mock], server: binding });
+  await server.listen();
+}
 console.log(`Local smoke: http://127.0.0.1:${port}/__smoke`);

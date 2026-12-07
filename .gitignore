@@ -46,6 +46,7 @@ Icon?
 # --- Tests / coverage ---
 coverage/
 .jest/
+output/playwright/
 *.lcov
 
 # --- Misc ---
