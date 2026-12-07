@@ -197,7 +197,7 @@ src/
 
 ## Требования
 
-- Node.js 18+;
+- Node.js 22.12+ (рекомендуется 24);
 - npm;
 - запущенный backend из `api-server`;
 - доступный PostgreSQL backend-а;
@@ -280,6 +280,22 @@ npm run lint
 ```
 
 Регрессионные тесты: `npm test`. Для ручной проверки современного API-контракта с синтетическими данными запустите `npm run smoke` и откройте `http://127.0.0.1:5192/__smoke` (`?page=quality` или `?page=lists`). Стенд работает только на localhost и не обращается к Dev API.
+
+### Автоматические проверки UI
+
+Для браузерных тестов используйте Node.js 22.12+ и локальный Chromium из Playwright:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+npm run test:a11y
+npm run quality:baseline:check
+```
+
+`npm run test:quality` запускает все наборы. Они проверяют production-сборку с изолированным синтетическим API, не затрагивая Dev, реальные камеры или базы данных. HTML-отчёт и скриншоты сохраняются в `output/playwright/`.
+
+Измерения доступности, ширины интерфейса, объёма JS/CSS и числа API-запросов сравниваются с [зафиксированным baseline](tests/ui-quality/baseline.md). Браузерные проверки также требуют нулевого числа подтверждённых нарушений axe A/AA, включая при перезаписи baseline. Команда `npm run quality:baseline:record` обновляет его только после полного успешного измерения; изменения baseline следует проверять при ревью. Подробности и ограничения описаны в [документации тестов](tests/ui-quality/README.md).
 
 Локальный просмотр production-сборки:
 

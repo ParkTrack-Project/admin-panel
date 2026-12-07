@@ -1,11 +1,12 @@
 import { Stage, Layer, Image as KImage } from 'react-konva';
 import useImage from 'use-image';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
 import ZoneLayer from './ZoneLayer';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Button } from './UiKit';
+import { UiIcon } from './UiIcon';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { fitImageView, resizeImageView } from '@/geometry/transforms';
 
@@ -15,6 +16,7 @@ export default function ImageViewport() {
     setView: state.setView, tool: state.tool
   })));
   const [img] = useImage(image?.url ?? '');
+  const shortcutsId = useId();
   const stageRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ scale, offsetX, offsetY });
@@ -209,7 +211,8 @@ export default function ImageViewport() {
   };
 
   return (
-    <div className="canvas image-viewport" ref={containerRef} tabIndex={image ? 0 : undefined} aria-label="Кадр для разметки"
+    <div className="canvas image-viewport" ref={containerRef} tabIndex={image ? 0 : undefined} role="group" aria-label="Кадр для разметки"
+      aria-describedby={image ? shortcutsId : undefined}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || !image) return;
         const offsets: Record<string, [number, number]> = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
@@ -226,10 +229,11 @@ export default function ImageViewport() {
         </div>
       ) : (
         <>
+          <span className="visually-hidden" id={shortcutsId}>Стрелки перемещают кадр, плюс и минус меняют масштаб.</span>
           <div className="toolbar">
             <span className="badge">{Math.round(scale * 100)}%</span>
-            <Button type="button" variant="ghost" aria-label="Уменьшить масштаб" onClick={() => zoom(1 / 1.2)}>−</Button>
-            <Button type="button" variant="ghost" aria-label="Увеличить масштаб" onClick={() => zoom(1.2)}>+</Button>
+            <Button type="button" variant="ghost" aria-label="Уменьшить масштаб" onClick={() => zoom(1 / 1.2)}><UiIcon name="minus" /></Button>
+            <Button type="button" variant="ghost" aria-label="Увеличить масштаб" onClick={() => zoom(1.2)}><UiIcon name="plus" /></Button>
             <Button type="button" variant="ghost" title="Исходный масштаб" onClick={() => centerImage(size.w, size.h, true)}>1:1</Button>
             <Button
               type="button"

@@ -283,8 +283,21 @@ test('design tokens provide AA contrast for primary text, control borders, and a
     .reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
   for (const theme of [light, dark]) {
-    for (const foreground of ['text', 'muted', 'link']) assert.ok(contrast(theme[foreground], theme.panel) >= 4.5, foreground);
+    for (const foreground of ['text', 'muted', 'link']) {
+      for (const background of ['panel', 'panel-soft', 'surface-active', 'bg']) {
+        assert.ok(contrast(theme[foreground], theme[background]) >= 4.5, `${foreground} on ${background}`);
+      }
+    }
+    for (const tone of ['danger', 'warning', 'ok', 'info', 'violet']) {
+      assert.ok(contrast(theme[tone], theme[`${tone}-bg`]) >= 4.5, `${tone} status`);
+    }
+    assert.ok(contrast(theme.danger, theme.panel) >= 4.5, 'inline validation');
+    for (const foreground of ['sidebar-text', 'sidebar-muted']) {
+      for (const background of ['sidebar-bg', 'sidebar-active']) assert.ok(contrast(theme[foreground], theme[background]) >= 4.5, foreground);
+    }
+    assert.ok(contrast(theme.panel, theme.text) >= 4.5, 'inverse chart tooltip');
     assert.ok(contrast(theme['control-border'], theme.panel) >= 3);
+    assert.ok(contrast(theme.focus, theme['panel-soft']) >= 3, 'chart focus marker');
     assert.ok(contrast(theme['on-accent'], theme.accent) >= 4.5);
   }
 });

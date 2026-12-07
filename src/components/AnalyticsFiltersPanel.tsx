@@ -3,6 +3,8 @@ import type { Camera } from '@/api/cameras';
 import type { ParkingZone } from '@/types';
 import { defaultFilters, MAX_ANALYTICS_SELECTION, type AnalyticsFilters, type AnalyticsTab } from '@/router/analyticsViewState';
 import { Button, Field, Input, Select } from './UiKit';
+import { UiIcon } from './UiIcon';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 
 const periods = [['today', 'Сегодня'], ['yesterday', 'Вчера'], ['1h', 'Последний час'],
   ['6h', 'Последние 6 часов'], ['12h', 'Последние 12 часов'], ['24h', 'Последние 24 часа'],
@@ -35,7 +37,7 @@ export default function AnalyticsFiltersPanel({ filters, tab, cameras, zones, ca
       {groups.map(group => <EntityPicker key={group.key} title={group.title} options={group.options}
         selected={filters[group.key]} loading={catalog.loading} error={group.error}
         onChange={selected => onChange(previous => ({ ...previous, [group.key]: selected }))} />)}
-      <details className="analytics-filter-disclosure"><summary className="button ghost">Параметры</summary>
+      <details className="analytics-filter-disclosure" onKeyDown={closeDisclosureOnEscape}><summary className="button ghost">Параметры</summary>
         <div className="analytics-filter-menu">
           {tab !== 'detections' && <Field label="Детализация" htmlFor="analytics-step"><Select id="analytics-step" value={filters.granularity} onChange={event => {
             const granularity = event.target.value as AnalyticsFilters['granularity'];
@@ -63,15 +65,15 @@ export default function AnalyticsFiltersPanel({ filters, tab, cameras, zones, ca
         }} />
       </Field>)}
     </div>}
-    <div className="analytics-filter-chips" aria-label="Активные фильтры">
+    <div className="analytics-filter-chips" role="group" aria-label="Активные фильтры">
       {groups.flatMap(group => filters[group.key].map(id => {
         const label = group.options.find(option => option.id === id)?.label ?? `${group.fallback} #${id}`;
         return <Button key={`${group.key}-${id}`} variant="outline" aria-label={`Убрать фильтр ${label}`} onClick={() =>
-          onChange(previous => ({ ...previous, [group.key]: previous[group.key].filter(value => value !== id) }))}>{label} ×</Button>;
+          onChange(previous => ({ ...previous, [group.key]: previous[group.key].filter(value => value !== id) }))}>{label} <UiIcon name="x" /></Button>;
       }))}
-      {tab === 'forecast' && filters.forecastCreatedAt && <Button variant="outline" aria-label="Очистить срез прогноза"
+      {tab === 'forecast' && filters.forecastCreatedAt && <Button variant="outline" aria-label={`Прогнозы до ${new Date(filters.forecastCreatedAt).toLocaleString('ru-RU')} — очистить срез`}
         onClick={() => onChange(previous => ({ ...previous, forecastCreatedAt: '' }))}>
-        Прогнозы до {new Date(filters.forecastCreatedAt).toLocaleString('ru-RU')} ×
+        Прогнозы до {new Date(filters.forecastCreatedAt).toLocaleString('ru-RU')} <UiIcon name="x" />
       </Button>}
     </div>
   </div>;
@@ -93,11 +95,7 @@ function EntityPicker({ title, options, selected, loading, error, onChange }: {
       }
       input.current?.querySelector('input')?.focus();
     }
-  }} onKeyDown={event => {
-    if (event.key !== 'Escape') return;
-    event.currentTarget.open = false;
-    event.currentTarget.querySelector('summary')?.focus();
-  }}>
+  }} onKeyDown={closeDisclosureOnEscape}>
     <summary className="button outline">{title}{selected.length ? ` · ${selected.length}` : ''}</summary>
     <div className="analytics-filter-menu" ref={input}>
       <Input type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label={`Поиск · ${title}`} placeholder="Название или ID" />

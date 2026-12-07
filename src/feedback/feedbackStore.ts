@@ -23,6 +23,8 @@ type ConfirmOptions = Omit<ConfirmDialogState, 'resolve'>;
 
 type FeedbackState = {
   notices: FeedbackNotice[];
+  statusAnnouncement?: FeedbackNotice;
+  errorAnnouncement?: FeedbackNotice;
   confirmDialog?: ConfirmDialogState;
   notify: (tone: FeedbackTone, message: string) => number;
   success: (message: string) => number;
@@ -41,8 +43,10 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
   notify(tone, message) {
     const id = nextNoticeId++;
+    const notice = { id, tone, message };
     set(state => ({
-      notices: [...state.notices, { id, tone, message }]
+      notices: [...state.notices, notice],
+      ...(tone === 'error' ? { errorAnnouncement: notice } : { statusAnnouncement: notice })
     }));
     return id;
   },

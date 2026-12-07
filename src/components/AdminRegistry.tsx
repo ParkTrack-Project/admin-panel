@@ -3,6 +3,8 @@ import { useSessionStore } from '@/auth/sessionStore';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
 import { Button, DataState, Select } from './UiKit';
 import { BulkSelectionCheckbox } from './BulkActionBar';
+import { UiIcon } from './UiIcon';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 import '@/styles/registry.css';
 
 function useRegistryPreferenceKey(registry: string, field: string) {
@@ -121,7 +123,7 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
   }, [filterKey, setPage, saveOffset]);
   return <section className="registry-panel admin-registry" aria-label={label}>
     <div className="registry-toolbar">
-      <details><summary>Колонки</summary>
+      <details onKeyDown={closeDisclosureOnEscape}><summary>Колонки</summary>
         {columns.slice(1).map(column => <label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)}
           onChange={() => setHidden(previous => previous.includes(column.key) ? previous.filter(key => key !== column.key) : [...previous, column.key])} /> {column.label}</label>)}
       </details>
@@ -134,7 +136,7 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
             totalCount={rows.length} busy={busy || loading} label={more ? 'Выбрать все загруженные результаты' : 'Выбрать все результаты'} onToggleAll={selection.onSelectAll} /></th>}
           {shown.map(column => <th key={column.key} scope="col" aria-sort={sort === column.key ? 'ascending' : sort === '-' + column.key ? 'descending' : undefined}>
             {column.sort ? <button type="button" className="registry-sort" onClick={() => { setSort(sort === column.key ? '-' + column.key : column.key); go(0); }}>
-              {column.label} {sort === column.key ? '↑' : sort === '-' + column.key ? '↓' : ''}
+              {column.label} {sort === column.key ? <UiIcon name="chevron-up" /> : sort === '-' + column.key ? <UiIcon name="chevron-down" /> : null}
             </button> : column.label}
           </th>)}
         </tr></thead>
@@ -158,8 +160,8 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
         {[10, 25, 50, 100].map(value => <option value={value} key={value}>{value} на странице</option>)}
       </Select>
       <div className="registry-pagination">
-        <Button variant="ghost" aria-label="Предыдущая страница" disabled={current === 0} onClick={() => go(current - 1)}>‹</Button>
-        <Button variant="ghost" aria-label="Следующая страница" disabled={current === last} onClick={() => go(current + 1)}>›</Button>
+        <Button variant="ghost" aria-label="Предыдущая страница" disabled={current === 0} onClick={() => go(current - 1)}><UiIcon name="chevron-left" /></Button>
+        <Button variant="ghost" aria-label="Следующая страница" disabled={current === last} onClick={() => go(current + 1)}><UiIcon name="chevron-right" /></Button>
       </div>
     </div>
   </section>;

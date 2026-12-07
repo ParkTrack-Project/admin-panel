@@ -1,0 +1,4021 @@
+{
+  "schemaVersion": 1,
+  "fixtureTime": "2026-06-01T12:00:00.000Z",
+  "wcagTags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "recordedWith": {
+    "browser": "Chromium 159.0.8154.6",
+    "node": "v24.14.1"
+  },
+  "bundle": {
+    "initial": {
+      "js": {
+        "files": 3,
+        "bytes": 373671,
+        "gzipBytes": 110904
+      },
+      "css": {
+        "files": 1,
+        "bytes": 68819,
+        "gzipBytes": 13165
+      }
+    },
+    "total": {
+      "js": {
+        "files": 19,
+        "bytes": 891203,
+        "gzipBytes": 277650
+      },
+      "css": {
+        "files": 2,
+        "bytes": 71200,
+        "gzipBytes": 14019
+      }
+    }
+  },
+  "screens": {
+    "login/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "login/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "register/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "register/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "password-reset/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "password-reset/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "password-reset-token/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "password-reset-token/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 0,
+        "apiByRoute": {}
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "dashboard/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 5,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detector-health": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "dashboard/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 5,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detector-health": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "cameras/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 7,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 1,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 2
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 34
+            }
+          ]
+        }
+      }
+    },
+    "cameras/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 7,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 1,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 2
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 34
+            }
+          ]
+        }
+      }
+    },
+    "camera-detail/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/cameras/2/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 2,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/cameras/2/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 2
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 35
+            }
+          ]
+        }
+      }
+    },
+    "camera-detail/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/cameras/2/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 2,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/cameras/2/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 2
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 35
+            }
+          ]
+        }
+      }
+    },
+    "calibration-dialog/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/cameras/2/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 2,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/cameras/2/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "calibration-dialog/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 410273,
+            "gzipBytes": 122960
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/cameras/2/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 2,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/cameras/2/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "labeler/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 712472,
+            "gzipBytes": 216242
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 1,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/admin/cameras/1/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/cameras/1": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 2
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "labeler/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 712472,
+            "gzipBytes": 216242
+          },
+          "css": {
+            "files": 2,
+            "bytes": 71200,
+            "gzipBytes": 14019
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
+          "GET /api/v1/admin/analytics/detections/1000": 1,
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/admin/cameras/1/snapshot": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/cameras/1": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 2
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "zones/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "zones/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "analytics/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 9,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 28
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 28
+            }
+          ]
+        }
+      }
+    },
+    "analytics/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 9,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 28
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 28
+            }
+          ]
+        }
+      }
+    },
+    "analytics-infrastructure/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/detector-health": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 2,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 8
+            }
+          ]
+        }
+      }
+    },
+    "analytics-infrastructure/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/detector-health": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 2,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 8
+            }
+          ]
+        }
+      }
+    },
+    "analytics-detections/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/detections": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 188
+            }
+          ]
+        }
+      }
+    },
+    "analytics-detections/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/detections": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 188
+            }
+          ]
+        }
+      }
+    },
+    "analytics-forecast/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/forecast-quality": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 29,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "analytics-forecast/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 7,
+            "bytes": 495988,
+            "gzipBytes": 147790
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/confidence": 1,
+          "GET /api/v1/admin/analytics/forecast-quality": 1,
+          "GET /api/v1/admin/analytics/observations-rate": 1,
+          "GET /api/v1/admin/analytics/occupancy-history": 1,
+          "GET /api/v1/admin/analytics/summary": 1,
+          "GET /api/v1/admin/analytics/update-frequency": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 29,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "quality/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/feedback": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 26
+            }
+          ]
+        }
+      }
+    },
+    "quality/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/feedback": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 26
+            }
+          ]
+        }
+      }
+    },
+    "incorrect-detections/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 7,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 12
+            }
+          ]
+        }
+      }
+    },
+    "incorrect-detections/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 7,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 12
+            }
+          ]
+        }
+      }
+    },
+    "detection-review/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 10,
+            "bytes": 513445,
+            "gzipBytes": 155220
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/analytics/detections/998/snapshot": 2,
+          "GET /api/v1/admin/analytics/detections/999/my-feedback": 1,
+          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
+          "GET /api/v1/admin/analytics/feedback": 2,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "detection-review/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 10,
+            "bytes": 513445,
+            "gzipBytes": 155220
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 11,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
+          "GET /api/v1/admin/analytics/detections/998/snapshot": 2,
+          "GET /api/v1/admin/analytics/detections/999/my-feedback": 1,
+          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
+          "GET /api/v1/admin/analytics/feedback": 2,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "detection-compare/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 9,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "detection-compare/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 9,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
+          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "detection-lists/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 420770,
+            "gzipBytes": 130626
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 3,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 1
+            }
+          ]
+        }
+      }
+    },
+    "detection-lists/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 420770,
+            "gzipBytes": 130626
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 3,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 1
+            }
+          ]
+        }
+      }
+    },
+    "list-detail/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 420770,
+            "gzipBytes": 130626
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 6,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists/1": 1,
+          "GET /api/v1/admin/analytics/detection-lists/1/exports": 1,
+          "GET /api/v1/admin/analytics/detection-lists/1/items": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 6
+            }
+          ]
+        }
+      }
+    },
+    "list-detail/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 8,
+            "bytes": 420770,
+            "gzipBytes": 130626
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 6,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists/1": 1,
+          "GET /api/v1/admin/analytics/detection-lists/1/exports": 1,
+          "GET /api/v1/admin/analytics/detection-lists/1/items": 1,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 6
+            }
+          ]
+        }
+      }
+    },
+    "list-picker-dialog/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists": 3,
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "list-picker-dialog/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 6,
+            "bytes": 407537,
+            "gzipBytes": 124050
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 10,
+        "apiByRoute": {
+          "GET /api/v1/admin/analytics/detection-lists": 3,
+          "GET /api/v1/admin/analytics/feedback": 3,
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/cameras": 2,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "users/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 5,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 2,
+          "GET /api/v1/partners/1/members": 1,
+          "GET /api/v1/users": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 5
+            }
+          ]
+        }
+      }
+    },
+    "users/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 5,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 2,
+          "GET /api/v1/partners/1/members": 1,
+          "GET /api/v1/users": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 5
+            }
+          ]
+        }
+      }
+    },
+    "partners/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 6,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 2,
+          "GET /api/v1/partners/1": 1,
+          "GET /api/v1/partners/1/members": 1,
+          "GET /api/v1/users": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 3
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "partners/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 6,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 2,
+          "GET /api/v1/partners/1": 1,
+          "GET /api/v1/partners/1/members": 1,
+          "GET /api/v1/users": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 3
+            }
+          ]
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "sources/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/sources": 1,
+          "GET /api/v1/sources/1": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "sources/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 4,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1,
+          "GET /api/v1/sources": 1,
+          "GET /api/v1/sources/1": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "profile/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "profile/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "parking-zones/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "parking-zones/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "access-denied/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "access-denied/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/zones": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    },
+    "confirm-dialog/light": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    },
+    "confirm-dialog/dark": {
+      "cold": {
+        "assets": {
+          "js": {
+            "files": 3,
+            "bytes": 373671,
+            "gzipBytes": 110904
+          },
+          "css": {
+            "files": 1,
+            "bytes": 68819,
+            "gzipBytes": 13165
+          }
+        },
+        "apiRequests": 2,
+        "apiByRoute": {
+          "GET /api/v1/auth/me": 1,
+          "GET /api/v1/partners": 1
+        }
+      },
+      "viewports": {
+        "1440x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "1920x1080": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "820x900": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "390x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "320x844": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        },
+        "844x390": {
+          "documentPx": 0,
+          "mainPx": 0,
+          "labelerPx": 0
+        }
+      },
+      "accessibility": {
+        "1440x900": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": []
+        },
+        "390x844": {
+          "axeVersion": "4.14.1",
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": 4
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -71,7 +71,7 @@ function setup() {
     formatDateTime: value => value ?? '—',
     detectorStatus: value => ({ key: value ?? 'no_data', label: value ?? 'Нет данных' }),
     setAnalyticsRoute: route => routes.push(route),
-    MapDetails: 'details', Input: 'input', Button: 'button'
+    MapDetails: 'details', Input: 'input', Button: 'button', UiIcon: 'icon'
   };
   vm.runInNewContext(script, context);
   return {
@@ -163,7 +163,7 @@ test('list selection focuses once; marker click updates selection and opens came
   tree = state.render({ cameras });
   assert.equal(cameraButtons(tree)[1].props['aria-pressed'], true);
   assert.equal(state.centers.length, 2);
-  nodes(tree).find(node => node.props['aria-label'] === 'Открыть аналитику камеры #2').props.onClick();
+  nodes(tree).find(node => node.props['aria-label'] === 'Аналитика камеры #2').props.onClick();
   assert.equal(state.routes[0].view, 'camera');
   assert.equal(state.routes[0].cameraId, '2');
 });
@@ -177,7 +177,7 @@ test('camera without coordinates remains selectable and openable without moving 
   assert.equal(cameraButtons(tree)[0].props['aria-pressed'], true);
   assert.equal(state.centers.length, 0);
   assert.equal(state.collections.at(-1).items.length, 0);
-  nodes(tree).find(node => node.props['aria-label'] === 'Открыть аналитику камеры #1').props.onClick();
+  nodes(tree).find(node => node.props['aria-label'] === 'Аналитика камеры #1').props.onClick();
   assert.equal(state.routes[0].cameraId, '1');
 });
 

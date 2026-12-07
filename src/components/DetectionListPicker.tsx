@@ -4,28 +4,31 @@ import { contextReadSignal } from '@/api/http';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { Button, Input, Textarea } from './UiKit';
 import { collectionError, useCursorRows } from './useCursorRows';
+import { useModalDialog } from './useModalDialog';
 
 export default function DetectionListPicker({ ids }: { ids: Array<number | string> }) {
   const runs = [...new Set(ids.map(Number))].filter(id => Number.isSafeInteger(id) && id > 0 && id <= 2147483647);
   const key = runs.join(',');
-  const dialog = useRef<HTMLDialogElement>(null);
   const opening = useRef(0);
   const [opened, setOpened] = useState(false);
+  const dialog = useModalDialog(opened, 'h2');
   function closeForCurrentOpening() {
     const current = opening.current;
     return () => {
-      if (opening.current === current && dialog.current?.open) dialog.current.close();
+      if (opening.current === current && dialog.current?.open) setOpened(false);
     };
   }
   return <>
     <Button variant="outline" disabled={!runs.length} onClick={() => {
-      dialog.current?.showModal();
       opening.current += 1;
       setOpened(true);
     }}>В мои списки{runs.length > 1 ? ` (${runs.length})` : ''}</Button>
     <dialog className="detection-list-picker" ref={dialog} aria-label="Добавить в мои списки"
       onClose={() => { if (!dialog.current?.open) setOpened(false); }}
-      onCancel={event => { if (dialog.current?.querySelector('[data-saving="true"]')) event.preventDefault(); }}>
+      onCancel={event => {
+        event.preventDefault();
+        if (!dialog.current?.querySelector('[data-saving="true"]')) setOpened(false);
+      }}>
       {opened && <Picker key={key} runKey={key} closeForCurrentOpening={closeForCurrentOpening} />}
     </dialog>
   </>;
@@ -102,9 +105,10 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
     finally { busy.current = false; setSaving(false); }
   }
   return <form className="page-stack" data-saving={saving} onSubmit={add}>
-    <h2>Добавить в мои списки</h2>
+    <h2 tabIndex={-1}>Добавить в мои списки</h2>
     {lists.loading && <p role="status">Загрузка списков…</p>}
     {checking && !!lists.rows.length && <p role="status">Проверяем, в какие списки входят выбранные распознавания…</p>}
+    {saving && <p role="status">Добавление распознаваний…</p>}
     {(error || lists.error) && <p role="alert">{error ?? lists.error}</p>}
     {lists.error && <Button type="button" variant="ghost" onClick={lists.refresh}>Повторить</Button>}
     {lists.rows.map(list => <label key={list.list_id}>

@@ -8,6 +8,7 @@ import { PartnerNamesContext, useShellPageInfo } from '@/layout/shellPageInfo';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
 import { navigate, routeHref, useHashLocation } from '@/router/routes';
 import { useRegistryPreference } from '@/components/AdminRegistry';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 import '@/styles/registry.css';
 
 const entityLabels: Record<string, string> = {
@@ -227,7 +228,7 @@ export default function SourcesPage() {
         <div className="registry-detail-grid">
           {items.length > 0 ? (
             <div className="registry-panel">
-              <details className="source-registry-columns"><summary>Колонки</summary>
+              <details className="source-registry-columns" onKeyDown={closeDisclosureOnEscape}><summary>Колонки</summary>
                 {['Тип', 'Состояние', 'Объект', 'Организация'].map(label => <label key={label}>
                   <input type="checkbox" checked={!hidden.includes(label)} onChange={() => setHidden(previous =>
                     previous.includes(label) ? previous.filter(item => item !== label) : [...previous, label])} /> {label}
@@ -243,7 +244,7 @@ export default function SourcesPage() {
                           setPreferences(previous => ({ ...previous, ascending: !previous.ascending }));
                           goToPage(0);
                         }}>
-                          Источник <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>
+                          Источник <UiIcon name={ascending ? 'chevron-up' : 'chevron-down'} />
                         </button>
                       </th>
                       {['Тип', 'Состояние', 'Объект', 'Организация'].filter(label => !hidden.includes(label))

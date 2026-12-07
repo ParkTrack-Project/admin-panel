@@ -245,7 +245,7 @@ export default function ZoneCreatePage() {
 
         {tab === tabs[2] && <>
           <div className="small">Отметьте на карте те же четыре угла в порядке, выбранном на кадре.</div>
-          <div className="zone-create-map" aria-label="Карта для разметки зоны">
+          <div className="zone-create-map" role="group" aria-label="Карта для разметки зоны">
             <Suspense fallback={<div className="empty-state" role="status">Загрузка карты…</div>}>
               <YandexZoneGeometryMap center={center} points={mapPoints} otherZones={noOverlays} fitVersion={fitVersion}
                 onMapClick={point => {
