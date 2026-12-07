@@ -16,25 +16,25 @@
     "initial": {
       "js": {
         "files": 3,
-        "bytes": 373671,
-        "gzipBytes": 110904
+        "bytes": 373695,
+        "gzipBytes": 110903
       },
       "css": {
         "files": 1,
-        "bytes": 68819,
-        "gzipBytes": 13165
+        "bytes": 70754,
+        "gzipBytes": 13450
       }
     },
     "total": {
       "js": {
         "files": 19,
-        "bytes": 891203,
-        "gzipBytes": 277650
+        "bytes": 892462,
+        "gzipBytes": 278214
       },
       "css": {
         "files": 2,
-        "bytes": 71200,
-        "gzipBytes": 14019
+        "bytes": 73192,
+        "gzipBytes": 14329
       }
     }
   },
@@ -44,13 +44,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -106,13 +106,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -168,13 +168,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -230,13 +230,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -292,13 +292,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -354,13 +354,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -416,13 +416,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -478,13 +478,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 0,
@@ -540,13 +540,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 5,
@@ -608,13 +608,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 5,
@@ -676,13 +676,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 7,
@@ -756,13 +756,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 7,
@@ -836,13 +836,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 11,
@@ -918,13 +918,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 11,
@@ -1000,13 +1000,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 11,
@@ -1072,13 +1072,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 410273,
-            "gzipBytes": 122960
+            "bytes": 410297,
+            "gzipBytes": 122956
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 11,
@@ -1144,13 +1144,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 712472,
-            "gzipBytes": 216242
+            "bytes": 713227,
+            "gzipBytes": 216584
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 10,
@@ -1216,13 +1216,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 712472,
-            "gzipBytes": 216242
+            "bytes": 713227,
+            "gzipBytes": 216584
           },
           "css": {
             "files": 2,
-            "bytes": 71200,
-            "gzipBytes": 14019
+            "bytes": 73192,
+            "gzipBytes": 14329
           }
         },
         "apiRequests": 10,
@@ -1288,13 +1288,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -1360,13 +1360,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -1432,13 +1432,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 9,
@@ -1503,7 +1503,7 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 28
+              "nodes": 25
             }
           ]
         }
@@ -1514,13 +1514,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 9,
@@ -1585,7 +1585,7 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 28
+              "nodes": 25
             }
           ]
         }
@@ -1596,13 +1596,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 11,
@@ -1674,13 +1674,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 11,
@@ -1752,13 +1752,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -1830,13 +1830,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -1908,13 +1908,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -1954,7 +1954,7 @@
         },
         "320x844": {
           "documentPx": 0,
-          "mainPx": 29,
+          "mainPx": 0,
           "labelerPx": 0
         },
         "844x390": {
@@ -1981,13 +1981,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 495988,
-            "gzipBytes": 147790
+            "bytes": 496516,
+            "gzipBytes": 148014
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -2027,7 +2027,7 @@
         },
         "320x844": {
           "documentPx": 0,
-          "mainPx": 29,
+          "mainPx": 0,
           "labelerPx": 0
         },
         "844x390": {
@@ -2054,13 +2054,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -2126,13 +2126,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -2198,13 +2198,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 7,
@@ -2270,13 +2270,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 7,
@@ -2342,13 +2342,13 @@
         "assets": {
           "js": {
             "files": 10,
-            "bytes": 513445,
-            "gzipBytes": 155220
+            "bytes": 513973,
+            "gzipBytes": 155445
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 11,
@@ -2413,13 +2413,13 @@
         "assets": {
           "js": {
             "files": 10,
-            "bytes": 513445,
-            "gzipBytes": 155220
+            "bytes": 513973,
+            "gzipBytes": 155445
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 11,
@@ -2484,13 +2484,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 9,
@@ -2553,13 +2553,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 9,
@@ -2622,13 +2622,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 420770,
-            "gzipBytes": 130626
+            "bytes": 420794,
+            "gzipBytes": 130619
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 3,
@@ -2693,13 +2693,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 420770,
-            "gzipBytes": 130626
+            "bytes": 420794,
+            "gzipBytes": 130619
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 3,
@@ -2764,13 +2764,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 420770,
-            "gzipBytes": 130626
+            "bytes": 420794,
+            "gzipBytes": 130619
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 6,
@@ -2838,13 +2838,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 420770,
-            "gzipBytes": 130626
+            "bytes": 420794,
+            "gzipBytes": 130619
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 6,
@@ -2912,13 +2912,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -2980,13 +2980,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 407537,
-            "gzipBytes": 124050
+            "bytes": 407561,
+            "gzipBytes": 124046
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 10,
@@ -3048,13 +3048,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 5,
@@ -3120,13 +3120,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 5,
@@ -3192,13 +3192,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 6,
@@ -3270,13 +3270,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 6,
@@ -3348,13 +3348,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -3415,13 +3415,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 4,
@@ -3482,13 +3482,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3547,13 +3547,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3612,13 +3612,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3682,13 +3682,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3752,13 +3752,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3817,13 +3817,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3882,13 +3882,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,
@@ -3952,13 +3952,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 373671,
-            "gzipBytes": 110904
+            "bytes": 373695,
+            "gzipBytes": 110903
           },
           "css": {
             "files": 1,
-            "bytes": 68819,
-            "gzipBytes": 13165
+            "bytes": 70754,
+            "gzipBytes": 13450
           }
         },
         "apiRequests": 2,

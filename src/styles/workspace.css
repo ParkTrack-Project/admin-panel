@@ -286,7 +286,8 @@
   .admin-content-cameras { overflow: auto; }
 }
 
-@media (max-height: 485px) {
+@media (max-height: 720px) {
   .admin-sidebar { overflow-y: auto; }
   .admin-profile-actions { position: static; }
+  .admin-app[data-sidebar='collapsed'] .admin-nav-item:is(:hover, :focus-visible)::after { display: none; }
 }

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["playwright.config.ts", "tests/ui-quality/**/*.ts"]
+  "include": ["playwright.config.ts", "playwright.responsive.config.ts", "tests/ui-quality/**/*.ts"]
 }

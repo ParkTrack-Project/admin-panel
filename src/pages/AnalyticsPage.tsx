@@ -256,6 +256,7 @@ function formatAxisNumber(value: number, unit?: string) {
 }
 
 function chartTickAnchor(index: number, total: number): 'start' | 'middle' | 'end' {
+  if (total === 1) return 'middle';
   if (index === 0) return 'start';
   if (index === total - 1) return 'end';
   return 'middle';
@@ -1134,6 +1135,8 @@ function LineChart({
   xLabel?: string;
   yLabel?: string;
 }) {
+  const hasData = series.some(item => item.points.some(point => typeof point.y === 'number' && Number.isFinite(point.y)));
+  const { ref: chartRef, width } = useChartWidth(hasData);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialHiddenSeries));
   const [tooltip, setTooltip] = useState<{
     key: string;
@@ -1153,9 +1156,8 @@ function LineChart({
   const values = visibleSeries.flatMap(item => item.points.map(point => point.y).filter((value): value is number => typeof value === 'number'));
   const maxValue = unit === '%' ? Math.max(100, ...values) : Math.max(1, ...values);
   const minValue = unit === '%' ? 0 : Math.min(0, ...values);
-  const width = 720;
   const height = 260;
-  const padding = { top: 24, right: 20, bottom: 54, left: 58 };
+  const padding = chartPadding(width);
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
   const domain = chartTimeDomain(visibleSeries);
@@ -1168,9 +1170,9 @@ function LineChart({
 
   useEffect(() => {
     setTooltip(undefined);
-  }, [series, granularity, hidden]);
+  }, [series, granularity, hidden, width]);
 
-  if (!series.some(item => item.points.some(point => typeof point.y === 'number' && Number.isFinite(point.y)))) {
+  if (!hasData) {
     return <div className="empty-state">{emptyMessage}</div>;
   }
 
@@ -1189,13 +1191,13 @@ function LineChart({
   const yTicks = unit === '%'
     ? [0, 25, 50, 75, 100]
     : [minValue, minValue + (maxValue - minValue) / 2, maxValue];
+  const tickPositions = chartTickPositions(plotWidth);
   const xTicks = domain
-    ? [
-      { x: padding.left, label: formatAxisDateTime(domain.min) },
-      { x: padding.left + plotWidth / 2, label: formatAxisDateTime(domain.min + (domain.max - domain.min) / 2) },
-      { x: padding.left + plotWidth, label: formatAxisDateTime(domain.max) }
-    ]
-    : [0, 0.5, 1].map(position => {
+    ? tickPositions.map(position => ({
+      x: padding.left + plotWidth * position,
+      label: formatAxisDateTime(domain.min + (domain.max - domain.min) * position)
+    }))
+    : tickPositions.map(position => {
       const points = longestSeries?.points ?? [];
       const index = points.length <= 1 ? 0 : Math.round(position * (points.length - 1));
       return {
@@ -1211,15 +1213,17 @@ function LineChart({
     if (point.y === null) return undefined;
     const pointX = toX(point, index, item.points.length);
     const pointY = toY(point.y);
-    const lines = wrapTooltipLines(chartTooltipLines(item.label, point, tooltipValue(point.y)));
-    const tooltipWidth = Math.min(230, Math.max(128, Math.max(...lines.map(line => line.length)) * 7.2 + 24));
+    const maxWidth = Math.min(230, width - 16);
+    const lines = wrapTooltipLines(chartTooltipLines(item.label, point, tooltipValue(point.y)),
+      Math.max(10, Math.min(26, Math.floor((maxWidth - 24) / 7.2))));
+    const tooltipWidth = Math.min(maxWidth, Math.max(128, Math.max(...lines.map(line => line.length)) * 7.2 + 24));
     const tooltipHeight = Math.max(58, 22 + lines.length * 16);
     let boxX = pointX + 12;
     let boxY = pointY - tooltipHeight - 12;
-    if (boxX + tooltipWidth > width - padding.right) boxX = pointX - tooltipWidth - 12;
-    if (boxX < padding.left) boxX = padding.left;
+    if (boxX + tooltipWidth > width - 8) boxX = pointX - tooltipWidth - 12;
+    boxX = Math.max(8, Math.min(width - tooltipWidth - 8, boxX));
     if (boxY < padding.top) boxY = pointY + 12;
-    if (boxY + tooltipHeight > height - padding.bottom) boxY = height - padding.bottom - tooltipHeight;
+    boxY = Math.max(8, Math.min(height - tooltipHeight - 8, boxY));
     return {
       key: `${item.key}-${index}`,
       x: pointX,
@@ -1239,7 +1243,7 @@ function LineChart({
   };
 
   return (
-    <div className="analytics-chart">
+    <div className="analytics-chart" ref={chartRef}>
       <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${yLabel} по оси ${xLabel}`} onClick={() => setTooltip(undefined)}>
         {yTicks.map((tick, index) => {
           const y = toY(tick);
@@ -1324,6 +1328,7 @@ function LineChart({
             y={height - padding.bottom + 22}
             textAnchor={chartTickAnchor(index, xTicks.length)}
             className="chart-axis-tick"
+            data-axis="x"
           >
             {tick.label}
           </text>
@@ -1383,6 +1388,33 @@ function LineChart({
   );
 }
 
+// Keep the SVG coordinate system close to its CSS width instead of shrinking a
+// fixed desktop viewBox (including every label and hit target) on phones.
+function useChartWidth(hasData: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  useEffect(() => {
+    const chart = ref.current;
+    if (!hasData || !chart) return;
+    const measure = () => {
+      if (chart.clientWidth > 0) setWidth(Math.max(180, Math.min(720, chart.clientWidth - 2)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(chart);
+    return () => observer.disconnect();
+  }, [hasData]);
+  return { ref, width };
+}
+
+function chartPadding(width: number) {
+  return { top: 24, right: width < 360 ? 12 : 20, bottom: 54, left: width < 360 ? 50 : 58 };
+}
+
+function chartTickPositions(plotWidth: number) {
+  return plotWidth < 120 ? [.5] : plotWidth < 290 ? [0, 1] : [0, .5, 1];
+}
+
 function BarChart({
   points,
   emptyMessage,
@@ -1399,20 +1431,21 @@ function BarChart({
   const chartPoints = compactBarPoints(points, MAX_CHART_POINTS, granularity);
   const values = chartPoints.map(point => point.y).filter((value): value is number => typeof value === 'number');
   const maxValue = Math.max(1, ...values);
-  const width = 720;
+  const hasData = points.length > 0 && values.length > 0;
+  const { ref: chartRef, width } = useChartWidth(hasData);
   const height = 260;
-  const padding = { top: 24, right: 20, bottom: 54, left: 58 };
+  const padding = chartPadding(width);
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
 
-  if (!points.length || !values.length) {
+  if (!hasData) {
     return <div className="empty-state">{emptyMessage}</div>;
   }
 
   const barStep = plotWidth / chartPoints.length;
-  const barWidth = Math.max(3, Math.min(18, barStep * 0.72));
+  const barWidth = Math.min(18, barStep * 0.72);
   const yTicks = [0, maxValue / 2, maxValue];
-  const xTicks = [0, 0.5, 1].map(position => {
+  const xTicks = chartTickPositions(plotWidth).map(position => {
     const index = chartPoints.length <= 1 ? 0 : Math.round(position * (chartPoints.length - 1));
     return {
       x: padding.left + position * plotWidth,
@@ -1421,7 +1454,7 @@ function BarChart({
   }).filter(tick => tick.label);
 
   return (
-    <div className="analytics-chart">
+    <div className="analytics-chart" ref={chartRef}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${yLabel} по оси ${xLabel}`}>
         {yTicks.map((tick, index) => {
           const y = height - padding.bottom - (tick / maxValue) * plotHeight;
@@ -1454,6 +1487,7 @@ function BarChart({
             y={height - padding.bottom + 22}
             textAnchor={chartTickAnchor(index, xTicks.length)}
             className="chart-axis-tick"
+            data-axis="x"
           >
             {tick.label}
           </text>

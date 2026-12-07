@@ -14,7 +14,7 @@ concurrency:
 jobs:
   checks:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,8 +26,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run typecheck:ui
-      - run: npx playwright install chromium
+      - run: npx playwright install chromium firefox webkit
       - run: npm run test:quality
+      - run: npm run test:responsive:cross-browser
       - name: Upload UI quality reports
         if: always()
         uses: actions/upload-artifact@v4

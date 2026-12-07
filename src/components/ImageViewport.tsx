@@ -5,10 +5,24 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
 import ZoneLayer from './ZoneLayer';
 import type { KonvaEventObject } from 'konva/lib/Node';
+import type { Stage as KonvaStage } from 'konva/lib/Stage';
 import { Button } from './UiKit';
 import { UiIcon } from './UiIcon';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
-import { fitImageView, resizeImageView } from '@/geometry/transforms';
+import { fitImageView, resizeImageView, zoomImageView } from '@/geometry/transforms';
+
+function pinchSample(touches: Touch[], bounds: DOMRect) {
+  if (touches.length !== 2) return undefined;
+  const [a, b] = touches;
+  const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  if (distance < 1) return undefined;
+  return {
+    pair: [a.identifier, b.identifier].sort((x, y) => x - y).join(':'),
+    center: { x: (a.clientX + b.clientX) / 2 - bounds.left, y: (a.clientY + b.clientY) / 2 - bounds.top },
+    distance,
+    frame: [bounds.left, bounds.top, bounds.width, bounds.height].join(':')
+  };
+}
 
 export default function ImageViewport() {
   const { image, scale, offsetX, offsetY, setView, tool } = useStore(useShallow(state => ({
@@ -17,18 +31,14 @@ export default function ImageViewport() {
   })));
   const [img] = useImage(image?.url ?? '');
   const shortcutsId = useId();
-  const stageRef = useRef<any>(null);
+  const stageRef = useRef<KonvaStage>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef({ scale, offsetX, offsetY });
+  const stageHostRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ active: boolean; lastX: number; lastY: number } | null>(null);
   const [size, setSize] = useState({ w: 100, h: 100 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const lastLayout = useRef<{ url: string; w: number; h: number }>();
-
-  useEffect(() => {
-    viewRef.current = { scale, offsetX, offsetY };
-  }, [scale, offsetX, offsetY]);
 
   const centerImage = useCallback((
     viewportWidth = size.w,
@@ -43,8 +53,8 @@ export default function ImageViewport() {
 
   useEffect(() => {
     function onResize() {
-      if (!containerRef.current) return;
-      const { clientWidth: w, clientHeight: h } = containerRef.current;
+      if (!stageHostRef.current) return;
+      const { clientWidth: w, clientHeight: h } = stageHostRef.current;
       if (w > 0 && h > 0) setSize(previous => previous.w === w && previous.h === h ? previous : { w, h });
     }
     onResize();
@@ -53,8 +63,8 @@ export default function ImageViewport() {
     const resizeObserver = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(onResize)
       : undefined;
-    if (resizeObserver && containerRef.current) {
-      resizeObserver.observe(containerRef.current);
+    if (resizeObserver && stageHostRef.current) {
+      resizeObserver.observe(stageHostRef.current);
     }
 
     return () => {
@@ -67,14 +77,6 @@ export default function ImageViewport() {
     function onFullscreenChange() {
       const enteredFullscreen = document.fullscreenElement === containerRef.current;
       setIsFullscreen(enteredFullscreen);
-      window.setTimeout(() => {
-        if (!containerRef.current) return;
-        const nextSize = {
-          w: containerRef.current.clientWidth,
-          h: containerRef.current.clientHeight
-        };
-        if (nextSize.w > 0 && nextSize.h > 0) setSize(nextSize);
-      }, 0);
     }
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -113,9 +115,8 @@ export default function ImageViewport() {
   }, [image, img, size.w, size.h, setView]);
 
   function zoom(factor: number, pointer = { x: size.w / 2, y: size.h / 2 }) {
-    const { scale, offsetX, offsetY } = useStore.getState();
-    const next = factor < 1 ? Math.min(scale, Math.max(0.01, scale * factor)) : Math.max(scale, Math.min(12, scale * factor));
-    setView(next, pointer.x - (pointer.x - offsetX) * next / scale, pointer.y - (pointer.y - offsetY) * next / scale);
+    const view = zoomImageView(useStore.getState(), factor, pointer);
+    setView(view.scale, view.offsetX, view.offsetY);
   }
 
   const onWheel = (e: KonvaEventObject<WheelEvent>) => {
@@ -147,10 +148,9 @@ export default function ImageViewport() {
     currentPan.lastX = clientX;
     currentPan.lastY = clientY;
 
-    const currentView = viewRef.current;
+    const currentView = useStore.getState();
     const nextOffsetX = currentView.offsetX + dx;
     const nextOffsetY = currentView.offsetY + dy;
-    viewRef.current = { ...currentView, offsetX: nextOffsetX, offsetY: nextOffsetY };
     setView(currentView.scale, nextOffsetX, nextOffsetY);
   }
 
@@ -159,13 +159,6 @@ export default function ImageViewport() {
     panRef.current = null;
     setIsPanning(false);
     setStageCursor(tool === 'select' ? 'grab' : 'default');
-  }
-
-  function touchCenter(touches: TouchList) {
-    return {
-      x: (touches[0].clientX + touches[1].clientX) / 2,
-      y: (touches[0].clientY + touches[1].clientY) / 2
-    };
   }
 
   const onMouseDown = (e: KonvaEventObject<MouseEvent>) => {
@@ -186,28 +179,54 @@ export default function ImageViewport() {
     stopPan();
   };
 
-  const onTouchStart = (e: KonvaEventObject<TouchEvent>) => {
-    if (e.evt.touches.length < 2) return;
-    e.evt.preventDefault();
-    const center = touchCenter(e.evt.touches);
-    startPan(center.x, center.y);
-  };
+  useEffect(() => {
+    const host = stageHostRef.current;
+    if (!host) return;
+    let ownsGesture = false;
+    let previous: ReturnType<typeof pinchSample>;
 
-  const onTouchMove = (e: KonvaEventObject<TouchEvent>) => {
-    if (!panRef.current?.active || e.evt.touches.length < 2) return;
-    e.evt.preventDefault();
-    const center = touchCenter(e.evt.touches);
-    movePan(center.x, center.y);
-  };
+    // Capture before Konva handles touchstart or its window-level drag listener
+    // sees touchmove. A single touch still edits/selects/draws as before. Once
+    // a pinch starts, the remaining finger must not become an accidental edit.
+    function onTouch(event: TouchEvent) {
+      if (!host || !stageRef.current) return;
+      const touches = Array.from(event.touches).filter(touch => touch.target instanceof Node && host.contains(touch.target));
+      if (event.type === 'touchstart' && touches.length === 1) {
+        ownsGesture = false;
+        previous = undefined;
+      }
+      if (!ownsGesture && touches.length < 2) return;
+      if (!ownsGesture) {
+        stageRef.current.stopDrag();
+        ownsGesture = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+      if (event.type === 'touchcancel' || !touches.length) {
+        // A cancelled finger may leave another finger on the canvas.
+        // Keep suppressing that gesture until every canvas touch ends.
+        ownsGesture = touches.length > 0;
+        previous = undefined;
+        return;
+      }
+      const next = pinchSample(touches, host.getBoundingClientRect());
+      if (event.type === 'touchmove' && next && previous && next.pair === previous.pair && next.frame === previous.frame) {
+        const view = zoomImageView(useStore.getState(), next.distance / previous.distance, previous.center, next.center);
+        setView(view.scale, view.offsetX, view.offsetY);
+      }
+      previous = next;
+    }
+    const types = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const;
+    for (const type of types) host.addEventListener(type, onTouch, { capture: true, passive: false });
+    return () => {
+      for (const type of types) host.removeEventListener(type, onTouch, true);
+    };
+  }, [image?.url, setView]);
 
-  const onTouchEnd = () => {
-    stopPan();
-  };
-
-  const onDragEnd = (_e: KonvaEventObject<DragEvent>) => {
+  const onDragEnd = (e: KonvaEventObject<DragEvent>) => {
     const st = stageRef.current;
-    if (!st) return;
-    setView(scale, st.x(), st.y());
+    if (!st || e.target !== st) return;
+    setView(useStore.getState().scale, st.x(), st.y());
   };
 
   return (
@@ -258,7 +277,10 @@ export default function ImageViewport() {
               {isFullscreen ? 'Свернуть' : 'На весь экран'}
             </Button>
           </div>
-          <Stage
+        </>
+      )}
+      <div className="image-viewport-stage" ref={stageHostRef}>
+        {image && <Stage
             ref={stageRef}
             width={size.w}
             height={size.h}
@@ -274,10 +296,7 @@ export default function ImageViewport() {
             onMouseUp={onMouseUp}
             onMouseLeave={onMouseUp}
             onContextMenu={e => e.evt.preventDefault()}
-            onTouchStart={onTouchStart}
-            onTouchMove={onTouchMove}
-            onTouchEnd={onTouchEnd}
-            onPointerCancel={onTouchEnd}
+            onPointerCancel={stopPan}
           >
             <Layer>
               {img && (
@@ -289,9 +308,8 @@ export default function ImageViewport() {
               )}
               <ZoneLayer />
             </Layer>
-          </Stage>
-        </>
-      )}
+          </Stage>}
+      </div>
     </div>
   );
 }

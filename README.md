@@ -283,19 +283,21 @@ npm run lint
 
 ### Автоматические проверки UI
 
-Для браузерных тестов используйте Node.js 22.12+ и локальный Chromium из Playwright:
+Для браузерных тестов используйте Node.js 22.12+ и локальные браузеры из Playwright:
 
 ```bash
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:e2e
 npm run test:a11y
+npm run test:responsive
+npm run test:responsive:cross-browser
 npm run quality:baseline:check
 ```
 
-`npm run test:quality` запускает все наборы. Они проверяют production-сборку с изолированным синтетическим API, не затрагивая Dev, реальные камеры или базы данных. HTML-отчёт и скриншоты сохраняются в `output/playwright/`.
+`npm run test:quality` запускает все наборы Chromium, а `npm run test:responsive:cross-browser` — проверки адаптивности в Firefox и WebKit. CI запускает обе команды. Они проверяют production-сборку с изолированным синтетическим API, не затрагивая Dev, реальные камеры или базы данных. HTML-отчёты и скриншоты сохраняются в `output/playwright/` и `output/playwright/cross-browser/`.
 
-Измерения доступности, ширины интерфейса, объёма JS/CSS и числа API-запросов сравниваются с [зафиксированным baseline](tests/ui-quality/baseline.md). Браузерные проверки также требуют нулевого числа подтверждённых нарушений axe A/AA, включая при перезаписи baseline. Команда `npm run quality:baseline:record` обновляет его только после полного успешного измерения; изменения baseline следует проверять при ревью. Подробности и ограничения описаны в [документации тестов](tests/ui-quality/README.md).
+Измерения доступности, ширины интерфейса, объёма JS/CSS и числа API-запросов сравниваются с [зафиксированным baseline](tests/ui-quality/baseline.md). Браузерные проверки требуют нулевого числа подтверждённых нарушений axe A/AA и отсутствия внешнего горизонтального переполнения, включая при перезаписи baseline. Команда `npm run quality:baseline:record` обновляет его только после полного успешного измерения; изменения baseline следует проверять при ревью. Подробности и ограничения описаны в [документации тестов](tests/ui-quality/README.md) и [отчёте об адаптивности](tests/ui-quality/responsive-review.md).
 
 Локальный просмотр production-сборки:
 

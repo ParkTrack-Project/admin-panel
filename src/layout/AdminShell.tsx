@@ -240,7 +240,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
                 {items.map(item => (
                   <a
                     className="admin-nav-item" key={item.route} href={routeHref(item.route)}
-                    data-label={item.label} aria-label={item.label}
+                    data-label={item.label} aria-label={item.label} title={collapsed ? item.label : undefined}
                     aria-current={route === item.route ? 'page' : undefined}
                     onClick={event => void followNavigation(event, item.route)}
                   >

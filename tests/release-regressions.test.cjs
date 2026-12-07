@@ -43,6 +43,23 @@ test('resizing a manually zoomed image preserves the center image point', () => 
   assert.deepEqual(screenToImage(desktop.w / 2, desktop.h / 2, before), screenToImage(mobile.w / 2, mobile.h / 2, after));
 });
 
+test('a moving pinch keeps the same image point under its center and clamps zoom', () => {
+  const { screenToImage, zoomImageView } = load('geometry/transforms');
+  const start = { scale: .5, offsetX: 12, offsetY: 30 };
+  const from = { x: 100, y: 120 }, to = { x: 140, y: 90 };
+  const zoomed = zoomImageView(start, 2, from, to);
+  assert.equal(zoomed.scale, 1);
+  assert.deepEqual(screenToImage(from.x, from.y, start), screenToImage(to.x, to.y, zoomed));
+  const panned = zoomImageView(zoomed, 1, to, from);
+  assert.equal(panned.scale, 1);
+  assert.equal(panned.offsetX, zoomed.offsetX - 40);
+  assert.equal(panned.offsetY, zoomed.offsetY + 30);
+  assert.equal(zoomImageView(start, 100, from).scale, 12);
+  assert.equal(zoomImageView(start, .00001, from).scale, .01);
+  // An exceptionally small fit scale must not jump in the wrong direction.
+  assert.equal(zoomImageView({ ...start, scale: .001 }, .5, from).scale, .001);
+});
+
 test('list membership checks deduplicate runs and cursor overlaps with bounded concurrency', async () => {
   const { collections, countDetectionListMemberships } = load('api/detectionCollections', { './http': {} });
   let pending = 0, peak = 0;
