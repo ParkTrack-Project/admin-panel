@@ -60,6 +60,39 @@ test('a moving pinch keeps the same image point under its center and clamps zoom
   assert.equal(zoomImageView({ ...start, scale: .001 }, .5, from).scale, .001);
 });
 
+test('vertex keyboard nudges respect image bounds, geographic axes and modifier steps', () => {
+  const { nudgeVertex, frameVertexBounds, MAP_VERTEX_BOUNDS, nextSelection, shortcutKey } = load('geometry/keyboardGeometry');
+  const bounds = frameVertexBounds(640, 360);
+  const move = (point, key, fast = false) => nudgeVertex(point, key, fast, 'frame', bounds);
+  assert.equal(move({ x: 0, y: 2 }, 'ArrowLeft').x, 0);
+  assert.equal(move({ x: 635, y: 10 }, 'ArrowRight', true).x, 639);
+  assert.equal(move({ x: 5, y: 10 }, 'ArrowUp').y, 9);
+  assert.equal(move({ x: 5, y: 355 }, 'ArrowDown', true).y, 359);
+  assert.equal(move({ x: 5, y: 10 }, 'Tab'), undefined);
+  assert.equal(nudgeVertex({ x: 37.62, y: 55.75 }, 'ArrowUp', false, 'map', MAP_VERTEX_BOUNDS).y, 55.75001);
+  assert.equal(nudgeVertex({ x: 37.62, y: 55.75 }, 'ArrowRight', true, 'map', MAP_VERTEX_BOUNDS).x, 37.6201);
+  assert.equal(nudgeVertex({ x: 37.62, y: 55.750000123 }, 'ArrowRight', true, 'map', MAP_VERTEX_BOUNDS).y, 55.750000123);
+  assert.equal(nudgeVertex({ x: 179.999999, y: 0 }, 'ArrowRight', true, 'map', MAP_VERTEX_BOUNDS).x, 180);
+  assert.equal(nextSelection(3, 4, 'PageDown'), 0);
+  assert.equal(nextSelection(0, 4, 'PageUp'), 3);
+  assert.equal(nextSelection(-1, 4, 'PageDown'), 0);
+  assert.equal(nextSelection(1, 4, 'End'), 3);
+  assert.equal(shortcutKey({ key: 'т', code: 'KeyN' }), 'n');
+});
+
+test('revealing a keyboard vertex pans minimally and preserves manual zoom', () => {
+  const { revealImagePoint, imageToScreen } = load('geometry/transforms');
+  const view = { scale: 2, offsetX: -300, offsetY: -50 };
+  const unchanged = revealImagePoint(view, { x: 200, y: 100 }, { w: 320, h: 240 });
+  assert.equal(unchanged.offsetX, view.offsetX);
+  assert.equal(unchanged.offsetY, view.offsetY);
+  const next = revealImagePoint(view, { x: 10, y: 350 }, { w: 320, h: 240 });
+  assert.equal(next.scale, 2);
+  const revealed = imageToScreen(10, 350, next);
+  assert.equal(revealed.x, 24);
+  assert.equal(revealed.y, 216);
+});
+
 test('list membership checks deduplicate runs and cursor overlaps with bounded concurrency', async () => {
   const { collections, countDetectionListMemberships } = load('api/detectionCollections', { './http': {} });
   let pending = 0, peak = 0;
@@ -326,6 +359,7 @@ test('refreshing an empty camera keeps draft IDs independent for editing', async
     '@/api/zones': { listAllZones: async () => [] },
     '@/geometry/zoneEdits': load('geometry/zoneEdits', { './zoneGeometry': geometry }),
     '@/geometry/zoneGeometry': geometry,
+    '@/geometry/keyboardGeometry': load('geometry/keyboardGeometry'),
     '@/auth/sessionStore': { useSessionStore: { getState: () => ({ currentPartnerId: 1 }) } }
   });
   useStore.getState().setCamera('42');
@@ -342,6 +376,68 @@ test('refreshing an empty camera keeps draft IDs independent for editing', async
   useStore.getState().updateZone(first.id, { capacity: 4 });
   useStore.getState().updateZone(second.id, { pay: 7 });
   assert.deepEqual(Array.from(useStore.getState().zones, zone => [zone.capacity, zone.pay]), [[4, 0], [1, 7]]);
+});
+
+test('geometry history restores draft selection, rejects no-op/out-of-bounds steps and preserves map vertex slots', async () => {
+  const geometry = load('geometry/zoneGeometry');
+  const edits = load('geometry/zoneEdits', { './zoneGeometry': geometry });
+  let creates = 0;
+  const { useStore } = load('store/useStore', {
+    '@/api/client': { api: {} },
+    '@/api/zones': { listAllZones: async () => [], zonesApi: { create: async () => { creates++; return { zone_id: 9 }; } } },
+    '@/geometry/zoneEdits': edits,
+    '@/geometry/zoneGeometry': geometry,
+    '@/geometry/keyboardGeometry': load('geometry/keyboardGeometry'),
+    '@/auth/sessionStore': { useSessionStore: { getState: () => ({ currentPartnerId: 1 }) } }
+  });
+  const state = () => useStore.getState();
+  state().setCamera('42');
+  state().setViewMode('labeler');
+  state().setImage({ url: 'fixture', naturalWidth: 640, naturalHeight: 360 });
+  state().addZone();
+  assert.equal(state().setFrameVertex(0, { x: 10, y: 10 }), true);
+  assert.equal(state().activeVertexIndex, 1);
+  assert.equal(state().setFrameVertex(1, { x: 100, y: 10 }), true);
+  assert.equal(state().setFrameVertex(0, { x: 12, y: 10 }), true);
+  const before = state().geometryUndo.length;
+  assert.equal(state().setFrameVertex(0, { x: 12, y: 10 }), false);
+  assert.equal(state().setFrameVertex(0, { x: 640, y: 10 }), false);
+  assert.equal(state().setFrameVertex(3, { x: 10, y: 100 }), false);
+  assert.equal(state().geometryUndo.length, before);
+  state().setFrameVertex(2, { x: 100, y: 100 });
+  state().setFrameVertex(3, { x: 100, y: 10 }); // duplicate corner
+  assert.equal(state().tool, 'drawZone');
+  assert.equal(state().zones.length, 0);
+  state().setFrameVertex(3, { x: 12, y: 100 });
+  const draftId = state().activeZoneId;
+  assert.equal(state().tool, 'editZone');
+  assert.ok(draftId < 0);
+  state().setViewMode('zoneMapSelector');
+  state().undoGeometry();
+  assert.equal(state().viewMode, 'labeler');
+  assert.equal(state().tool, 'drawZone');
+  assert.equal(state().zoneDraft.length, 4);
+  state().redoGeometry();
+  assert.equal(state().viewMode, 'zoneMapSelector');
+  assert.equal(state().activeZoneId, draftId);
+  assert.equal(await state().saveZone(draftId), false);
+  assert.equal(creates, 0);
+  assert.equal(state().setMapVertex(draftId, 2, { x: 37.621, y: 55.751 }), true);
+  let slots = edits.mapVertexSlots(state().zones[0]);
+  assert.equal(slots[0], undefined);
+  assert.equal(slots[2].x, 37.621);
+  state().setMapVertex(draftId, 0, { x: 37.62, y: 55.75 });
+  state().setMapVertex(draftId, 1, { x: 37.621, y: 55.75 });
+  state().setMapVertex(draftId, 3, { x: 37.62, y: 55.751 });
+  state().undoGeometry();
+  slots = edits.mapVertexSlots(state().zones[0]);
+  assert.equal(slots[3], undefined);
+  assert.equal(slots[2].x, 37.621);
+  state().redoGeometry();
+  assert.equal(await state().saveZone(draftId), true);
+  assert.equal(creates, 1);
+  assert.equal(state().activeZoneId, 9);
+  assert.equal(state().geometryUndo.length, 0);
 });
 
 test('renders stored polygon rings with five vertices and rejects collapsed geometry', () => {

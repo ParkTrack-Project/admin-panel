@@ -47,6 +47,8 @@ export default function LinkedZoneWorkspace({ zoneId, geometry, from, children }
           cameraMeta: camera,
           zones: workspaceZones, savedZones: workspaceZones,
           activeZoneId: zone.id,
+          activeVertexIndex: 0,
+          zoneDraft: null, redrawZoneId: undefined, geometryUndo: [], geometryRedo: [],
           labelerReturnRoute: 'zones',
           viewMode,
           tool: geometry === 'map' ? 'select' : 'editZone'

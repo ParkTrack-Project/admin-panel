@@ -117,17 +117,29 @@ The application works with the `api-server` backend, uses role-based access cont
 - camera settings and zone property saving;
 - consistent feedback after actions.
 
-Labeling workspace shortcuts:
+Labeling workspace shortcuts (while focus is on the frame; use Tab or the dedicated focus-frame button):
 
 | Key | Action |
 | --- | --- |
 | `N` | start creating a zone |
 | `E` | edit the selected polygon |
+| `PgUp / PgDn`, `Home / End` | choose the previous/next or first/last zone or vertex |
+| Arrow keys | pan in selection mode; move the cursor or vertex by 1 px when drawing/editing |
+| `Shift` + arrows | move the cursor or vertex by 10 px |
+| `Enter` | place a new vertex; select/edit a zone in selection mode |
+| `+ / −` | zoom the image |
 | `S` | save the selected zone |
 | `M` | open zone geometry on the map |
 | `Esc` | cancel drawing or return to selection |
 
-Shortcuts are disabled while typing in form fields.
+The geometry workspace also supports `Ctrl/Cmd+Z` (undo) and
+`Ctrl/Cmd+Shift+Z` (redo). The vertex coordinates disclosure lets users select
+and edit both existing and new corners, enter exact coordinates, and submit
+with Enter. On the vertex movement control, arrows adjust the selected
+coordinates (0.00001° on the map, 0.0001° with Shift). Coordinate entry works
+even when map tiles are unavailable, including in the standalone zone creation
+form. Single-character shortcuts are scoped to the focused frame; form
+fields retain native text-editing keys.
 
 ### Feedback and error handling
 
@@ -270,15 +282,18 @@ Use Node.js 22.12+ and Playwright's local Chromium browser:
 
 ```bash
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:e2e
 npm run test:a11y
+npm run test:geometry
+npm run test:responsive
+npm run test:responsive:cross-browser
 npm run quality:baseline:check
 ```
 
-`npm run test:quality` runs all suites. The tests exercise a production build with an isolated synthetic API, without contacting Dev, real cameras or databases. The HTML report and screenshots are written to `output/playwright/`.
+`npm run test:quality` runs all Chromium suites, and `npm run test:responsive:cross-browser` runs responsive and keyboard geometry checks in Firefox and WebKit. CI runs both commands. The tests exercise a production build with an isolated synthetic API, without contacting Dev, real cameras or databases. HTML reports and screenshots are written to `output/playwright/` and `output/playwright/cross-browser/`.
 
-Accessibility, layout overflow, JS/CSS size and API request counts are compared with the [recorded baseline](tests/ui-quality/baseline.md). Browser checks also require zero confirmed axe A/AA violations, including when recording a new baseline. `npm run quality:baseline:record` updates it only after a successful complete measurement run; review the resulting baseline diff. See the [test documentation](tests/ui-quality/README.md) for details and limitations.
+Accessibility, layout overflow, JS/CSS size and API request counts are compared with the [recorded baseline](tests/ui-quality/baseline.md). Browser checks also require zero confirmed axe A/AA violations and no outer horizontal overflow, including when recording a new baseline. `npm run quality:baseline:record` updates it only after a successful complete measurement run; review the resulting baseline diff. See the [test documentation](tests/ui-quality/README.md), [responsive review](tests/ui-quality/responsive-review.md) and [keyboard geometry review](tests/ui-quality/keyboard-geometry-review.md) for details and limitations.
 
 Preview the production build locally:
 

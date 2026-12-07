@@ -47,8 +47,13 @@ test('single-finger vertex drag saves image coordinates, toolbar does not cover 
   const from = point(60, 120), to = point(90, 90);
   await touch(session, 'touchStart', from);
   await touch(session, 'touchMove', { ...from, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+  // Fractional live coordinates must not resize the frame during a gesture.
+  await settleLayout(page);
+  expect(await canvas.boundingBox()).toEqual(rect);
   await touch(session, 'touchMove', to);
   await touch(session, 'touchEnd');
+  await settleLayout(page);
+  expect(await canvas.boundingBox()).toEqual(rect);
   const saving = page.waitForResponse(response => response.url().endsWith('/api/v1/zones/1') && response.request().method() === 'PUT');
   await button(page, 'Сохранить зону').tap();
   const result = await saving;

@@ -13,6 +13,7 @@ process.env.VITE_YMAPS_API_KEY = '';
 process.env.VITE_ANALYTICS_STALE_MINUTES = '10';
 const token = 'local-smoke-only';
 const parkingToken = 'local-smoke-parking-only';
+const viewerToken = 'local-smoke-geometry-viewer';
 
 function createFixture() {
   const now = process.env.LABELER_SMOKE_TIME ? Date.parse(process.env.LABELER_SMOKE_TIME) : Date.now();
@@ -22,6 +23,8 @@ function createFixture() {
   const parkingUser = { user_id: 3, full_name: 'Тестовый сотрудник парковок', email: 'parking@example.test', global_role: 'user',
     is_active: true, is_email_verified: true, permissions: ['zones.view'], partner_memberships: [{ partner_id: 1, user_id: 3,
       role: 'partner_parking_viewer', permissions: ['zones.view'], read_scope: 'partner_all', write_scope: 'none', delete_scope: 'none', is_active: true }] };
+  const viewerUser = { user_id: 4, full_name: 'Тестовый наблюдатель', email: 'viewer@example.test', global_role: 'user',
+    is_active: true, permissions: ['zones.view', 'cameras.view', 'admin.monitoring.view'], partner_memberships: [] };
   const users = [user, { user_id: 2, full_name: 'Тестовый оператор', email: 'operator@example.test', phone: '+7 900 000-00-00',
     global_role: 'user', is_active: true, is_email_verified: true }, parkingUser];
   const partners = [{ partner_id: 1, legal_name: 'Тестовая организация', slug: 'fixture', contact_email: 'org@example.test',
@@ -60,7 +63,7 @@ function createFixture() {
   const jobs = [];
   const sources = [{ source_id: 1, partner_id: 1, entity_type: 'camera', entity_id: 1, source_type: 'detector',
     title: 'Тестовый источник', status: 'active', is_active: true, last_data_at: date(1), created_at: date(1440), updated_at: date(1) }];
-  return { user, parkingUser, users, partners, members, cameras, zones, rows, run, feedback, nextFeedbackId: 5, lists, jobs, sources, date };
+  return { user, parkingUser, viewerUser, users, partners, members, cameras, zones, rows, run, feedback, nextFeedbackId: 5, lists, jobs, sources, date };
 }
 let state = createFixture();
 function json(res, body, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
@@ -96,11 +99,12 @@ function installMock(server) {
       return res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
     }
     const fixture = state;
-    const { user, parkingUser, users, partners, members, cameras, zones, rows, run, lists, jobs, sources, date } = fixture;
+    const { user, parkingUser, viewerUser, users, partners, members, cameras, zones, rows, run, lists, jobs, sources, date } = fixture;
     if (url.pathname === '/__smoke') {
       const dest = destinations.get(params.get('page')) ?? '#/cameras';
       const parking = params.get('role') === 'parking';
-      const session = { user: parking ? parkingUser : user, accessToken: parking ? parkingToken : token };
+      const viewer = params.get('role') === 'viewer';
+      const session = { user: parking ? parkingUser : viewer ? viewerUser : user, accessToken: parking ? parkingToken : viewer ? viewerToken : token };
       res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('parktrack.session.v1',${JSON.stringify(JSON.stringify(session))});location.replace('/${dest}');</script>`);
       return;
     }
@@ -113,19 +117,27 @@ function installMock(server) {
       return json(res, { access_token: account === user ? token : parkingToken, token_type: 'bearer', expires_in: 3600, user: account });
     }
     const actor = req.headers.authorization === `Bearer ${token}` ? user
-      : req.headers.authorization === `Bearer ${parkingToken}` ? parkingUser : undefined;
+      : req.headers.authorization === `Bearer ${parkingToken}` ? parkingUser
+      : req.headers.authorization === `Bearer ${viewerToken}` ? viewerUser : undefined;
     if (!actor) return json(res, { detail: 'Fixture requires authentication' }, 401);
     if (path === '/auth/me') return json(res, actor);
     if (path === '/auth/logout') return res.writeHead(204).end();
     if (actor === parkingUser && path !== '/users/me' && !(method === 'GET' && /^\/zones(?:\/\d+)?$/.test(path))) {
       return json(res, { detail: 'Недостаточно прав' }, 403);
     }
+    if (actor === viewerUser && method !== 'GET') return json(res, { detail: 'Недостаточно прав' }, 403);
     if (path === '/cameras') return json(res, cameras.filter(camera => (!params.get('q') || camera.title.includes(params.get('q'))) && (params.get('is_active') == null || camera.is_active === (params.get('is_active') === 'true'))));
     if (/^\/cameras\/\d+$/.test(path)) {
       const camera = cameras.find(camera => camera.camera_id === Number(path.split('/').pop()));
       if (!camera) return json(res, { detail: 'Not found' }, 404);
       if (method === 'PUT') Object.assign(camera, await body(req), { updated_at: date(0) });
       return json(res, camera);
+    }
+    if (path === '/zones/new' && method === 'POST') {
+      const record = { ...await body(req), zone_id: Math.max(0, ...zones.map(zone => zone.zone_id)) + 1,
+        created_at: date(0), updated_at: date(0) };
+      zones.push(record);
+      return json(res, { zone_id: record.zone_id }, 201);
     }
     if (path === '/zones') return offsetPage(res, zones.filter(zone => !params.get('camera_id') || zone.camera_id === Number(params.get('camera_id'))), params);
     if (/^\/zones\/\d+$/.test(path)) {

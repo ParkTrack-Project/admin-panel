@@ -281,7 +281,7 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
               canViewStoredSnapshots={canViewStoredSnapshots}
               canViewLiveSnapshot={canViewLiveSnapshot}
               onChange={mode => { if (mode === snapshotMode) void loadByCameraId(mode, true); else setSnapshotMode(mode); }}
-              ariaLabel="Кадр для разметки"
+              ariaLabel="Источник кадра для разметки"
               presentation="icons"
             />
             <Button

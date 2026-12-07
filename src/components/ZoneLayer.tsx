@@ -4,15 +4,17 @@ import { useShallow } from 'zustand/react/shallow';
 import { Group, Line, Circle, Rect } from 'react-konva';
 import { isZoneQuad } from '@/geometry/zoneGeometry';
 import { useSessionStore } from '@/auth/sessionStore';
+import type { PxPoint } from '@/types';
 
-export default memo(function ZoneLayer() {
+export default memo(function ZoneLayer({ keyboardCursor }: { keyboardCursor?: PxPoint }) {
   const {
     zones, image, activeZoneId, selectZone, updateZone, tool,
-    zoneDraft, zoneDraftAddPoint, recordGeometryEdit, hideOtherZones, scale, loading
+    zoneDraft, zoneDraftAddPoint, recordGeometryEdit, hideOtherZones, scale, loading, activeVertexIndex, selectVertex
   } = useStore(useShallow(state => ({
     zones: state.zones, image: state.image, activeZoneId: state.activeZoneId, selectZone: state.selectZone,
     updateZone: state.updateZone, tool: state.tool, zoneDraft: state.zoneDraft, zoneDraftAddPoint: state.zoneDraftAddPoint,
-    recordGeometryEdit: state.recordGeometryEdit, hideOtherZones: state.hideOtherZones, scale: state.scale, loading: state.loading
+    recordGeometryEdit: state.recordGeometryEdit, hideOtherZones: state.hideOtherZones, scale: state.scale, loading: state.loading,
+    activeVertexIndex: state.activeVertexIndex, selectVertex: state.selectVertex
   })));
   const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const canUpdate = useSessionStore(state => state.hasPermission('zones.update'));
@@ -84,10 +86,10 @@ export default memo(function ZoneLayer() {
               key={i}
               x={p.x}
               y={p.y}
-              radius={7 / scale}
-              stroke="#ff7a45"
+              radius={(i === activeVertexIndex ? 10 : 7) / scale}
+              stroke={i === activeVertexIndex ? '#ffce70' : '#ff7a45'}
               fill="#0b1020"
-              strokeWidth={2 / scale}
+              strokeWidth={(i === activeVertexIndex ? 3 : 2) / scale}
               hitStrokeWidth={30 / scale}
               draggable
               dragBoundFunc={position => {
@@ -95,8 +97,8 @@ export default memo(function ZoneLayer() {
                 return { x: Math.min(stage.offsetX + (W - 1) * scale, Math.max(stage.offsetX, position.x)),
                   y: Math.min(stage.offsetY + (H - 1) * scale, Math.max(stage.offsetY, position.y)) };
               }}
-              onMouseDown={(e:any)=>{ e.cancelBubble = true; }}
-              onTouchStart={(e:any)=>{ e.cancelBubble = true; }}
+              onMouseDown={(e:any)=>{ e.cancelBubble = true; selectVertex(i); }}
+              onTouchStart={(e:any)=>{ e.cancelBubble = true; selectVertex(i); }}
               onDragStart={(e:any)=>{
                 e.cancelBubble = true;
                 recordGeometryEdit();
@@ -135,10 +137,19 @@ export default memo(function ZoneLayer() {
             dash={[6,6]}
           />
           {zoneDraft.map((p,i)=>(
-            <Circle key={i} x={p.x} y={p.y} radius={4} fill="#cbbdff"/>
+            <Circle key={i} x={p.x} y={p.y} radius={(i === activeVertexIndex ? 9 : 4) / scale}
+              fill={i === activeVertexIndex ? '#0b1020' : '#cbbdff'} stroke="#cbbdff" strokeWidth={2 / scale} />
           ))}
         </Group>
       )}
+      {keyboardCursor && <Group x={keyboardCursor.x} y={keyboardCursor.y} listening={false}>
+        <Circle radius={10 / scale} stroke="#0b1020" strokeWidth={5 / scale} />
+        <Circle radius={10 / scale} stroke="#fff" strokeWidth={2 / scale} />
+        <Line points={[-15 / scale, 0, 15 / scale, 0]} stroke="#0b1020" strokeWidth={4 / scale} />
+        <Line points={[0, -15 / scale, 0, 15 / scale]} stroke="#0b1020" strokeWidth={4 / scale} />
+        <Line points={[-15 / scale, 0, 15 / scale, 0]} stroke="#fff" strokeWidth={1.5 / scale} />
+        <Line points={[0, -15 / scale, 0, 15 / scale]} stroke="#fff" strokeWidth={1.5 / scale} />
+      </Group>}
     </Group>
   );
 });

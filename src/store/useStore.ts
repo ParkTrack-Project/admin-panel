@@ -10,8 +10,9 @@ import {
 } from '@/types';
 import { api, Camera } from '@/api/client';
 import { listAllZones, zonesApi } from '@/api/zones';
-import { changedZoneFields, isMapQuad, mapVertices, zoneHasEdits } from '@/geometry/zoneEdits';
+import { changedZoneFields, isMapQuad, mapVertexSlots, mapVertices, zoneHasEdits } from '@/geometry/zoneEdits';
 import { isZoneQuad } from '@/geometry/zoneGeometry';
+import { frameVertexBounds, MAP_VERTEX_BOUNDS, sameVertex, vertexInBounds, vertexIndex } from '@/geometry/keyboardGeometry';
 import { useSessionStore } from '@/auth/sessionStore';
 
 let tmpZoneId = -1;
@@ -40,10 +41,10 @@ const revokeImage = (image?: ImageMeta) => {
   }
 };
 
-type GeometrySnapshot = Pick<State, 'zones' | 'activeZoneId' | 'zoneDraft' | 'redrawZoneId' | 'tool'>;
+type GeometrySnapshot = Pick<State, 'zones' | 'activeZoneId' | 'activeVertexIndex' | 'zoneDraft' | 'redrawZoneId' | 'tool' | 'viewMode'>;
 
-function geometrySnapshot({ zones, activeZoneId, zoneDraft, redrawZoneId, tool }: State): GeometrySnapshot {
-  return { zones, activeZoneId, zoneDraft, redrawZoneId, tool };
+function geometrySnapshot({ zones, activeZoneId, activeVertexIndex, zoneDraft, redrawZoneId, tool, viewMode }: State): GeometrySnapshot {
+  return { zones, activeZoneId, activeVertexIndex, zoneDraft, redrawZoneId, tool, viewMode };
 }
 
 function restoreGeometry(snapshot: GeometrySnapshot, current: ParkingZone[]): GeometrySnapshot {
@@ -67,6 +68,7 @@ type State = {
   zones: ParkingZone[];
   savedZones: ParkingZone[];
   activeZoneId?: Id;
+  activeVertexIndex: number;
   redrawZoneId?: Id;
   geometryUndo: GeometrySnapshot[];
   geometryRedo: GeometrySnapshot[];
@@ -98,6 +100,7 @@ type State = {
   setView(scale: number, offsetX: number, offsetY: number): void;
 
   selectZone(id?: Id): void;
+  selectVertex(index: number): void;
 
   loadZones(): Promise<boolean>;
 
@@ -105,6 +108,9 @@ type State = {
   createZoneFromDraft(): void;
 
   updateZone(id: Id, patch: Partial<ParkingZone>): void;
+  setFrameVertex(index: number, point: PxPoint): boolean;
+  setMapVertex(id: Id, index: number, point: PxPoint): boolean;
+  setMapVertices(id: Id, points: Array<PxPoint | undefined>): boolean;
   recordGeometryEdit(): void;
   undoGeometry(): void;
   redoGeometry(): void;
@@ -112,7 +118,7 @@ type State = {
   removeZone(id: Id): Promise<boolean>;
   saveZone(id: Id): Promise<boolean>;
 
-  zoneDraftAddPoint(p: PxPoint): void;
+  zoneDraftAddPoint(p: PxPoint): boolean;
   zoneDraftClear(): void;
 };
 
@@ -129,6 +135,7 @@ export const useStore = create<State>((set, get) => ({
   savedZones: [],
   geometryUndo: [],
   geometryRedo: [],
+  activeVertexIndex: 0,
   hideOtherZones: false,
   zoneDraft: null,
   scale: 1,
@@ -155,6 +162,7 @@ export const useStore = create<State>((set, get) => ({
         geometryRedo: [],
         redrawZoneId: undefined,
         activeZoneId: undefined,
+        activeVertexIndex: 0,
         zoneDraft: null,
         tool: 'select',
         loading: false,
@@ -207,7 +215,10 @@ export const useStore = create<State>((set, get) => ({
   setTool(t) { set({ tool: t }); },
   setView(scale, offsetX, offsetY) { set({ scale, offsetX, offsetY }); },
 
-  selectZone(id) { set({ activeZoneId: id }); },
+  selectZone(id) {
+    if (get().activeZoneId !== id) set({ activeZoneId: id, activeVertexIndex: 0 });
+  },
+  selectVertex(index) { set({ activeVertexIndex: vertexIndex(index, 4) }); },
 
   async loadZones() {
     const cameraId = get().cameraId;
@@ -242,9 +253,9 @@ export const useStore = create<State>((set, get) => ({
 
   addZone(redrawZoneId) {
     const state = get();
-    if (state.loading || (state.tool === 'drawZone' && state.redrawZoneId === redrawZoneId)) return;
+    if (state.loading || state.tool === 'drawZone') return;
     state.recordGeometryEdit();
-    set({ tool: 'drawZone', zoneDraft: [], redrawZoneId });
+    set({ tool: 'drawZone', zoneDraft: [], redrawZoneId, activeZoneId: redrawZoneId, activeVertexIndex: 0 });
   },
 
   createZoneFromDraft() {
@@ -258,7 +269,7 @@ export const useStore = create<State>((set, get) => ({
     const redrawZoneId = get().redrawZoneId;
     if (redrawZoneId !== undefined) {
       get().updateZone(redrawZoneId, { image_quad: quad });
-      set({ tool: 'editZone', zoneDraft: null, redrawZoneId: undefined });
+      set({ tool: 'editZone', zoneDraft: null, redrawZoneId: undefined, activeZoneId: redrawZoneId });
       return;
     }
 
@@ -300,6 +311,55 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
 
+  setFrameVertex(index, point) {
+    const state = get();
+    if (state.loading || !Number.isInteger(index) || index < 0 || index > 3
+      || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+      || (state.image && !vertexInBounds(point, frameVertexBounds(state.image.naturalWidth, state.image.naturalHeight)))) return false;
+    if (state.tool === 'drawZone' && state.zoneDraft) {
+      if (index === state.zoneDraft.length) return state.zoneDraftAddPoint(point);
+      if (!state.zoneDraft[index] || sameVertex(state.zoneDraft[index], point)) return false;
+      state.recordGeometryEdit();
+      set({ zoneDraft: state.zoneDraft.map((vertex, i) => i === index ? point : vertex), activeVertexIndex: index });
+      get().createZoneFromDraft();
+      return true;
+    }
+    if (state.tool !== 'editZone') return false;
+    const zone = state.zones.find(item => item.id === state.activeZoneId);
+    if (!zone?.image_quad[index] || sameVertex(zone.image_quad[index], point)) return false;
+    state.recordGeometryEdit();
+    state.updateZone(zone.id, { image_quad: zone.image_quad.map((vertex, i) => i === index ? point : vertex) as ParkingZone['image_quad'] });
+    set({ activeVertexIndex: index });
+    return true;
+  },
+
+  setMapVertex(id, index, point) {
+    const state = get();
+    const zone = state.zones.find(item => item.id === id);
+    if (!zone || !Number.isInteger(index) || index < 0 || index > 3 || !vertexInBounds(point, MAP_VERTEX_BOUNDS)) return false;
+    const slots = mapVertexSlots(zone);
+    const adding = slots[index] === undefined;
+    slots[index] = point;
+    if (!state.setMapVertices(id, slots)) return false;
+    const missing = slots.findIndex(vertex => vertex === undefined);
+    set({ activeVertexIndex: adding && missing !== -1 ? missing : index });
+    return true;
+  },
+
+  setMapVertices(id, points) {
+    const state = get();
+    const zone = state.zones.find(item => item.id === id);
+    if (state.loading || !zone || state.activeZoneId !== id || points.length !== 4
+      || points.some(point => point !== undefined && !vertexInBounds(point, MAP_VERTEX_BOUNDS))) return false;
+    const previous = mapVertexSlots(zone);
+    if (previous.every((point, index) => sameVertex(point, points[index]))) return false;
+    state.recordGeometryEdit();
+    state.updateZone(id, { points: zone.points.map((point, index) => ({
+      ...point, longitude: points[index]?.x ?? null, latitude: points[index]?.y ?? null
+    })) as ParkingZone['points'] });
+    return true;
+  },
+
   recordGeometryEdit() {
     const state = get();
     if (state.loading) return;
@@ -323,7 +383,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   discardZoneEdits() {
-    set(state => ({ zones: state.savedZones, zoneDraft: null, redrawZoneId: undefined, activeZoneId: undefined,
+    set(state => ({ zones: state.savedZones, zoneDraft: null, redrawZoneId: undefined, activeZoneId: undefined, activeVertexIndex: 0,
       geometryUndo: [], geometryRedo: [], tool: 'select' }));
   },
 
@@ -359,8 +419,12 @@ export const useStore = create<State>((set, get) => ({
     const saved = state.savedZones.find(zone => zone.id === id);
     const changes = saved && changedZoneFields(current, saved);
     const reject = (error: string) => { set({ error }); return false; };
-    if (state.redrawZoneId === id || (!saved || changes?.frameChanged) && !isZoneQuad(current.image_quad)) {
+    if (state.tool === 'drawZone' || state.redrawZoneId === id || (!saved || changes?.frameChanged) && !isZoneQuad(current.image_quad)) {
       return reject('На кадре нужны четыре вершины выпуклого контура.');
+    }
+    if ((!saved || changes?.frameChanged) && state.image && !current.image_quad.every(point =>
+      vertexInBounds(point, frameVertexBounds(state.image!.naturalWidth, state.image!.naturalHeight)))) {
+      return reject('Вершины контура должны находиться внутри кадра.');
     }
     if ((!saved || changes?.mapChanged) && !isMapQuad(mapVertices(current))) {
       return reject('На карте нужны четыре вершины выпуклого контура.');
@@ -396,10 +460,14 @@ export const useStore = create<State>((set, get) => ({
 
   zoneDraftAddPoint(p) {
     const state = get();
-    if (state.loading || state.tool !== 'drawZone' || (state.zoneDraft?.length ?? 0) >= 4) return;
+    if (state.loading || state.tool !== 'drawZone' || (state.zoneDraft?.length ?? 0) >= 4
+      || !Number.isFinite(p.x) || !Number.isFinite(p.y)
+      || (state.image && !vertexInBounds(p, frameVertexBounds(state.image.naturalWidth, state.image.naturalHeight)))) return false;
     state.recordGeometryEdit();
-    set({ zoneDraft: [...(state.zoneDraft ?? []), p] });
+    const zoneDraft = [...(state.zoneDraft ?? []), p];
+    set({ zoneDraft, activeVertexIndex: Math.min(zoneDraft.length, 3) });
     get().createZoneFromDraft();
+    return true;
   },
   zoneDraftClear() {
     if (get().zoneDraft === null) return;

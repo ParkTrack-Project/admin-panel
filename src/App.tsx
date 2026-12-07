@@ -1,6 +1,7 @@
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import TopBar from '@/components/TopBar';
 import Sidebar from '@/components/Sidebar';
+import { handleWorkspaceHistory } from '@/components/GeometryControls';
 import { DataState } from '@/components/UiKit';
 import { useStore } from '@/store/useStore';
 import AdminShell from '@/layout/AdminShell';
@@ -21,7 +22,7 @@ import { AppRoute, routeFromHash, routeHref, routeQuery, useHashLocation } from 
 import { useSessionStore } from '@/auth/sessionStore';
 import { api, apiConfig } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { zoneHasEdits } from '@/geometry/zoneEdits';
 import type { ViewMode } from '@/types';
 import { navigate } from '@/router/routes';
@@ -234,14 +235,23 @@ function renderRoute(route: AppRoute, viewMode: ViewMode, hash: string) {
 function LabelingWorkspace({ viewMode, returnHref }: { viewMode: ViewMode; returnHref?: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const [frameVisited, setFrameVisited] = useState(viewMode === 'labeler');
+  const frameGrid = useRef<HTMLDivElement>(null);
+  const previousMode = useRef(viewMode);
+  const focusCanvas = useCallback(() => {
+    frameGrid.current?.querySelector<HTMLElement>('.image-viewport')?.focus();
+  }, []);
+  useLayoutEffect(() => {
+    if (viewMode === 'labeler' && previousMode.current !== 'labeler') focusCanvas();
+    previousMode.current = viewMode;
+  }, [viewMode, focusCanvas]);
   useEffect(() => { if (viewMode === 'labeler') setFrameVisited(true); }, [viewMode]);
   return <>
-    {(frameVisited || viewMode === 'labeler') && <div className={`legacy-labeler-grid${collapsed ? ' labeler-collapsed' : ''}`} hidden={viewMode !== 'labeler'}>
+    {(frameVisited || viewMode === 'labeler') && <div ref={frameGrid} className={`legacy-labeler-grid${collapsed ? ' labeler-collapsed' : ''}`} hidden={viewMode !== 'labeler'} onKeyDown={handleWorkspaceHistory}>
       <TopBar returnHref={returnHref} collapsed={collapsed} onTogglePanel={() => setCollapsed(value => !value)} />
-      <Sidebar />
+      <Sidebar onFocusCanvas={focusCanvas} />
       <ImageViewport />
     </div>}
-    {viewMode === 'zoneMapSelector' && <div className="legacy-map-grid labeler-map-grid"><ZoneMapSelector returnHref={returnHref} /></div>}
+    {viewMode === 'zoneMapSelector' && <div className="legacy-map-grid labeler-map-grid" onKeyDown={handleWorkspaceHistory}><ZoneMapSelector returnHref={returnHref} /></div>}
     {viewMode === 'cameraMapSelector' && <div className="legacy-map-grid"><CameraMapSelector /></div>}
   </>;
 }

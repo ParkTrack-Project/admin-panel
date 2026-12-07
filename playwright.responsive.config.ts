@@ -5,10 +5,10 @@ import base from './playwright.config';
 // responsive assertions run separately in the two additional browser engines.
 export default defineConfig({
   ...base,
-  testMatch: '**/responsive.spec.ts',
+  testMatch: ['**/responsive.spec.ts', '**/keyboard-geometry.spec.ts'],
   projects: [
     { name: 'firefox', use: { browserName: 'firefox' } },
-    { name: 'webkit', testMatch: ['**/responsive.spec.ts', '**/responsive-mobile.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['**/responsive.spec.ts', '**/responsive-mobile.spec.ts', '**/keyboard-geometry.spec.ts'], use: { browserName: 'webkit' } },
   ],
   outputDir: 'output/playwright/cross-browser/results',
   reporter: [

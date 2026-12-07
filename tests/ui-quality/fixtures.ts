@@ -95,7 +95,7 @@ export async function waitForRoute(page: Page, route: FixtureRoute) {
   }
 }
 
-export async function openFixture(page: Page, route: FixtureRoute, role: 'admin' | 'parking' = 'admin') {
+export async function openFixture(page: Page, route: FixtureRoute, role: 'admin' | 'parking' | 'viewer' = 'admin') {
   await page.goto(`/__smoke?page=${route}&role=${role}`);
   await page.waitForURL(url => url.pathname === '/' && url.hash === fixtureRoutes[route]);
   await waitForRoute(page, route);

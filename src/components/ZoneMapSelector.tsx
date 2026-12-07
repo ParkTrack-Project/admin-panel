@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '@/auth/sessionStore';
-import { isMapQuad, mapVertices } from '@/geometry/zoneEdits';
+import { isMapQuad, mapVertexSlots } from '@/geometry/zoneEdits';
+import { MAP_VERTEX_BOUNDS } from '@/geometry/keyboardGeometry';
 import { GeometryHistory, VertexFields } from './GeometryControls';
 import { Button } from './UiKit';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -13,6 +14,7 @@ import type { ParkingZone } from '@/types';
 export type MapPoint = {
   lat: number;
   lng: number;
+  vertexIndex?: number;
 };
 
 type ZoneMapOverlay = {
@@ -55,6 +57,8 @@ export function YandexZoneGeometryMap({
   otherZones,
   fitVersion,
   editable = true,
+  selectedVertex,
+  onVertexSelect,
   onMapClick,
   onPointsCommit,
   onInteractionStart
@@ -64,6 +68,8 @@ export function YandexZoneGeometryMap({
   otherZones: ZoneMapOverlay[];
   fitVersion: number;
   editable?: boolean;
+  selectedVertex?: number;
+  onVertexSelect?: (index: number) => void;
   onMapClick: (point: MapPoint) => void;
   onPointsCommit: (points: MapPoint[]) => void;
   onInteractionStart: () => void;
@@ -161,7 +167,7 @@ export function YandexZoneGeometryMap({
         : coordinates;
       return line
         .slice(0, points.length)
-        .map((coordinate: YandexPoint) => fromYandexPoint(coordinate));
+        .map((coordinate: YandexPoint, index: number) => ({ ...fromYandexPoint(coordinate), vertexIndex: points[index]?.vertexIndex }));
     };
 
     const onDragStart = (event: any) => {
@@ -180,7 +186,7 @@ export function YandexZoneGeometryMap({
       const latest = points.map(point => ({ ...point }));
       const current = placemark.geometry.getCoordinates() as YandexPoint | undefined;
       if (!current) return;
-      latest[pointIndex] = fromYandexPoint(current);
+      latest[pointIndex] = { ...latest[pointIndex], ...fromYandexPoint(current) };
       updateMapGeometryFromDrag(latest, placemark);
     };
 
@@ -198,9 +204,10 @@ export function YandexZoneGeometryMap({
       const latest = points.map(point => ({ ...point }));
       const current = placemark.geometry.getCoordinates() as YandexPoint | undefined;
       if (current) {
-        latest[pointIndex] = fromYandexPoint(current);
+        latest[pointIndex] = { ...latest[pointIndex], ...fromYandexPoint(current) };
         updateMapGeometryFromDrag(latest, placemark);
         onPointsCommit(latest);
+        onVertexSelect?.(points[pointIndex].vertexIndex ?? pointIndex);
       }
       map.behaviors.enable(['drag']);
       onInteractionStart();
@@ -259,14 +266,15 @@ export function YandexZoneGeometryMap({
     }
 
     points.forEach((point, index) => {
+      const vertex = point.vertexIndex ?? index;
       const placemark = new ymaps.Placemark(
         toYandexPoint(point),
         {
-          hintContent: `Точка ${index + 1}`
+          hintContent: `Вершина ${vertex + 1}`
         },
         {
-          preset: 'islands#circleIcon',
-          iconColor: '#ffd43b',
+          preset: vertex === selectedVertex ? 'islands#circleDotIcon' : 'islands#circleIcon',
+          iconColor: vertex === selectedVertex ? '#ff7a45' : '#ffd43b',
           zIndex: 1000,
           zIndexHover: 1100,
           zIndexActive: 1200,
@@ -278,6 +286,10 @@ export function YandexZoneGeometryMap({
       placemark.events.add('dragstart', onDragStart);
       placemark.events.add('drag', () => onPointDrag(index, placemark));
       placemark.events.add('dragend', () => onPointDragEnd(index, placemark));
+      placemark.events.add('click', (event: any) => {
+        stopYandexEventPropagation(event);
+        onVertexSelect?.(vertex);
+      });
       placemarks.push(placemark);
       collection.add(placemark);
     });
@@ -287,7 +299,7 @@ export function YandexZoneGeometryMap({
       map.behaviors.enable(['drag']);
       map.geoObjects.remove(collection);
     };
-  }, [ymaps, map, points, otherZones, onInteractionStart, onMapClick, onPointsCommit, editable]);
+  }, [ymaps, map, points, otherZones, onInteractionStart, onMapClick, onPointsCommit, editable, selectedVertex, onVertexSelect]);
 
   return (
     <div className="yandex-map-host" ref={mapRef}>
@@ -298,8 +310,8 @@ export function YandexZoneGeometryMap({
 }
 
 export default function ZoneMapSelector({ returnHref }: { returnHref?: string }) {
-  const { zones, activeZoneId, cameraMeta, loading, hideOtherZones } = useStore(useShallow(state => ({
-    zones: state.zones, activeZoneId: state.activeZoneId, cameraMeta: state.cameraMeta,
+  const { zones, activeZoneId, activeVertexIndex, cameraMeta, loading, hideOtherZones } = useStore(useShallow(state => ({
+    zones: state.zones, activeZoneId: state.activeZoneId, activeVertexIndex: state.activeVertexIndex, cameraMeta: state.cameraMeta,
     loading: state.loading, hideOtherZones: state.hideOtherZones
   })));
   const state = useStore.getState();
@@ -310,8 +322,16 @@ export default function ZoneMapSelector({ returnHref }: { returnHref?: string })
   const feedback = useFeedbackStore.getState();
   const [fitVersion, setFitVersion] = useState(1);
   const [error, setError] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
   const ignoreClickUntil = useRef(0);
-  const points = useMemo(() => zone ? mapVertices(zone).map(({ x, y }) => ({ lng: x, lat: y })) : [], [zone]);
+  const slots = useMemo(() => zone ? mapVertexSlots(zone) : [], [zone]);
+  const points = useMemo(() => slots.flatMap((vertex, index) => vertex ? [{ lng: vertex.x, lat: vertex.y, vertexIndex: index }] : []), [slots]);
+  useEffect(() => {
+    heading.current?.focus();
+    const current = useStore.getState();
+    const selected = current.zones.find(item => item.id === current.activeZoneId);
+    if (selected && mapVertexSlots(selected).every(point => point === undefined)) current.selectVertex(0);
+  }, []);
   const center = useMemo(() => {
     if (points[0]) return toYandexPoint(points[0]);
     if (hasCoordinates(cameraMeta?.latitude, cameraMeta?.longitude)) return yandexPoint(cameraMeta.latitude, cameraMeta.longitude);
@@ -325,12 +345,11 @@ export default function ZoneMapSelector({ returnHref }: { returnHref?: string })
 
   function edit(next: MapPoint[]) {
     if (!zone || !editable || useStore.getState().loading) return;
-    state.recordGeometryEdit();
-    const vertices = zone.points.map((point, index) => ({
-      ...point, latitude: next[index]?.lat ?? null, longitude: next[index]?.lng ?? null
-    })) as ParkingZone['points'];
-    state.updateZone(zone.id, { points: vertices });
-    setError(undefined);
+    const vertices = Array.from({ length: 4 }, (_, index) => {
+      const point = next.find((vertex, position) => (vertex.vertexIndex ?? position) === index);
+      return point ? { x: point.lng, y: point.lat } : undefined;
+    });
+    if (state.setMapVertices(zone.id, vertices)) setError(undefined);
   }
 
   async function save() {
@@ -346,7 +365,7 @@ export default function ZoneMapSelector({ returnHref }: { returnHref?: string })
   return <>
     <aside className="sidebar" aria-label="Редактор геометрии на карте">
       {returnHref && <a href={returnHref}>← К зоне</a>}
-      <h3>Геометрия на карте</h3>
+      <h3 ref={heading} tabIndex={-1}>Геометрия на карте</h3>
       <Button variant="outline" onClick={() => state.setViewMode('labeler')}>К разметке кадра</Button>
       {zone ? <p className="small">{Number(zone.id) < 0 ? 'Новая зона' : `Зона #${zone.id}`}</p>
         : <p className="small" role="status">Сначала выберите зону в списке.</p>}
@@ -356,16 +375,18 @@ export default function ZoneMapSelector({ returnHref }: { returnHref?: string })
         <label><input type="checkbox" checked={hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>
         <p className="small" role="status">{points.length === 4 && !isMapQuad(points.map(({ lng, lat }) => ({ x: lng, y: lat })))
           ? 'Контур на карте должен быть выпуклым.' : `Вершины контура (${points.length}/4)`}</p>
-        {!loading && <VertexFields map points={points.map(({ lng, lat }) => ({ x: lng, y: lat }))}
-          onChange={(index, { x, y }) => {
-            const next = [...points];
-            next[index] = { lng: x, lat: y };
-            edit(next);
-            setFitVersion(value => value + 1);
-          }} />}
+        <p className="small">Координаты можно заполнить и изменить без карты. Номера вершин соответствуют номерам на кадре.</p>
+        <VertexFields space="map" bounds={MAP_VERTEX_BOUNDS} points={slots}
+          selectedIndex={activeVertexIndex} onSelect={state.selectVertex} disabled={loading}
+          onChange={(index, point) => {
+            if (zone && state.setMapVertex(zone.id, index, point)) {
+              setError(undefined);
+              setFitVersion(value => value + 1);
+            }
+          }} />
         <div className="labeler-action-stack">
-          <Button disabled={loading} onClick={save}>Сохранить зону</Button>
-          <Button variant="ghost" disabled={loading || !points.length} onClick={() => edit([])}>Сбросить контур</Button>
+          <Button aria-disabled={loading} onClick={save}>Сохранить зону</Button>
+          <Button variant="ghost" disabled={loading || !points.length} onClick={() => { edit([]); state.selectVertex(0); }}>Сбросить контур</Button>
           <Button variant="ghost" disabled={!points.length} onClick={() => setFitVersion(value => value + 1)}>Показать контур целиком</Button>
         </div>
       </>}
@@ -374,8 +395,12 @@ export default function ZoneMapSelector({ returnHref }: { returnHref?: string })
     <div className="canvas">
       <YandexZoneGeometryMap center={center} points={points} otherZones={overlays} fitVersion={fitVersion}
         editable={editable && !loading}
+        selectedVertex={activeVertexIndex}
+        onVertexSelect={state.selectVertex}
         onMapClick={point => {
-          if (Date.now() >= ignoreClickUntil.current && points.length < 4) edit([...points, point]);
+          const index = slots.findIndex(vertex => vertex === undefined);
+          if (zone && editable && !loading && Date.now() >= ignoreClickUntil.current && index !== -1
+            && state.setMapVertex(zone.id, index, { x: point.lng, y: point.lat })) setError(undefined);
         }}
         onPointsCommit={edit}
         onInteractionStart={() => { ignoreClickUntil.current = Date.now() + 350; }} />
