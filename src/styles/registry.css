@@ -40,6 +40,7 @@
 .registry-table-scroll {
   max-height: min(58vh, 570px);
   overflow: auto;
+  scroll-padding-block: 48px 8px;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
@@ -64,6 +65,7 @@
 .registry-table .status-pill { white-space: nowrap; }
 .registry-sort { min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .registry-sort span { margin-left: var(--space-1); }
+.registry-sort > .ui-icon { width: 12px; height: 12px; vertical-align: middle; }
 
 .registry-footer,
 .registry-pagination {
@@ -121,7 +123,7 @@
 .source-registry-columns { padding: var(--space-2) var(--space-3); }
 .source-registry-columns summary { cursor: pointer; }
 .source-registry-columns label { display: inline-flex; min-height: 28px; align-items: center; margin-inline-end: var(--space-3); }
-.admin-field-error { color: var(--text); font-weight: 600; }
+.admin-field-error { color: var(--danger); font-weight: 600; }
 .admin-registry tr[data-unread="true"] { font-weight: 700; }
 .admin-registry tr[data-unread="true"] .admin-registry-open { font-weight: 700; }
 @media (max-width: 760px) {

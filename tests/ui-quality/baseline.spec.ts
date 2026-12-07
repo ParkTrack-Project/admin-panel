@@ -194,6 +194,12 @@ for (const [name, open] of Object.entries(screens)) for (const theme of themes) 
     for (const viewport of mobiles) await test.step(viewportKey(viewport), () => measure(viewport, viewport === mobiles[0]));
 
     await attachMeasurement(info, { kind: 'screen', key, measurement, timing });
+    // After the accessibility remediation, the reference is no longer allowed
+    // to normalize any confirmed WCAG findings (even when re-recording).
+    for (const [viewport, scan] of Object.entries(measurement.accessibility)) {
+      expect(scan.violations, `WCAG A/AA findings: ${key} at ${viewport}`).toEqual([]);
+      expect(scan.incomplete.filter(rule => rule.id === 'aria-prohibited-attr'), `Unsupported ARIA: ${key} at ${viewport}`).toEqual([]);
+    }
     if (previous) expect(screenRegressions(measurement, previous.screens[key]), `Quality regressions: ${key}`).toEqual([]);
   });
 }

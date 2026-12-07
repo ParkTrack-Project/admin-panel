@@ -44,7 +44,12 @@ function createFixture() {
     status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
     free_count: 10 - i % 7, confidence_avg: .92, processing_time_ms: 250, has_raw_snapshot: true, has_annotated_snapshot: true,
     has_labels: true, has_feedback: i < 3, my_rating: null }));
-  const run = id => rows.find(row => row.detection_run_id === Number(id));
+  // Legacy detection detail exercises the fallback fullscreen viewer without
+  // changing the canonical registry or its measured number of rows.
+  const legacyRun = { ...rows[0], detection_run_id: 2000, canonical_detection_run_id: undefined,
+    raw_snapshot_url: '/__smoke/legacy-snapshot?variant=raw', annotated_snapshot_url: '/__smoke/legacy-snapshot?variant=annotated',
+    has_feedback: false, has_labels: false };
+  const run = id => Number(id) === legacyRun.detection_run_id ? legacyRun : rows.find(row => row.detection_run_id === Number(id));
   const feedback = [
     { feedback_id: 4, detection_run_id: 1000, rating: 'incorrect', comment: 'Пропущен автомобиль', error_type: 'false_negative_car', created_at: date(.2) },
     { feedback_id: 3, detection_run_id: 999, rating: 'partially_correct', comment: 'Частичная оценка', error_type: 'wrong_zone_assignment', created_at: date(.4) },
@@ -85,6 +90,7 @@ function installMock(server) {
   server.middlewares.use(async (req, res, next) => {
     const url = new URL(req.url, `http://localhost:${port}`), params = url.searchParams;
     if (url.pathname === '/__smoke/health') return json(res, { fixture: true, production });
+    if (url.pathname === '/__smoke/legacy-snapshot') return snapshot(res, 2000, params.get('variant') === 'annotated');
     if (url.pathname === '/__smoke/reset' && req.method === 'POST') {
       state = createFixture();
       return res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
@@ -144,6 +150,11 @@ function installMock(server) {
     if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360]);
     const analytics = path.replace(/^\/admin\/analytics/, '');
     if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, rows, params);
+    const feedbackDetail = /^\/detections\/(\d+)\/feedback\/(\d+)$/.exec(analytics);
+    if (feedbackDetail) {
+      const item = fixture.feedback.find(row => row.detection_run_id === Number(feedbackDetail[1]) && row.feedback_id === Number(feedbackDetail[2]));
+      return json(res, item ?? { detail: 'Not found' }, item ? 200 : 404);
+    }
     const detection = /^\/detections\/(\d+)(?:\/(snapshot|labels|my-feedback|feedback))?$/.exec(analytics);
     if (detection) {
       const [, id, operation] = detection, item = run(id);

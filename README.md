@@ -289,12 +289,13 @@ npm run lint
 npm ci
 npx playwright install chromium
 npm run test:e2e
+npm run test:a11y
 npm run quality:baseline:check
 ```
 
-`npm run test:quality` запускает оба набора. Они проверяют production-сборку с изолированным синтетическим API, не затрагивая Dev, реальные камеры или базы данных. HTML-отчёт и скриншоты сохраняются в `output/playwright/`.
+`npm run test:quality` запускает все наборы. Они проверяют production-сборку с изолированным синтетическим API, не затрагивая Dev, реальные камеры или базы данных. HTML-отчёт и скриншоты сохраняются в `output/playwright/`.
 
-Измерения доступности, ширины интерфейса, объёма JS/CSS и числа API-запросов сравниваются с [зафиксированным baseline](tests/ui-quality/baseline.md). Команда `npm run quality:baseline:record` обновляет его только после полного успешного измерения; изменения baseline следует проверять при ревью. Подробности и ограничения проверок описаны в [документации тестов](tests/ui-quality/README.md).
+Измерения доступности, ширины интерфейса, объёма JS/CSS и числа API-запросов сравниваются с [зафиксированным baseline](tests/ui-quality/baseline.md). Браузерные проверки также требуют нулевого числа подтверждённых нарушений axe A/AA, включая при перезаписи baseline. Команда `npm run quality:baseline:record` обновляет его только после полного успешного измерения; изменения baseline следует проверять при ревью. Подробности и ограничения описаны в [документации тестов](tests/ui-quality/README.md).
 
 Локальный просмотр production-сборки:
 

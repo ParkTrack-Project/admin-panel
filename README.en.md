@@ -272,12 +272,13 @@ Use Node.js 22.12+ and Playwright's local Chromium browser:
 npm ci
 npx playwright install chromium
 npm run test:e2e
+npm run test:a11y
 npm run quality:baseline:check
 ```
 
-`npm run test:quality` runs both suites. The tests exercise a production build with an isolated synthetic API, without contacting Dev, real cameras or databases. The HTML report and screenshots are written to `output/playwright/`.
+`npm run test:quality` runs all suites. The tests exercise a production build with an isolated synthetic API, without contacting Dev, real cameras or databases. The HTML report and screenshots are written to `output/playwright/`.
 
-Accessibility, layout overflow, JS/CSS size and API request counts are compared with the [recorded baseline](tests/ui-quality/baseline.md). `npm run quality:baseline:record` updates it only after a successful complete measurement run; review the resulting baseline diff. See the [test documentation](tests/ui-quality/README.md) for details and limitations.
+Accessibility, layout overflow, JS/CSS size and API request counts are compared with the [recorded baseline](tests/ui-quality/baseline.md). Browser checks also require zero confirmed axe A/AA violations, including when recording a new baseline. `npm run quality:baseline:record` updates it only after a successful complete measurement run; review the resulting baseline diff. See the [test documentation](tests/ui-quality/README.md) for details and limitations.
 
 Preview the production build locally:
 

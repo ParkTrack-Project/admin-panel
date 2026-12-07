@@ -16,25 +16,25 @@
     "initial": {
       "js": {
         "files": 3,
-        "bytes": 369014,
-        "gzipBytes": 109613
+        "bytes": 373671,
+        "gzipBytes": 110904
       },
       "css": {
         "files": 1,
-        "bytes": 67148,
-        "gzipBytes": 12988
+        "bytes": 68819,
+        "gzipBytes": 13165
       }
     },
     "total": {
       "js": {
         "files": 19,
-        "bytes": 884859,
-        "gzipBytes": 275639
+        "bytes": 891203,
+        "gzipBytes": 277650
       },
       "css": {
         "files": 2,
-        "bytes": 69529,
-        "gzipBytes": 13842
+        "bytes": 71200,
+        "gzipBytes": 14019
       }
     }
   },
@@ -44,13 +44,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -106,13 +106,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -168,13 +168,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -230,13 +230,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -292,13 +292,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -354,13 +354,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -416,13 +416,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -478,13 +478,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 0,
@@ -540,13 +540,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 5,
@@ -593,15 +593,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -616,13 +608,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 5,
@@ -669,15 +661,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -692,13 +676,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 7,
@@ -747,26 +731,10 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 2
             }
           ]
@@ -776,16 +744,8 @@
           "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 35
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
+              "nodes": 34
             }
           ]
         }
@@ -796,13 +756,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 7,
@@ -851,26 +811,10 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 2
             }
           ]
@@ -880,16 +824,8 @@
           "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 35
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
+              "nodes": 34
             }
           ]
         }
@@ -900,13 +836,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 11,
@@ -957,26 +893,10 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 2
             }
           ]
@@ -986,16 +906,8 @@
           "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 36
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
+              "nodes": 35
             }
           ]
         }
@@ -1006,13 +918,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 11,
@@ -1063,26 +975,10 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 2
             }
           ]
@@ -1092,16 +988,8 @@
           "violations": [],
           "incomplete": [
             {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
               "id": "color-contrast",
-              "nodes": 36
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
+              "nodes": 35
             }
           ]
         }
@@ -1112,13 +1000,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 11,
@@ -1184,13 +1072,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 405345,
-            "gzipBytes": 121533
+            "bytes": 410273,
+            "gzipBytes": 122960
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 11,
@@ -1256,13 +1144,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 707288,
-            "gzipBytes": 214705
+            "bytes": 712472,
+            "gzipBytes": 216242
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 10,
@@ -1313,47 +1201,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -1362,13 +1216,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 707288,
-            "gzipBytes": 214705
+            "bytes": 712472,
+            "gzipBytes": 216242
           },
           "css": {
             "files": 2,
-            "bytes": 69529,
-            "gzipBytes": 13842
+            "bytes": 71200,
+            "gzipBytes": 14019
           }
         },
         "apiRequests": 10,
@@ -1419,47 +1273,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -1468,13 +1288,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -1520,30 +1340,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
           "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
             {
               "id": "color-contrast",
               "nodes": 4
@@ -1557,13 +1360,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -1609,30 +1412,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
           "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
             {
               "id": "color-contrast",
               "nodes": 4
@@ -1646,13 +1432,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 9,
@@ -1703,15 +1489,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
@@ -1736,13 +1514,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 9,
@@ -1793,15 +1571,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
@@ -1826,13 +1596,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 11,
@@ -1884,150 +1654,16 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #10\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #11\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #12\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #13\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #14\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #15\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #16\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #17\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #18\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #19\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #1\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #20\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #21\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #22\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #23\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #24\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #25\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #26\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #27\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #28\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #29\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #2\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #30\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #31\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #32\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #33\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #34\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #35\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #36\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #37\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #38\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #39\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #3\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #40\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #41\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #42\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #43\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #44\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #45\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #46\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #47\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #48\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #49\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #4\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #50\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #51\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #52\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #53\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #54\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #55\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #56\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #57\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #5\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #6\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #7\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #8\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #9\\\"]\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "color-contrast",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #10\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #11\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #12\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #13\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #14\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #15\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #16\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #17\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #18\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #19\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #1\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #20\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #21\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #22\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #23\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #24\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #25\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #26\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #27\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #28\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #29\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #2\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #30\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #31\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #32\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #33\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #34\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #35\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #36\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #37\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #38\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #39\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #3\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #40\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #41\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #42\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #43\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #44\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #45\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #46\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #47\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #48\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #49\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #4\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #50\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #51\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #52\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #53\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #54\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #55\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #56\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #57\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #5\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #6\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #7\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #8\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #9\\\"]\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 10
+              "nodes": 8
             }
           ]
         }
@@ -2038,13 +1674,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 11,
@@ -2096,164 +1732,16 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "color-contrast",
-              "impact": "serious",
-              "targets": [
-                "[\".map-status-overlay\"]"
-              ]
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #10\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #11\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #12\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #13\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #14\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #15\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #16\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #17\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #18\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #19\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #1\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #20\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #21\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #22\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #23\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #24\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #25\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #26\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #27\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #28\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #29\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #2\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #30\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #31\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #32\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #33\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #34\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #35\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #36\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #37\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #38\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #39\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #3\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #40\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #41\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #42\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #43\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #44\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #45\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #46\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #47\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #48\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #49\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #4\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #50\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #51\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #52\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #53\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #54\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #55\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #56\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #57\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #5\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #6\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #7\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #8\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #9\\\"]\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "color-contrast",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "color-contrast",
-              "impact": "serious",
-              "targets": [
-                "[\".map-status-overlay\"]"
-              ]
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #10\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #11\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #12\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #13\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #14\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #15\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #16\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #17\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #18\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #19\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #1\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #20\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #21\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #22\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #23\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #24\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #25\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #26\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #27\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #28\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #29\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #2\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #30\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #31\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #32\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #33\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #34\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #35\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #36\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #37\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #38\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #39\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #3\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #40\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #41\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #42\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #43\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #44\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #45\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #46\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #47\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #48\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #49\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #4\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #50\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #51\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #52\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #53\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #54\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #55\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #56\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #57\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #5\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #6\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #7\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #8\\\"]\"]",
-                "[\"button[aria-label=\\\"Открыть аналитику камеры #9\\\"]\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 10
+              "nodes": 8
             }
           ]
         }
@@ -2264,13 +1752,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -2322,15 +1810,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -2339,7 +1819,7 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 187
+              "nodes": 188
             }
           ]
         }
@@ -2350,13 +1830,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -2408,15 +1888,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -2425,7 +1897,7 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 187
+              "nodes": 188
             }
           ]
         }
@@ -2436,13 +1908,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -2494,15 +1966,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -2517,13 +1981,13 @@
         "assets": {
           "js": {
             "files": 7,
-            "bytes": 490230,
-            "gzipBytes": 146056
+            "bytes": 495988,
+            "gzipBytes": 147790
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -2575,15 +2039,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -2598,13 +2054,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -2650,21 +2106,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -2673,10 +2116,6 @@
             {
               "id": "color-contrast",
               "nodes": 26
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -2687,13 +2126,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -2739,21 +2178,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -2762,10 +2188,6 @@
             {
               "id": "color-contrast",
               "nodes": 26
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -2776,13 +2198,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 7,
@@ -2828,21 +2250,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -2851,10 +2260,6 @@
             {
               "id": "color-contrast",
               "nodes": 12
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -2865,13 +2270,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 7,
@@ -2917,21 +2322,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -2940,10 +2332,6 @@
             {
               "id": "color-contrast",
               "nodes": 12
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -2954,13 +2342,13 @@
         "assets": {
           "js": {
             "files": 10,
-            "bytes": 507687,
-            "gzipBytes": 153485
+            "bytes": 513445,
+            "gzipBytes": 155220
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 11,
@@ -3010,39 +2398,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -3051,13 +2413,13 @@
         "assets": {
           "js": {
             "files": 10,
-            "bytes": 507687,
-            "gzipBytes": 153485
+            "bytes": 513445,
+            "gzipBytes": 155220
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 11,
@@ -3107,39 +2469,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -3148,13 +2484,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 9,
@@ -3202,39 +2538,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -3243,13 +2553,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 9,
@@ -3297,39 +2607,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 2
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -3338,13 +2622,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 415980,
-            "gzipBytes": 129297
+            "bytes": 420770,
+            "gzipBytes": 130626
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 3,
@@ -3389,21 +2673,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3412,10 +2683,6 @@
             {
               "id": "color-contrast",
               "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -3426,13 +2693,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 415980,
-            "gzipBytes": 129297
+            "bytes": 420770,
+            "gzipBytes": 130626
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 3,
@@ -3477,21 +2744,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3500,10 +2754,6 @@
             {
               "id": "color-contrast",
               "nodes": 1
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -3514,13 +2764,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 415980,
-            "gzipBytes": 129297
+            "bytes": 420770,
+            "gzipBytes": 130626
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 6,
@@ -3568,21 +2818,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3591,10 +2828,6 @@
             {
               "id": "color-contrast",
               "nodes": 6
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -3605,13 +2838,13 @@
         "assets": {
           "js": {
             "files": 8,
-            "bytes": 415980,
-            "gzipBytes": 129297
+            "bytes": 420770,
+            "gzipBytes": 130626
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 6,
@@ -3659,21 +2892,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3682,10 +2902,6 @@
             {
               "id": "color-contrast",
               "nodes": 6
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -3696,13 +2912,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -3764,13 +2980,13 @@
         "assets": {
           "js": {
             "files": 6,
-            "bytes": 402747,
-            "gzipBytes": 122725
+            "bytes": 407537,
+            "gzipBytes": 124050
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 10,
@@ -3832,13 +3048,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 5,
@@ -3884,21 +3100,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3907,10 +3110,6 @@
             {
               "id": "color-contrast",
               "nodes": 5
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -3921,13 +3120,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 5,
@@ -3973,21 +3172,8 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
@@ -3996,10 +3182,6 @@
             {
               "id": "color-contrast",
               "nodes": 5
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 2
             }
           ]
         }
@@ -4010,13 +3192,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 6,
@@ -4063,23 +3245,11 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
               "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
             }
           ]
         },
@@ -4089,10 +3259,6 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 4
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 4
             }
           ]
@@ -4104,13 +3270,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 6,
@@ -4157,23 +3323,11 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": [
             {
               "id": "color-contrast",
               "nodes": 3
-            },
-            {
-              "id": "label-content-name-mismatch",
-              "nodes": 4
             }
           ]
         },
@@ -4183,10 +3337,6 @@
           "incomplete": [
             {
               "id": "color-contrast",
-              "nodes": 4
-            },
-            {
-              "id": "label-content-name-mismatch",
               "nodes": 4
             }
           ]
@@ -4198,13 +3348,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -4250,39 +3400,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -4291,13 +3415,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 4,
@@ -4343,39 +3467,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
-            {
-              "id": "color-contrast",
-              "nodes": 1
-            }
-          ]
+          "incomplete": []
         }
       }
     },
@@ -4384,13 +3482,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4434,34 +3532,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "scrollable-region-focusable",
-              "impact": "serious",
-              "targets": [
-                "[\".table-scroll\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "color-contrast",
-              "nodes": 4
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         }
       }
     },
@@ -4470,13 +3547,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4520,34 +3597,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "scrollable-region-focusable",
-              "impact": "serious",
-              "targets": [
-                "[\".table-scroll\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "color-contrast",
-              "nodes": 4
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         }
       }
     },
@@ -4556,13 +3612,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4606,30 +3662,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
           "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
             {
               "id": "color-contrast",
               "nodes": 4
@@ -4643,13 +3682,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4693,30 +3732,13 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
-          "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            }
-          ]
+          "violations": [],
+          "incomplete": []
         },
         "390x844": {
           "axeVersion": "4.14.1",
           "violations": [],
           "incomplete": [
-            {
-              "id": "aria-prohibited-attr",
-              "nodes": 1
-            },
             {
               "id": "color-contrast",
               "nodes": 4
@@ -4730,13 +3752,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4780,15 +3802,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -4803,13 +3817,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4853,15 +3867,7 @@
       "accessibility": {
         "1440x900": {
           "axeVersion": "4.14.1",
-          "violations": [
-            {
-              "id": "label-content-name-mismatch",
-              "impact": "serious",
-              "targets": [
-                "[\".admin-profile-link\"]"
-              ]
-            }
-          ],
+          "violations": [],
           "incomplete": []
         },
         "390x844": {
@@ -4876,13 +3882,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,
@@ -4946,13 +3952,13 @@
         "assets": {
           "js": {
             "files": 3,
-            "bytes": 369014,
-            "gzipBytes": 109613
+            "bytes": 373671,
+            "gzipBytes": 110904
           },
           "css": {
             "files": 1,
-            "bytes": 67148,
-            "gzipBytes": 12988
+            "bytes": 68819,
+            "gzipBytes": 13165
           }
         },
         "apiRequests": 2,

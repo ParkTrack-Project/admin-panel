@@ -238,8 +238,8 @@ function YandexCamerasMap({
 
   return (
     <div className="yandex-map-host" ref={mapRef}>
-      {loading && <div className="map-status-overlay">Загрузка Яндекс.Карт...</div>}
-      {error && <div className="map-status-overlay error">{error}</div>}
+      {loading && <div className="map-status-overlay" role="status">Загрузка Яндекс.Карт…</div>}
+      {error && <div className="map-status-overlay error" role="alert">{error}</div>}
     </div>
   );
 }
@@ -843,7 +843,7 @@ export default function CamerasPage() {
           onDelete={onBulkDeleteCameras}
         />}
 
-        {error && <div className="notice error" style={{ marginBottom: 12 }}>{error}</div>}
+        {error && <div className="notice error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
         <div className="camera-registry-layout" data-wide-detail={tab === 'Аналитика' || tab === 'Распознавания'}>
         <div className="registry-panel camera-registry-panel">
           <div className="registry-toolbar"><details><summary>Колонки</summary>
@@ -885,8 +885,8 @@ export default function CamerasPage() {
           <div className="registry-footer"><span>{cameras.length ? currentPage * pageSize + 1 : 0}–{Math.min((currentPage + 1) * pageSize, cameras.length)} из {cameras.length}</span>
             <div className="registry-pagination"><Select aria-label="Камер на странице" value={pageSize} onChange={event => { setSize(Number(event.target.value)); goPage(0); }}>
               {[25, 50, 100].map(value => <option key={value} value={value}>{value}</option>)}</Select>
-              <Button variant="ghost" aria-label="Предыдущая страница" disabled={currentPage === 0} onClick={() => goPage(currentPage - 1)}>←</Button>
-              <Button variant="ghost" aria-label="Следующая страница" disabled={currentPage === lastPage} onClick={() => goPage(currentPage + 1)}>→</Button></div>
+              <Button variant="ghost" aria-label="Предыдущая страница" disabled={currentPage === 0} onClick={() => goPage(currentPage - 1)}><UiIcon name="chevron-left" /></Button>
+              <Button variant="ghost" aria-label="Следующая страница" disabled={currentPage === lastPage} onClick={() => goPage(currentPage + 1)}><UiIcon name="chevron-right" /></Button></div>
           </div>
         </div>
 
@@ -922,7 +922,7 @@ export default function CamerasPage() {
             </div>
             {tab === 'Парковочные зоны' && (
               <div className="camera-linked-zones">
-                {zonesError ? <div className="notice error">Не удалось загрузить связанные зоны.</div>
+                {zonesError ? <div className="notice error" role="alert">Не удалось загрузить связанные зоны.</div>
                   : !linkedZones ? <div role="status">Загрузка зон…</div>
                     : !(linkedZones.get(selectedCamera.camera_id)?.length) ? <div className="empty-state">Связанных зон нет.</div>
                       : <ul>{linkedZones.get(selectedCamera.camera_id)?.map(zone => (
@@ -1026,7 +1026,7 @@ export default function CamerasPage() {
               </div>
             )}
 
-            {tab === 'Настройки' && saveState.error && <div className="notice error">{saveState.error}</div>}
+            {tab === 'Настройки' && saveState.error && <div className="notice error" role="alert">{saveState.error}</div>}
             <div hidden={tab !== 'Обзор'}><div className="camera-preview" ref={snapshotPreviewRef}>
               <div className="camera-preview-header">
                 <div>
@@ -1063,9 +1063,9 @@ export default function CamerasPage() {
                   </Button>
                 </div>
               </div>
-              {snapshot.loading && <div className="empty-state">Загрузка кадра...</div>}
+              {snapshot.loading && <div className="empty-state" role="status">Загрузка кадра...</div>}
               {!snapshot.loading && snapshot.error && (
-                <div className="notice warning">{snapshot.error}</div>
+                <div className="notice warning" role="status">{snapshot.error}</div>
               )}
               {!snapshot.loading && !snapshot.error && snapshot.data?.captured_at && (
                 <div className="small" style={{ marginBottom: 8 }}>
@@ -1267,7 +1267,7 @@ function AddCameraForm({
     <div className="section-panel" style={{ marginTop: 12 }}>
       <h4 style={{ marginTop: 0 }}>Добавить камеру</h4>
       <form onSubmit={handleSubmit}>
-        {error && <div className="notice error" style={{ marginBottom: 12 }}>{error}</div>}
+        {error && <div className="notice error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
         <Field label="Название *">
           <Input
             value={title}

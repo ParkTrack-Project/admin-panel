@@ -31,6 +31,8 @@ import type {
 } from '@/api/client';
 import type { ParkingZone } from '@/types';
 import { Button, Field, Input, Select } from '@/components/UiKit';
+import { UiIcon } from '@/components/UiIcon';
+import { useModalDialog } from '@/components/useModalDialog';
 import AnalyticsFiltersPanel from '@/components/AnalyticsFiltersPanel';
 import DetectionRegistryControls from '@/components/DetectionRegistryControls';
 import DetectionViewport from '@/components/DetectionViewport';
@@ -1300,6 +1302,12 @@ function LineChart({
                 showPointTooltip(item, point, index, true);
               }}
               onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setTooltip(undefined);
+                  return;
+                }
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
                 showPointTooltip(item, point, index, true);
@@ -1632,7 +1640,7 @@ function AnalyticsMap({
                       <span className={`status-pill analytics-status-${status.key}`}>{status.label}</span>
                       {!hasCoordinates(camera.latitude, camera.longitude) && <span className="small">Нет координат на карте</span>}
                     </button>
-                    <Button variant="ghost" className="analytics-camera-open" aria-label={`Открыть аналитику камеры #${camera.camera_id}`} onClick={() => setAnalyticsRoute({ view: 'camera', cameraId: String(camera.camera_id) })}>Аналитика →</Button>
+                    <Button variant="ghost" className="analytics-camera-open" aria-label={`Аналитика камеры #${camera.camera_id}`} onClick={() => setAnalyticsRoute({ view: 'camera', cameraId: String(camera.camera_id) })}>Аналитика <UiIcon name="arrow-right" /></Button>
                   </li>
                 );
               })}
@@ -1672,8 +1680,8 @@ function AnalyticsMap({
         </div>
       </aside>
       <div className="analytics-map-host" ref={mapRef}>
-        {loading && <div className="map-status-overlay">Загрузка Яндекс.Карт...</div>}
-        {error && <div className="map-status-overlay error">{error}</div>}
+        {loading && <div className="map-status-overlay" role="status">Загрузка Яндекс.Карт…</div>}
+        {error && <div className="map-status-overlay error" role="alert">{error}</div>}
       </div>
     </div>
   );
@@ -1716,50 +1724,40 @@ function DetectorHealthTable({ items }: { items: AnalyticsDetectorHealthItem[] }
   return (
     <div className="analytics-health-content">
       <div className="analytics-health-count">Показано зон: {items.length}</div>
-      <div className="table-scroll analytics-health-table-wrap">
-        <div className="table-header analytics-health-table">
-          <span>Зона</span>
-          <span>Камера</span>
-          <span>Статус</span>
-          <span>Всего</span>
-          <span>Занято</span>
-          <span>Свободно</span>
-          <span>Занятость</span>
-          <span>Уверенность модели</span>
-          <span>Последнее обновление</span>
-          <span>Возраст</span>
-          <span>Средний интервал</span>
-          <span>Макс. интервал</span>
-        </div>
-        <div className="table-list">
+      <div className="table-scroll analytics-health-table-wrap" role="region" aria-label="Состояние зон" tabIndex={0}>
+        <table className="accessible-data-table analytics-health-table" aria-label="Состояние зон">
+          <thead><tr>
+            {['Зона', 'Камера', 'Статус', 'Всего', 'Занято', 'Свободно', 'Занятость', 'Уверенность модели',
+              'Последнее обновление', 'Возраст', 'Средний интервал', 'Макс. интервал'].map(label => <th key={label} scope="col">{label}</th>)}
+          </tr></thead>
+          <tbody>
           {items.map(item => {
             const status = detectorStatus(item.status);
+            const open = () => setAnalyticsRoute({ view: 'zone', zoneId: String(item.zone_id) });
             return (
-              <button
-                type="button"
-                key={String(item.zone_id)}
-                className="table-row analytics-health-table contract-row-button"
-                onClick={() => setAnalyticsRoute({ view: 'zone', zoneId: String(item.zone_id) })}
-              >
-                <span>#{String(item.zone_id)}</span>
-                <span className="analytics-health-camera">
+              <tr key={String(item.zone_id)} className="data-table-action-row" onClick={open}>
+                <th scope="row"><button type="button" className="data-table-row-action" onClick={event => { event.stopPropagation(); open(); }}>
+                  <span className="visually-hidden">Зона </span>#{String(item.zone_id)}<span className="visually-hidden"> — открыть аналитику</span>
+                </button></th>
+                <td><span className="analytics-health-camera">
                   <strong>{item.camera_id ? `#${item.camera_id}` : '—'}</strong>
                   {item.camera_title && <span className="small">{item.camera_title}</span>}
-                </span>
-                <span><span className={`status-pill analytics-status-${status.key}`}>{status.label}</span></span>
-                <span>{formatNumber(item.capacity)}</span>
-                <span>{formatNumber(item.occupied_count ?? item.occupied)}</span>
-                <span>{formatNumber(item.free_count ?? item.free)}</span>
-                <span>{formatPercent(item.occupancy_percent)}</span>
-                <span>{formatPercent(item.confidence_avg ?? item.confidence)}</span>
-                <span>{formatDateTime(item.last_update_at)}</span>
-                <span>{formatDuration(item.sec_ago ?? item.stale_seconds)}</span>
-                <span>{formatDuration(item.avg_update_interval_sec ?? item.average_interval_seconds)}</span>
-                <span>{formatDuration(item.max_update_interval_sec ?? item.max_interval_seconds)}</span>
-              </button>
+                </span></td>
+                <td><span className={`status-pill analytics-status-${status.key}`}>{status.label}</span></td>
+                <td>{formatNumber(item.capacity)}</td>
+                <td>{formatNumber(item.occupied_count ?? item.occupied)}</td>
+                <td>{formatNumber(item.free_count ?? item.free)}</td>
+                <td>{formatPercent(item.occupancy_percent)}</td>
+                <td>{formatPercent(item.confidence_avg ?? item.confidence)}</td>
+                <td>{formatDateTime(item.last_update_at)}</td>
+                <td>{formatDuration(item.sec_ago ?? item.stale_seconds)}</td>
+                <td>{formatDuration(item.avg_update_interval_sec ?? item.average_interval_seconds)}</td>
+                <td>{formatDuration(item.max_update_interval_sec ?? item.max_interval_seconds)}</td>
+              </tr>
             );
           })}
-        </div>
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -2074,7 +2072,7 @@ export function CameraAnalyticsPage({ cameraId, embedded = false }: { cameraId: 
         </Block>
       </div>
 
-      {!embedded && <div ref={historyRegion} tabIndex={-1} aria-label="История распознаваний">
+      {!embedded && <div ref={historyRegion} tabIndex={-1} role="region" aria-label="История распознаваний">
         <DetectionHistory key={currentPartnerId ?? 'all'} cameraId={numericCameraId} query={query}
           periodFilters={readDetailFilters(analyticsReturnHref(routeQuery(hash).get('fromAnalytics')) ?? hash)} />
       </div>}
@@ -2101,6 +2099,8 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
   }));
   const [snapshot, setSnapshot] = useState<LoadState<CameraSnapshot>>(emptyState);
   const [fullscreen, setFullscreen] = useState(false);
+  const snapshotBlock = useRef<HTMLDivElement>(null);
+  const fullscreenDialog = useModalDialog(fullscreen, '.fullscreen-close', snapshotBlock);
   const visibleRequestRef = useRef(0);
 
   useEffect(() => {
@@ -2146,13 +2146,12 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
     });
 
     return (
-      <div className={`segmented analytics-snapshot-tabs ${className}`.trim()} role="tablist" aria-label="Вариант снимка камеры">
+      <div className={`segmented analytics-snapshot-tabs ${className}`.trim()} role="group" aria-label="Вариант снимка камеры">
         {modes.map(mode => (
           <button
             key={mode}
             type="button"
-            role="tab"
-            aria-selected={tab === mode}
+            aria-pressed={tab === mode}
             className={tab === mode ? 'active' : ''}
             onClick={() => setTab(mode)}
           >
@@ -2164,7 +2163,7 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
   }
 
   return (
-    <div className="analytics-snapshot-block">
+    <div className="analytics-snapshot-block" ref={snapshotBlock}>
       {renderTabs()}
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <span className="small">Снято: {formatDateTime(snapshot.data?.captured_at)}</span>
@@ -2173,14 +2172,13 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
           <Button variant="ghost" onClick={() => setFullscreen(true)} disabled={!snapshot.data?.image_url}>На весь экран</Button>
         </div>
       </div>
-      {snapshot.error && <div className="notice error">Снимок недоступен: {snapshot.error}</div>}
+      {snapshot.error && <div className="notice error" role="alert">Снимок недоступен: {snapshot.error}</div>}
       {snapshot.data?.image_url ? (
         <img className="analytics-snapshot" src={snapshot.data.image_url} alt="Снимок камеры" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
-      ) : !snapshot.loading && !snapshot.error ? (
-        <div className="empty-state">Снимок недоступен</div>
-      ) : null}
+      ) : !snapshot.error && <div className="empty-state" role="status">{snapshot.loading ? 'Загрузка снимка…' : 'Снимок недоступен'}</div>}
       {fullscreen && (
-        <div className="fullscreen-preview analytics-snapshot-fullscreen" role="dialog" aria-modal="true" aria-label="Полноэкранный просмотр снимка камеры">
+        <dialog ref={fullscreenDialog} className="fullscreen-preview analytics-snapshot-fullscreen" aria-label="Полноэкранный просмотр снимка камеры"
+          onCancel={event => { event.preventDefault(); setFullscreen(false); }}>
           <div className="analytics-snapshot-fullscreen-toolbar">
             {renderTabs('fullscreen-tabs')}
             <span>Снято: {formatDateTime(snapshot.data?.captured_at)}</span>
@@ -2188,18 +2186,18 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
               {snapshot.loading ? 'Загрузка...' : 'Обновить'}
             </Button>
           </div>
-          <button type="button" className="fullscreen-close" onClick={() => setFullscreen(false)} aria-label="Закрыть полноэкранный просмотр">×</button>
+          <button type="button" className="fullscreen-close" onClick={() => setFullscreen(false)} aria-label="Закрыть полноэкранный просмотр"><UiIcon name="x" /></button>
           <div className="analytics-snapshot-fullscreen-stage">
-            {snapshot.error && <div className="notice error">Снимок недоступен: {snapshot.error}</div>}
+            {snapshot.error && <div className="notice error" role="alert">Снимок недоступен: {snapshot.error}</div>}
             {snapshot.data?.image_url ? (
               <img src={snapshot.data.image_url} alt="Снимок камеры" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
             ) : !snapshot.loading && !snapshot.error ? (
-              <div className="analytics-snapshot-fullscreen-state">Снимок недоступен</div>
+              <div className="analytics-snapshot-fullscreen-state" role="status">Снимок недоступен</div>
             ) : (
-              <div className="analytics-snapshot-fullscreen-state">Загрузка снимка...</div>
+              <div className="analytics-snapshot-fullscreen-state" role="status">Загрузка снимка…</div>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );
@@ -2532,7 +2530,7 @@ export function DetectionReview({
           )}
           {!legacy && activeDetail?.data && <div className="analytics-review-controls"><DetectionListPicker ids={[id]} /></div>}
         </div>
-        <div className="detection-review-inspector" aria-label="Оценка и данные распознавания">
+        <div className="detection-review-inspector" role="group" aria-label="Оценка и данные распознавания">
           <div className="details-grid detection-review-counts">
             <Detail label="Машин найдено" value={formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)} />
             <Detail label="Занято / свободно" value={`${formatNumber(metadata.occupied_count ?? metadata.occupied)} / ${formatNumber(metadata.free_count ?? metadata.free)}`} />
@@ -2650,41 +2648,35 @@ function DetectionsTable({
   }
 
   return (
-    <div className="table-scroll">
-      <div className="table-header analytics-detections-table">
-        <span>Отметка</span>
-        <span>Время и ID</span>
-        <span>Действия</span>
-        <span>Статус</span>
-        <span>Обработка</span>
-        <span>Машин</span>
-        <span>Занято</span>
-        <span>Свободно</span>
-        <span>Уверенность модели</span>
-        <span>Моя оценка</span>
-      </div>
-      <div className="table-list">
+    <div className="table-scroll" role="region" aria-label="Таблица распознаваний" tabIndex={0}>
+      <table className="accessible-data-table analytics-detections-table" aria-label="Распознавания">
+        <thead><tr>
+          {['Отметка', 'Время и ID', 'Действия', 'Статус', 'Обработка', 'Машин', 'Занято', 'Свободно', 'Уверенность модели', 'Моя оценка']
+            .map(label => <th key={label} scope="col">{label}</th>)}
+        </tr></thead>
+        <tbody>
         {detections.map((item, index) => {
           const id = String(item.detection_run_id);
           return (
-            <div key={id} className="table-row analytics-detections-table">
-              <input type="checkbox" aria-label={`Выбрать распознавание #${id} для действий`} checked={selectedIds.has(id)} onChange={() => onToggleSelection(id)} />
-              <span>{formatDateTime(item.started_at ?? item.finished_at)} <span className="small">#{id}</span></span>
-              <div className="analytics-review-controls">
+            <tr key={id}>
+              <td><input type="checkbox" aria-label={`Выбрать распознавание #${id} для действий`} checked={selectedIds.has(id)} onChange={() => onToggleSelection(id)} /></td>
+              <th scope="row">{formatDateTime(item.started_at ?? item.finished_at)} <span className="small">#{id}</span></th>
+              <td><div className="analytics-review-controls">
                 <Button variant="ghost" aria-label={`Проверить распознавание #${id}`} onClick={() => onReview(index)}>Проверить</Button>
                 <Button variant="ghost" aria-label={`Открыть детали распознавания #${id}`} onClick={() => setAnalyticsRoute({ view: 'detection', detectionRunId: id })}>Детали</Button>
-              </div>
-              <span>{formatDetectionStatus(item.status)}</span>
-              <span>{formatMs(item.processing_time_ms)}</span>
-              <span>{formatNumber(item.detected_cars_count ?? item.cars_detected)}</span>
-              <span>{formatNumber(item.occupied_count ?? item.occupied)}</span>
-              <span>{formatNumber(item.free_count ?? item.free)}</span>
-              <span>{formatPercent(item.confidence_avg ?? item.confidence)}</span>
-              <span>{item.my_rating === 'correct' ? 'Верно' : item.my_rating === 'partially_correct' ? 'Частично' : item.my_rating === 'incorrect' ? 'Неверно' : item.canonical_detection_run_id ? 'Не оценено' : item.has_feedback ? 'Есть оценка' : '—'}</span>
-            </div>
+              </div></td>
+              <td>{formatDetectionStatus(item.status)}</td>
+              <td>{formatMs(item.processing_time_ms)}</td>
+              <td>{formatNumber(item.detected_cars_count ?? item.cars_detected)}</td>
+              <td>{formatNumber(item.occupied_count ?? item.occupied)}</td>
+              <td>{formatNumber(item.free_count ?? item.free)}</td>
+              <td>{formatPercent(item.confidence_avg ?? item.confidence)}</td>
+              <td>{item.my_rating === 'correct' ? 'Верно' : item.my_rating === 'partially_correct' ? 'Частично' : item.my_rating === 'incorrect' ? 'Неверно' : item.canonical_detection_run_id ? 'Не оценено' : item.has_feedback ? 'Есть оценка' : '—'}</td>
+            </tr>
           );
         })}
-      </div>
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -2903,57 +2895,50 @@ type DetectionImageOption = {
 
 function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | null; annotatedUrl?: string | null }) {
   const [fullscreenImage, setFullscreenImage] = useState<DetectionImageVariant | null>(null);
+  const fullscreenRequest = useRef(0);
   const images: DetectionImageOption[] = [
     { key: 'raw', title: 'Исходное изображение', selectorLabel: 'Исходное', url: rawUrl },
     { key: 'annotated', title: 'Изображение с разметкой', selectorLabel: 'С разметкой', url: annotatedUrl }
   ];
   const availableImages = images.filter(image => Boolean(image.url));
   const selectedImage = images.find(image => image.key === fullscreenImage);
+  const fullscreenOpen = Boolean(fullscreenImage && selectedImage?.url);
+  const fullscreenDialog = useModalDialog(fullscreenOpen, '.fullscreen-close');
 
   useEffect(() => {
-    if (!fullscreenImage) return;
+    if (!fullscreenOpen) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     function onFullscreenChange() {
       if (!document.fullscreenElement) {
+        fullscreenRequest.current += 1;
         setFullscreenImage(null);
-      }
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.fullscreenElement) {
-        setFullscreenImage(null);
-        return;
-      }
-
-      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && availableImages.length > 1) {
-        event.preventDefault();
-        const currentIndex = availableImages.findIndex(image => image.key === fullscreenImage);
-        const direction = event.key === 'ArrowRight' ? 1 : -1;
-        const nextIndex = (currentIndex + direction + availableImages.length) % availableImages.length;
-        setFullscreenImage(availableImages[nextIndex].key);
       }
     }
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
-    window.addEventListener('keydown', onKeyDown);
 
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('fullscreenchange', onFullscreenChange);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [annotatedUrl, fullscreenImage, rawUrl]);
+  }, [fullscreenOpen]);
 
   async function openFullscreen(image: DetectionImageOption) {
     if (!image.url) return;
+    const request = ++fullscreenRequest.current;
     setFullscreenImage(image.key);
 
     if (!document.fullscreenElement) {
       try {
         await document.documentElement.requestFullscreen();
+        // The dialog can be cancelled before an asynchronous fullscreen
+        // request completes. Don't leave the shell in native fullscreen.
+        if (request !== fullscreenRequest.current && document.fullscreenElement === document.documentElement) {
+          await document.exitFullscreen();
+        }
       } catch {
         // The fixed overlay remains available when the browser denies native fullscreen.
       }
@@ -2961,16 +2946,13 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
   }
 
   async function closeFullscreen() {
+    fullscreenRequest.current += 1;
+    setFullscreenImage(null);
     if (document.fullscreenElement) {
       try {
         await document.exitFullscreen();
-      } catch {
-        setFullscreenImage(null);
-      }
-      return;
+      } catch { /* The modal can still be closed if native fullscreen fails. */ }
     }
-
-    setFullscreenImage(null);
   }
 
   return (
@@ -2987,15 +2969,26 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
       </div>
 
       {fullscreenImage && selectedImage?.url && (
-        <div className="fullscreen-preview analytics-detection-fullscreen" role="dialog" aria-modal="true" aria-label="Полноэкранное сравнение изображений">
+        <dialog ref={fullscreenDialog} className="fullscreen-preview analytics-detection-fullscreen" aria-label="Полноэкранное сравнение изображений"
+          onCancel={event => { event.preventDefault(); void closeFullscreen(); }} onKeyDown={event => {
+            if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || availableImages.length < 2) return;
+            event.preventDefault();
+            const currentIndex = availableImages.findIndex(image => image.key === fullscreenImage);
+            const direction = event.key === 'ArrowRight' ? 1 : -1;
+            const next = availableImages[(currentIndex + direction + availableImages.length) % availableImages.length];
+            setFullscreenImage(next.key);
+            if ((event.target as HTMLElement).closest('.analytics-detection-fullscreen-selector')) {
+              event.currentTarget.querySelector<HTMLButtonElement>(`[data-image-variant="${next.key}"]`)?.focus();
+            }
+          }}>
           <div className="analytics-detection-fullscreen-toolbar">
-            <div className="segmented analytics-detection-fullscreen-selector" role="tablist" aria-label="Выбор изображения">
+            <div className="segmented analytics-detection-fullscreen-selector" role="group" aria-label="Выбор изображения">
               {images.map(image => (
                 <button
                   key={image.key}
                   type="button"
-                  role="tab"
-                  aria-selected={fullscreenImage === image.key}
+                  data-image-variant={image.key}
+                  aria-pressed={fullscreenImage === image.key}
                   className={fullscreenImage === image.key ? 'active' : ''}
                   disabled={!image.url}
                   onClick={() => image.url && setFullscreenImage(image.key)}
@@ -3006,11 +2999,11 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
             </div>
             <span className="analytics-detection-fullscreen-title">{selectedImage.title}</span>
           </div>
-          <button type="button" className="fullscreen-close" onClick={closeFullscreen} aria-label="Закрыть полноэкранный просмотр">×</button>
+          <button type="button" className="fullscreen-close" onClick={closeFullscreen} aria-label="Закрыть полноэкранный просмотр"><UiIcon name="x" /></button>
           <div className="analytics-detection-fullscreen-stage">
             <img src={selectedImage.url} alt={selectedImage.title} />
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );
@@ -3198,37 +3191,31 @@ function FeedbackHistory({
 
   return (
     <div className="analytics-feedback-history">
-      <div className="table-scroll">
-        <div className="table-header analytics-feedback-table">
-          <span>Дата</span>
-          <span>Пользователь</span>
-          <span>Оценка</span>
-          <span>Занято</span>
-          <span>Свободно</span>
-          <span>Ошибка</span>
-          <span>Комментарий</span>
-        </div>
-        <div className="table-list">
-          {items.map(item => (
-            <button
-              type="button"
-              key={String(item.feedback_id)}
-              className="table-row analytics-feedback-table contract-row-button"
-              onClick={() => onOpen(item.feedback_id)}
-            >
-              <span>{formatDateTime(item.created_at)}</span>
-              <span>{item.created_by_email ?? item.user_email ?? item.created_by_user_id ?? item.user_id ?? '—'}</span>
-              <span>{item.rating ?? '—'}</span>
-              <span>{formatNumber(item.expected_occupied_count ?? item.correct_occupied)}</span>
-              <span>{formatNumber(item.expected_free_count ?? item.correct_free)}</span>
-              <span>{item.error_type ?? '—'}</span>
-              <span>{item.comment ?? '—'}</span>
-            </button>
-          ))}
-        </div>
+      <div className="table-scroll" role="region" aria-label="История оценок качества" tabIndex={0}>
+        <table className="accessible-data-table analytics-feedback-table" aria-label="История оценок качества">
+          <thead><tr>
+            {['Дата', 'Пользователь', 'Оценка', 'Занято', 'Свободно', 'Ошибка', 'Комментарий'].map(label => <th key={label} scope="col">{label}</th>)}
+          </tr></thead>
+          <tbody>
+          {items.map(item => {
+            const date = formatDateTime(item.created_at);
+            return <tr key={String(item.feedback_id)} className="data-table-action-row" onClick={() => onOpen(item.feedback_id)}>
+              <th scope="row"><button type="button" className="data-table-row-action" onClick={event => { event.stopPropagation(); onOpen(item.feedback_id); }}>
+                {date}<span className="visually-hidden"> — открыть оценку</span>
+              </button></th>
+              <td>{item.created_by_email ?? item.user_email ?? item.created_by_user_id ?? item.user_id ?? '—'}</td>
+              <td>{item.rating ?? '—'}</td>
+              <td>{formatNumber(item.expected_occupied_count ?? item.correct_occupied)}</td>
+              <td>{formatNumber(item.expected_free_count ?? item.correct_free)}</td>
+              <td>{item.error_type ?? '—'}</td>
+              <td>{item.comment ?? '—'}</td>
+            </tr>;
+          })}
+          </tbody>
+        </table>
       </div>
-      {selected.loading && <div className="small">Загрузка оценки...</div>}
-      {selected.error && <div className="notice error">{selected.error}</div>}
+      {selected.loading && <div className="small" role="status">Загрузка оценки…</div>}
+      {selected.error && <div className="notice error" role="alert">{selected.error}</div>}
       {selected.data && (
         <div className="analytics-feedback-detail">
           <h3>Подробная оценка</h3>

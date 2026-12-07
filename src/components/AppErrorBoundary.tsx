@@ -42,7 +42,7 @@ export default class AppErrorBoundary extends Component<Props, State> {
               Интерфейс перехватил runtime-ошибку и не дал приложению упасть целиком.
             </p>
             {this.state.message && (
-              <div className="notice error" style={{ marginTop: 12 }}>
+              <div className="notice error" role="alert" style={{ marginTop: 12 }}>
                 {this.state.message}
               </div>
             )}

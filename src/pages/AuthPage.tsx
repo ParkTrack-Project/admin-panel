@@ -3,7 +3,6 @@ import { api } from '@/api/client';
 import { useSessionStore } from '@/auth/sessionStore';
 import { navigate, routeHref } from '@/router/routes';
 import { Button, Field, Input } from '@/components/UiKit';
-import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { validateOptionalPhone } from '@/utils/phone';
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -14,7 +13,6 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const notifyError = useFeedbackStore(state => state.error);
 
   const isRegister = mode === 'register';
 
@@ -26,7 +24,6 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       const phoneError = validateOptionalPhone(phone);
       if (phoneError) {
         setError(phoneError);
-        notifyError(phoneError);
         return;
       }
     }

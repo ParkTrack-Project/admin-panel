@@ -225,7 +225,15 @@
 @media (min-width: 761px) {
   .admin-app[data-sidebar='collapsed'] .admin-sidebar { padding-inline: var(--space-3); }
   .admin-app[data-sidebar='collapsed'] :is(.brand-block, .admin-nav-item, .admin-profile summary) { justify-content: center; }
-  .admin-app[data-sidebar='collapsed'] :is(.brand-name, .admin-nav-heading, .admin-nav-label, .admin-profile-label, .admin-profile-chevron) { display: none; }
+  .admin-app[data-sidebar='collapsed'] :is(.brand-name, .admin-nav-heading, .admin-nav-label, .admin-profile-chevron) { display: none; }
+  .admin-app[data-sidebar='collapsed'] .admin-profile-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .admin-app[data-sidebar='collapsed'] .admin-nav-item::after {
     display: none;
     position: absolute;
@@ -250,6 +258,7 @@
   }
   .admin-header { padding-inline: var(--space-3); }
   .admin-header-actions { max-width: min(60%, 215px); }
+  .admin-header-actions[inert] { opacity: .55; }
   .admin-partner-switch { min-width: 0; padding: 0; }
   .admin-partner-switch > span, .shell-desktop-toggle { display: none; }
   .shell-mobile-toggle { display: inline-grid; }

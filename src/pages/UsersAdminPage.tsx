@@ -646,8 +646,8 @@ export default function UsersAdminPage() {
         <Button variant="outline" disabled={bulkLoading || ![...selectedUserIds].some(id => id !== sessionUser?.user_id)} onClick={() => void onBulkSetRole('user')}>Снять глобальную админку</Button>
       </div>}
 
-      {error && <div className="notice error">{error}</div>}
-      {membershipsError && <div className="notice warning">{membershipsError}</div>}
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {membershipsError && <div className="notice warning" role="status">{membershipsError}</div>}
       {!canManageUsers && (
         <div className="notice warning">Создание пользователей доступно только с правом admin.users.manage.</div>
       )}
@@ -731,7 +731,7 @@ export default function UsersAdminPage() {
               </Button>
             </div>
           </form>
-          {createUserError && <div className="notice error">{createUserError}</div>}
+          {createUserError && <div className="notice error" role="alert">{createUserError}</div>}
         </div>
       )}
 
@@ -757,8 +757,8 @@ export default function UsersAdminPage() {
           ]} />}
 
         {!registryMode && <div className="section-panel contract-detail-panel">
-          {detailLoading && <div className="empty-state">Загрузка пользователя...</div>}
-          {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
+          {detailLoading && <div className="empty-state" role="status">Загрузка пользователя...</div>}
+          {!detailLoading && detailError && <div className="notice error" role="alert">{detailError}</div>}
           {!detailLoading && !detailError && selectedUser && editor && (
             <>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -851,40 +851,33 @@ export default function UsersAdminPage() {
                 </Field>
               </div>
 
-              {saveError && <div className="notice error">{saveError}</div>}
+              {saveError && <div className="notice error" role="alert">{saveError}</div>}
 
               <div className="contract-memberships">
-                <h3>Доступы к организациям</h3>
+                <h3 id="user-memberships-title">Доступы к организациям</h3>
                 {!canViewPartnerMembers && (
                   <div className="notice warning">Недостаточно прав для просмотра доступов к организациям.</div>
                 )}
-                {membershipsLoading && <div className="empty-state">Загрузка доступов...</div>}
+                {membershipsLoading && <div className="empty-state" role="status">Загрузка доступов...</div>}
                 {!membershipsLoading && canViewPartnerMembers && (
-                  <div className="table-scroll">
-                    <div className="table-header memberships-contract">
-                      <span>Организация</span>
-                      <span>Роль</span>
-                      <span>Чтение</span>
-                      <span>Изменение</span>
-                      <span>Удаление</span>
-                    </div>
-                    <div className="table-list">
+                  selectedMemberships.length ? <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="user-memberships-title">
+                    <table className="accessible-data-table memberships-contract" aria-labelledby="user-memberships-title">
+                      <thead><tr>
+                        {['Организация', 'Роль', 'Чтение', 'Изменение', 'Удаление'].map(label => <th key={label} scope="col">{label}</th>)}
+                      </tr></thead>
+                      <tbody>
                       {selectedMemberships.map((membership, index) => (
-                        <div className="table-row memberships-contract" key={`${membership.partner_id}-${membership.role}-${index}`}>
-                          <span>{partnerNameById.get(membership.partner_id) ?? `Организация #${membership.partner_id}`}</span>
-                          <span>{formatPartnerRole(membership.role)}</span>
-                          <span>{formatAccessScope(membership.read_scope)}</span>
-                          <span>{formatAccessScope(membership.write_scope)}</span>
-                          <span>{formatAccessScope(membership.delete_scope)}</span>
-                        </div>
+                        <tr key={`${membership.partner_id}-${membership.role}-${index}`}>
+                          <th scope="row">{partnerNameById.get(membership.partner_id) ?? `Организация #${membership.partner_id}`}</th>
+                          <td>{formatPartnerRole(membership.role)}</td>
+                          <td>{formatAccessScope(membership.read_scope)}</td>
+                          <td>{formatAccessScope(membership.write_scope)}</td>
+                          <td>{formatAccessScope(membership.delete_scope)}</td>
+                        </tr>
                       ))}
-                      {!selectedMemberships.length && (
-                        <div className="empty-state">
-                          У пользователя пока нет доступов к организациям.
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                      </tbody>
+                    </table>
+                  </div> : <div className="empty-state" role="status">У пользователя пока нет доступов к организациям.</div>
                 )}
 
                 {canInvitePartnerMembers && partnerOptions.length > 0 && (
@@ -943,7 +936,7 @@ export default function UsersAdminPage() {
                         </Select>
                       </Field>
                     </div>
-                    {addPartnerError && <div className="notice error">{addPartnerError}</div>}
+                    {addPartnerError && <div className="notice error" role="alert">{addPartnerError}</div>}
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
                       <Button
                         onClick={onAddUserToPartner}

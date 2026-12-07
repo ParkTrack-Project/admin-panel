@@ -5,6 +5,7 @@ import { useSessionStore } from '@/auth/sessionStore';
 import { BulkSelectionCheckbox } from '@/components/BulkActionBar';
 import { Button, Input, Select, StatusPill } from '@/components/UiKit';
 import { UiIcon } from '@/components/UiIcon';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 import { freshnessLimit } from '@/dashboard/overview';
 import { zoneGeometry } from '@/geometry/zoneGeometry';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -258,12 +259,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
             onClick={() => { setFilters({}); resetPageAndSelection(); }}><UiIcon name="x" /></Button>}
         </div>
         <div className="zone-table-options">
-          <details ref={columnMenu} className="zone-columns" onKeyDown={event => {
-            if (event.key === 'Escape' && columnMenu.current?.open) {
-              columnMenu.current.open = false;
-              columnMenu.current.querySelector('summary')?.focus();
-            }
-          }}>
+          <details ref={columnMenu} className="zone-columns" onKeyDown={closeDisclosureOnEscape}>
             <summary className="button ghost"><UiIcon name="columns" />Колонки</summary>
             <div className="zone-column-menu">
               {columns.map(({ key, label }) => <label key={key}><input type="checkbox" checked={!hidden.includes(key)}

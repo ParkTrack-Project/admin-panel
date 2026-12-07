@@ -697,7 +697,7 @@ export default function PartnersAdminPage() {
         onDelete={onBulkDeletePartners}
       />}
 
-      {error && <div className="notice error">{error}</div>}
+      {error && <div className="notice error" role="alert">{error}</div>}
 
       {showCreate && (
         <div className="section-panel profile-form-panel">
@@ -716,7 +716,7 @@ export default function PartnersAdminPage() {
               <Input id="create-partner-phone" value={createForm.contactPhone} onChange={e => setCreateForm(prev => ({ ...prev, contactPhone: e.target.value }))} />
             </Field>
           </div>
-          {createError && <div className="notice error">{createError}</div>}
+          {createError && <div className="notice error" role="alert">{createError}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button onClick={onCreatePartner} disabled={createLoading || !canManagePartners}>
               {createLoading ? 'Создание...' : 'Создать организацию'}
@@ -743,8 +743,8 @@ export default function PartnersAdminPage() {
           ]} />
 
         <div className="section-panel contract-detail-panel">
-          {detailLoading && <div className="empty-state">Загрузка организации...</div>}
-          {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
+          {detailLoading && <div className="empty-state" role="status">Загрузка организации...</div>}
+          {!detailLoading && detailError && <div className="notice error" role="alert">{detailError}</div>}
           {!detailLoading && !detailError && selectedPartner && editor && (
             <>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -826,7 +826,7 @@ export default function PartnersAdminPage() {
                 </Field>
               </div>
 
-              {saveError && <div className="notice error">{saveError}</div>}
+              {saveError && <div className="notice error" role="alert">{saveError}</div>}
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
                 <Button
@@ -850,8 +850,8 @@ export default function PartnersAdminPage() {
               <div className="contract-memberships">
                 <h3>Сотрудники организации</h3>
                 {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников организации.</div>}
-                {membersError && <div className="notice warning">{membersError}</div>}
-                {membersLoading && <div className="empty-state">Загрузка сотрудников...</div>}
+                {membersError && <div className="notice warning" role="status">{membersError}</div>}
+                {membersLoading && <div className="empty-state" role="status">Загрузка сотрудников...</div>}
                 {canViewMembers && <>
                   {canManageMembers && selectedMembers.size > 0 && <div className="row">
                     <span>Выбрано: {selectedMembers.size}</span>
@@ -932,7 +932,7 @@ export default function PartnersAdminPage() {
                       </Select>
                     </Field>
                   </div>
-                  {memberSaveError && <div className="notice error">{memberSaveError}</div>}
+                  {memberSaveError && <div className="notice error" role="alert">{memberSaveError}</div>}
                   <div className="row" style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
                     <Button
                       variant="ghost"
@@ -1013,7 +1013,7 @@ export default function PartnersAdminPage() {
                     </Select>
                   </Field>
                 </div>
-                {inviteError && <div className="notice error">{inviteError}</div>}
+                {inviteError && <div className="notice error" role="alert">{inviteError}</div>}
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
                   <Button onClick={onInviteMember} disabled={inviteLoading || !canManageMembers || !canViewUsers}>
                     {inviteLoading ? 'Добавление...' : 'Добавить сотрудника'}

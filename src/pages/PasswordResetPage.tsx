@@ -55,7 +55,6 @@ export default function PasswordResetPage() {
     } catch (err: any) {
       const message = String(err?.message || err);
       setError(message);
-      notifyError(message);
     } finally {
       setRequestLoading(false);
     }
@@ -93,7 +92,6 @@ export default function PasswordResetPage() {
     } catch (err: any) {
       const message = String(err?.message || err);
       setError(message);
-      notifyError(message);
     } finally {
       setConfirmLoading(false);
     }

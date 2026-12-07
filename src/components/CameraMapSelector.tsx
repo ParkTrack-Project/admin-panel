@@ -87,8 +87,8 @@ function CameraLocationMap({
 
   return (
     <div className="yandex-map-host" ref={mapRef}>
-      {loading && <div className="map-status-overlay">Загрузка Яндекс.Карт...</div>}
-      {error && <div className="map-status-overlay error">{error}</div>}
+      {loading && <div className="map-status-overlay" role="status">Загрузка Яндекс.Карт…</div>}
+      {error && <div className="map-status-overlay error" role="alert">{error}</div>}
     </div>
   );
 }

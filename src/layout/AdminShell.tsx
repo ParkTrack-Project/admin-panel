@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { api, type PartnerResponse } from '@/api/client';
 import { useSessionStore } from '@/auth/sessionStore';
@@ -11,6 +11,7 @@ import { canAccessRoute, navigationGroups, routeLabel } from '@/router/appNaviga
 import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
 import { formatGlobalRole } from '@/utils/accessLabels';
+import { keepTabFocus, tabbableElements } from '@/utils/focus';
 import { PartnerNamesContext, ShellPageInfoContext } from './shellPageInfo';
 
 function analyticsBreadcrumb(hash: string) {
@@ -43,6 +44,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
+  const skipLink = useRef<HTMLAnchorElement>(null);
+  const breadcrumb = useRef<HTMLDivElement>(null);
+  const headerActions = useRef<HTMLDivElement>(null);
   const isAdmin = session.isAdmin();
   const canListPartners = session.hasPermission('admin.partners.view');
   const currentPartnerId = session.currentPartnerId;
@@ -61,6 +65,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     partnerOptions.set(currentPartnerId, partnerNameById.get(currentPartnerId) ?? 'Организация #' + currentPartnerId);
   }
   const username = session.user?.full_name || session.user?.email || 'Профиль';
+  const roleLabel = formatGlobalRole(session.user?.global_role);
   const detail = info.detail || (route === 'analytics' ? analyticsBreadcrumb(hash) : undefined);
   const title = routeLabel(route);
 
@@ -68,19 +73,20 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     setMobileOpen(false);
   }, [hash]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mobileOpen) return;
     const narrow = window.matchMedia('(max-width: 760px)');
     if (!narrow.matches) { setMobileOpen(false); return; }
-    const content = main.current;
-    if (content) content.inert = true;
-    sidebar.current?.querySelector('a')?.focus();
+    const background = [main.current, skipLink.current, breadcrumb.current, headerActions.current];
+    const previous = background.map(element => ({ element, inert: element?.inert ?? false }));
+    for (const element of background) if (element) element.inert = true;
+    (sidebar.current?.querySelector<HTMLElement>('a[aria-current="page"]') ?? sidebar.current?.querySelector('a'))?.focus();
     function onResize(event: MediaQueryListEvent) {
       if (!event.matches) setMobileOpen(false);
     }
     narrow.addEventListener('change', onResize);
     return () => {
-      if (content) content.inert = false;
+      for (const { element, inert } of previous) if (element) element.inert = inert;
       narrow.removeEventListener('change', onResize);
     };
   }, [mobileOpen, currentPartnerId]);
@@ -122,9 +128,10 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
+    const focusContent = mobileOpen || event.detail === 0;
     setMobileOpen(false);
     setConfirmedHash(routeHref(destination));
-    if (mobileOpen) requestAnimationFrame(() => document.getElementById('admin-main')?.focus());
+    if (focusContent) requestAnimationFrame(() => main.current?.focus());
   }
 
   async function changePartner(value: string) {
@@ -156,13 +163,17 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       data-sidebar={collapsed ? 'collapsed' : 'expanded'}
       data-mobile-nav={mobileOpen ? 'open' : 'closed'}
       onKeyDown={event => {
-        if (event.key !== 'Escape') return;
-        if (mobileOpen) {
+        if (!mobileOpen || event.defaultPrevented) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
           closeMobileMenu();
+        } else if (event.key === 'Tab' && sidebar.current && mobileToggle.current) {
+          keepTabFocus(event, [mobileToggle.current, ...tabbableElements(sidebar.current)]);
         }
       }}
     >
-      <a className="admin-skip-link" href="#admin-main" onClick={event => {
+      <a ref={skipLink} className="admin-skip-link" href="#admin-main" onClick={event => {
         event.preventDefault();
         document.getElementById('admin-main')?.focus();
       }}>Перейти к содержимому</a>
@@ -181,7 +192,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
             onClick={() => setMobileOpen(!mobileOpen)}>
             <UiIcon name="menu" />
           </button>
-          <div className="admin-breadcrumb">
+          <div className="admin-breadcrumb" ref={breadcrumb}>
             {detail ? (
               <>
                 <a href={routeHref(route)} onClick={event => void followNavigation(event, route)}>{title}</a>
@@ -189,10 +200,10 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
                 <strong title={detail}>{detail}</strong>
               </>
             ) : <strong>{title}</strong>}
-            {info.count !== undefined && <span className="admin-route-count" aria-label={'Записей: ' + info.count}>{info.count}</span>}
+            {info.count !== undefined && <span className="admin-route-count"><span className="visually-hidden">Записей: </span>{info.count}</span>}
           </div>
         </div>
-        <div className="admin-header-actions">
+        <div className="admin-header-actions" ref={headerActions}>
           {(isAdmin || partnerOptions.size > 0) && (
             <label className="admin-partner-switch">
               <span>Организация</span>
@@ -212,7 +223,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       </header>
 
       {mobileOpen && <button className="admin-mobile-backdrop" type="button" tabIndex={-1}
-        aria-label="Закрыть меню" onClick={closeMobileMenu} />}
+        aria-label="Закрыть меню вне панели" onClick={closeMobileMenu} />}
       <aside className="admin-sidebar" id="admin-sidebar" ref={sidebar}>
         <a className="brand-block" href={routeHref('dashboard')} aria-label="ParkTrack — обзор"
           onClick={event => void followNavigation(event, 'dashboard')}>
@@ -242,11 +253,12 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           })}
         </nav>
         <div className="admin-profile admin-profile-direct">
-          <a className="admin-profile-link" href={routeHref('profile')} aria-label={'Мой профиль — ' + username} title={username} onClick={event => void followNavigation(event, 'profile')}>
+          <a className="admin-profile-link" href={routeHref('profile')} title={username} onClick={event => void followNavigation(event, 'profile')}>
+            <span className="visually-hidden">Мой профиль — </span>
             <span className="admin-avatar" aria-hidden="true">{initialsOf(username)}</span>
             <span className="admin-profile-label">
               <strong>{username}</strong>
-              <span>{formatGlobalRole(session.user?.global_role)}</span>
+              <span>{roleLabel}</span>
             </span>
           </a>
           <button className="admin-profile-logout" type="button" title="Выйти из аккаунта" aria-label="Выйти из аккаунта" disabled={signingOut} onClick={() => void signOut()}><UiIcon name="log-out" /></button>

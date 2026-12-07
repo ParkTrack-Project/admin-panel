@@ -4,6 +4,7 @@ import { ApiRequestError } from '@/api/http';
 import { acquireDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
 import { Button } from './UiKit';
 import { UiIcon } from './UiIcon';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 
 const variants = [['raw', 'Исходный кадр'], ['annotated', 'Кадр с разметкой'], ['labels', 'Метки YOLO']] as const;
 
@@ -68,7 +69,7 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
     <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ detail, variant: kind as PreviewVariant, title }))}
       controls={<Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>} />
     <div className="analytics-review-controls">
-      <details className="artifact-menu"><summary className="button icon-button" title="Скачать артефакты" aria-label="Скачать артефакты"><UiIcon name="download" /></summary>
+      <details className="artifact-menu" onKeyDown={closeDisclosureOnEscape}><summary className="button icon-button" title="Скачать артефакты" aria-label="Скачать артефакты"><UiIcon name="download" /></summary>
         <div className="artifact-menu-items">
           {variants.map(([kind, title]) => <Button type="button" variant="ghost" key={kind} disabled={!available[kind] || downloading} onClick={() => void download(kind)}>{title}</Button>)}
           <Button variant="ghost" disabled={downloading || !Object.values(available).every(Boolean)} onClick={() => void download('zip')}>Все три файла (ZIP)</Button>
@@ -113,9 +114,9 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
   }
   return <div className="detection-viewport" ref={host}>
     <div className="analytics-review-controls">{controls}
-      <Button variant="ghost" aria-label="Уменьшить масштаб" disabled={zoom === 1} onClick={() => setZoom(value => Math.max(1, value - 0.25))}>−</Button>
+      <Button variant="ghost" aria-label="Уменьшить масштаб" disabled={zoom === 1} onClick={() => setZoom(value => Math.max(1, value - 0.25))}><UiIcon name="minus" /></Button>
       <Button variant="ghost" onClick={() => setZoom(1)}>Вписать · {Math.round(zoom * 100)}%</Button>
-      <Button variant="ghost" aria-label="Увеличить масштаб" disabled={zoom === 5} onClick={() => setZoom(value => Math.min(5, value + 0.25))}>+</Button>
+      <Button variant="ghost" aria-label="Увеличить масштаб" disabled={zoom === 5} onClick={() => setZoom(value => Math.min(5, value + 0.25))}><UiIcon name="plus" /></Button>
       <Button variant="ghost" onClick={async () => {
         try {
           if (document.fullscreenElement === host.current) await document.exitFullscreen();
@@ -131,7 +132,7 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
         return <section key={key} className="detection-image-pane">
           <h3>{title}</h3>
           {actions && <div className="analytics-review-controls">{actions}</div>}
-          <div className="detection-viewport-frame" ref={node => { if (node) panes.current.set(key, node); else panes.current.delete(key); }} tabIndex={0}
+          <div className="detection-viewport-frame" ref={node => { if (node) panes.current.set(key, node); else panes.current.delete(key); }} tabIndex={0} role="region"
             data-zoomed={zoom > 1} aria-label={title} onScroll={event => syncScroll(event.currentTarget)}
             onPointerDown={event => {
               if (zoom === 1 || event.button !== 0 || event.pointerType === 'touch' || (event.target as HTMLElement).closest('button')) return;
