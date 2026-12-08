@@ -28,7 +28,9 @@ export default function DashboardPage() {
   const canOpenCameras = useSessionStore(state => canAccessRoute('cameras', state));
   const canOpenZones = useSessionStore(state => canAccessRoute('zones', state));
   const canReview = useSessionStore(state => state.hasPermission('analytics.view'));
+  const canOpenAnalytics = useSessionStore(state => canAccessRoute('analytics', state));
   const canCreate = useSessionStore(state => state.hasPermission('cameras.create'));
+  const canCreateZone = useSessionStore(state => state.hasPermission('zones.create'));
   const canEditZones = useSessionStore(state => state.hasPermission('zones.update'));
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(true);
@@ -103,9 +105,12 @@ export default function DashboardPage() {
           <h1>Обзор</h1>
           <p>Парковочная инфраструктура{data.loadedAt && ' · обновлено в ' + time.format(data.loadedAt)}</p>
         </div>
-        <Button type="button" variant="outline" disabled={loading} onClick={() => setRequestNumber(sequence => sequence + 1)}>
-          {loading && haveResults ? 'Обновление…' : 'Обновить'}
-        </Button>
+        <div className="dashboard-heading-actions">
+          <Button type="button" variant="outline" className="icon-button" aria-label={loading && haveResults ? 'Обновление…' : 'Обновить'}
+            title="Обновить показатели" disabled={loading} onClick={() => setRequestNumber(sequence => sequence + 1)}><UiIcon name="refresh" /></Button>
+          {canOpenCameras && <a className="button outline dashboard-heading-link" href={routeHref('cameras')}>Все камеры</a>}
+          {canOpenAnalytics && <a className="button primary dashboard-heading-link" href={routeHref('analytics')}>Аналитика</a>}
+        </div>
       </div>
 
       {data.unavailable.length > 0 && (
@@ -150,21 +155,27 @@ export default function DashboardPage() {
           {loading && !haveResults && <DataState tone="loading">Загружаем состояние инфраструктуры…</DataState>}
           {!loading && groups.size === 0 && (
             <DataState tone="empty">
-              {haveResults ? 'В этой категории сигналов нет.' : 'Состояние инфраструктуры недоступно.'}
+              {haveResults ? <span className="dashboard-empty-copy"><UiIcon name="circle-check" /><span>
+                <strong>{severity === 'all' ? 'Нет активных сигналов' : 'В этой категории сигналов нет.'}</strong>
+                {severity === 'all' && <small>По доступным камерам и парковочным зонам.</small>}
+              </span></span> : 'Состояние инфраструктуры недоступно.'}
             </DataState>
           )}
           {[...groups].map(([kind, items]) => <IssueGroup key={kind} kind={kind} items={items} />)}
         </section>
 
-        {(zoneToMark || reviewCameraId || (canOpenCameras && canCreate)) && (
+        {(zoneToMark || canReview || (canOpenCameras && canCreate) || (canOpenZones && canCreateZone)) && (
           <section className="section-panel">
             <h2>Быстрые действия</h2>
             <div className="dashboard-action-grid">
               {zoneToMark && <DashboardAction label="Разметить зону" detail={zoneToMark.title}
                 href={routeHref('zones', { zoneId: zoneToMark.objectId })} />}
-              {reviewCameraId && <DashboardAction label="Проверить распознавания" detail={'Камера #' + reviewCameraId}
-                href={routeHref('analytics', { view: 'camera', cameraId: String(reviewCameraId), section: 'detections' })} />}
-              {canOpenCameras && canCreate && <DashboardAction label="Добавить камеру"
+              {canReview && canOpenAnalytics && <DashboardAction label="Проверить распознавания"
+                detail={reviewCameraId ? data.cameras?.find(camera => camera.camera_id === reviewCameraId)?.title ?? 'Камера #' + reviewCameraId : 'История детекций и оценка качества'}
+                href={reviewCameraId ? routeHref('analytics', { view: 'camera', cameraId: String(reviewCameraId), section: 'detections' }) : routeHref('analytics', { tab: 'detections' })} />}
+              {canOpenZones && canCreateZone && <DashboardAction label="Создать парковочную зону"
+                detail="Контур на кадре и геометрия на карте" href={routeHref('zones', { create: '1' })} />}
+              {canOpenCameras && canCreate && <DashboardAction label="Добавить камеру" detail="Подключить источник видеопотока"
                 href={routeHref('cameras', { create: '1' })} />}
             </div>
           </section>
@@ -177,6 +188,7 @@ export default function DashboardPage() {
           <div className="dashboard-disabled-links">
             {!!disabledCameras && <a href={routeHref('cameras', { status: 'inactive' })}>Камеры · {number.format(disabledCameras)}</a>}
             {!!disabledZones && <a href={routeHref('zones', { status: 'inactive' })}>Зоны · {number.format(disabledZones)}</a>}
+            {!!(disabledCameras || disabledZones) && <span>Управляйте активностью объектов в реестрах.</span>}
             {!disabledCameras && !disabledZones && <span>Среди загруженных объектов отключённых нет.</span>}
           </div>
         </section>
@@ -207,7 +219,10 @@ function IssueGroup({ kind, items }: { kind: string; items: OverviewIssue[] }) {
                 {issue.detail && <small>{issue.detail}</small>}
               </span>
               <StatusPill tone={issue.severity === 'critical' ? 'error' : 'warning'}>
-                {issue.severity === 'critical' ? 'Критично' : 'Внимание'}
+                {issue.severity === 'critical' ? 'Критично'
+                  : issue.id.startsWith('zone-geometry-') ? 'Разметка'
+                  : issue.id.startsWith('camera-coords-') ? 'Координаты'
+                  : issue.kind === 'Данные устарели' ? 'Устарело' : 'Внимание'}
               </StatusPill>
             </a>
           </li>

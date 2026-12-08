@@ -1,12 +1,14 @@
 // Local-only fixture for manual smoke and automated browser tests. No Dev data.
 import { build, createServer, preview } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { preparePresentationFixture, presentationSnapshot, presentationAnalytics, presentationArchive, filterPresentationDetections } from './presentation-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.LABELER_SMOKE_PORT ?? 5192);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid LABELER_SMOKE_PORT');
 const production = process.argv.includes('--preview');
-const outDir = fileURLToPath(new URL('../node_modules/.cache/labeler-smoke/dist/', import.meta.url));
+const presentation = process.argv.includes('--demo');
+const outDir = fileURLToPath(new URL(presentation ? '../node_modules/.cache/labeler-presentation/dist/' : '../node_modules/.cache/labeler-smoke/dist/', import.meta.url));
 process.env.VITE_API_BASE_URL = '/api/v1';
 process.env.VITE_YANDEX_MAPS_API_KEY = '';
 process.env.VITE_YMAPS_API_KEY = '';
@@ -63,7 +65,8 @@ function createFixture() {
   const jobs = [];
   const sources = [{ source_id: 1, partner_id: 1, entity_type: 'camera', entity_id: 1, source_type: 'detector',
     title: 'Тестовый источник', status: 'active', is_active: true, last_data_at: date(1), created_at: date(1440), updated_at: date(1) }];
-  return { user, parkingUser, viewerUser, users, partners, members, cameras, zones, rows, run, feedback, nextFeedbackId: 5, lists, jobs, sources, date };
+  const fixture = { user, parkingUser, viewerUser, users, partners, members, cameras, zones, rows, run, feedback, nextFeedbackId: 5, lists, jobs, sources, date };
+  return presentation ? preparePresentationFixture(fixture) : fixture;
 }
 let state = createFixture();
 function json(res, body, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
@@ -78,7 +81,12 @@ function offsetPage(res, items, params) {
 }
 const publicList = ({ items, ...rest }) => ({ ...rest, items_count: items.length });
 async function body(req) { let text = ''; for await (const chunk of req) text += chunk; return JSON.parse(text || '{}'); }
-function snapshot(res, id, annotated, size) {
+function snapshot(res, id, annotated, size, cameraId) {
+  if (presentation) {
+    const { bytes, contentType } = presentationSnapshot(state, id, annotated, cameraId);
+    res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store', 'X-Snapshot-Captured-At': cameraId ? state.cameras.find(camera => camera.camera_id === cameraId)?.updated_at ?? state.date(1) : state.run(id)?.observed_at ?? state.date(1) });
+    return res.end(bytes);
+  }
   const [width, height] = size ?? (id % 2 === 0 ? [400, 700] : [800, 350]);
   const cars = Array.from({ length: 3 }, (_, i) => `<rect x="${60 + i * 90}" y="${height / 2}" width="65" height="110" rx="10" fill="${['#b36042', '#426e9d', '#e2d7a1'][i]}" ${annotated ? 'stroke="#dcfa58" stroke-width="6"' : ''}/>`).join('');
   res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
@@ -98,9 +106,10 @@ function installMock(server) {
       state = createFixture();
       return res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
     }
+    if (presentation && url.pathname === '/__demo' && params.get('reset') === '1') state = createFixture();
     const fixture = state;
     const { user, parkingUser, viewerUser, users, partners, members, cameras, zones, rows, run, lists, jobs, sources, date } = fixture;
-    if (url.pathname === '/__smoke') {
+    if (url.pathname === '/__smoke' || (presentation && url.pathname === '/__demo')) {
       const dest = destinations.get(params.get('page')) ?? '#/cameras';
       const parking = params.get('role') === 'parking';
       const viewer = params.get('role') === 'viewer';
@@ -126,7 +135,12 @@ function installMock(server) {
       return json(res, { detail: 'Недостаточно прав' }, 403);
     }
     if (actor === viewerUser && method !== 'GET') return json(res, { detail: 'Недостаточно прав' }, 403);
-    if (path === '/cameras') return json(res, cameras.filter(camera => (!params.get('q') || camera.title.includes(params.get('q'))) && (params.get('is_active') == null || camera.is_active === (params.get('is_active') === 'true'))));
+    if (presentation && path === '/cameras/new' && method === 'POST') {
+      const camera = { ...await body(req), camera_id: Math.max(0, ...cameras.map(item => item.camera_id)) + 1, created_at: date(0), updated_at: date(0) };
+      cameras.push(camera);
+      return json(res, camera, 201);
+    }
+    if (path === '/cameras') return json(res, cameras.filter(camera => (!params.get('q') || (presentation ? camera.title.toLocaleLowerCase('ru').includes(params.get('q').toLocaleLowerCase('ru')) : camera.title.includes(params.get('q')))) && (params.get('is_active') == null || camera.is_active === (params.get('is_active') === 'true'))));
     if (/^\/cameras\/\d+$/.test(path)) {
       const camera = cameras.find(camera => camera.camera_id === Number(path.split('/').pop()));
       if (!camera) return json(res, { detail: 'Not found' }, 404);
@@ -159,9 +173,9 @@ function installMock(server) {
     if (path === '/partners/1/members') return offsetPage(res, members, params);
     if (path === '/sources') return offsetPage(res, sources, params);
     if (path === '/sources/1') return json(res, sources[0]);
-    if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360]);
+    if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360], Number(path.split('/')[3]));
     const analytics = path.replace(/^\/admin\/analytics/, '');
-    if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, rows, params);
+    if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, presentation ? filterPresentationDetections(rows, params, Number(analytics.split('/')[2]) || undefined) : rows, params);
     const feedbackDetail = /^\/detections\/(\d+)\/feedback\/(\d+)$/.exec(analytics);
     if (feedbackDetail) {
       const item = fixture.feedback.find(row => row.detection_run_id === Number(feedbackDetail[1]) && row.feedback_id === Number(feedbackDetail[2]));
@@ -192,13 +206,32 @@ function installMock(server) {
     }
     if (analytics === '/feedback') {
       if (method === 'DELETE') { const { feedback_ids } = await body(req); fixture.feedback = fixture.feedback.filter(row => !feedback_ids.includes(row.feedback_id)); return json(res, { updated_count: feedback_ids.length }); }
-      return page(res, fixture.feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) &&
+      const matching = fixture.feedback.filter(row => (!params.get('rating') || row.rating === params.get('rating')) &&
         (!params.get('detection_run_id') || row.detection_run_id === Number(params.get('detection_run_id'))) &&
-        (params.get('is_read') === null || row.is_read === (params.get('is_read') === 'true'))), params);
+        (params.get('is_read') === null || row.is_read === (params.get('is_read') === 'true')));
+      if (presentation) {
+        const matchingRuns = new Set(filterPresentationDetections(rows, params, undefined, true).map(row => row.detection_run_id));
+        return page(res, matching.filter(row => matchingRuns.has(row.detection_run_id) && (!params.get('error_type') || row.error_type === params.get('error_type')) && (!params.get('user_id') || row.created_by_user_id === Number(params.get('user_id'))) && (!params.get('from') || row.created_at >= params.get('from')) && (!params.get('to') || row.created_at <= params.get('to'))).sort((a, b) => (params.get('sort') === 'asc' ? 1 : -1) * a.created_at.localeCompare(b.created_at)), params);
+      }
+      return page(res, matching, params);
     }
     if (analytics === '/detection-lists') {
-      if (method === 'POST') { const record = { ...await body(req), list_id: lists.length + 1, items: [] }; lists.push(record); return json(res, publicList(record), 201); }
-      return page(res, lists.filter(list => !params.get('detection_run_id') || list.items.includes(Number(params.get('detection_run_id')))).map(publicList), params);
+      if (method === 'POST') { const record = { ...await body(req), list_id: Math.max(0, ...lists.map(list => list.list_id)) + 1, items: [] }; lists.push(record); return json(res, publicList(record), 201); }
+      return page(res, lists.filter(list => (!params.get('detection_run_id') || list.items.includes(Number(params.get('detection_run_id')))) && (!presentation || !params.get('search') || list.name.toLocaleLowerCase('ru').includes(params.get('search').toLocaleLowerCase('ru')))).map(publicList), params);
+    }
+    if (presentation && method === 'DELETE') {
+      const itemPath = /^\/detection-lists\/(\d+)\/items\/(\d+|unavailable)$/.exec(analytics);
+      if (itemPath) {
+        const list = lists.find(item => item.list_id === Number(itemPath[1]));
+        if (!list) return json(res, { detail: 'Not found' }, 404);
+        if (itemPath[2] === 'unavailable') {
+          const count = list.items.length;
+          list.items = list.items.filter(id => run(id));
+          return json(res, { removed_count: count - list.items.length });
+        }
+        list.items = list.items.filter(id => id !== Number(itemPath[2]));
+        return res.writeHead(204).end();
+      }
     }
     const listPath = /^\/detection-lists\/(\d+)(?:\/(items|exports))?$/.exec(analytics);
     if (listPath) {
@@ -206,16 +239,33 @@ function installMock(server) {
       if (!list) return json(res, { detail: 'Not found' }, 404);
       if (operation === 'items') {
         if (method === 'POST') { list.items = [...new Set([...list.items, ...(await body(req)).detection_run_ids])]; return json(res, { added_count: 1, already_exists_count: 0 }); }
-        return page(res, list.items.map(id => ({ detection_run_id: id, added_at: date(0), detection: run(id) })), params);
+        const listItems = list.items.map(id => ({ detection_run_id: id, added_at: date(0), detection: run(id) }));
+        return page(res, presentation ? listItems.filter(item => item.detection && (!params.get('camera_id') || item.detection.camera_id === Number(params.get('camera_id')))).sort((a, b) => (params.get('sort') === 'asc' ? 1 : -1) * a.detection.observed_at.localeCompare(b.detection.observed_at)) : listItems, params);
       }
       if (operation === 'exports') {
-        if (method === 'POST') { await body(req); const job = { export_id: jobs.length + 1, status: 'processing', total_detections: list.items.length, processed_detections: 0, skipped_detections: 0, created_at: date(0), expires_at: date(-60) }; jobs.push(job); return json(res, job, 202); }
-        return page(res, jobs, params);
+        if (method === 'POST') {
+          const settings = await body(req); const job = { export_id: jobs.length + 1, status: 'processing', total_detections: list.items.length, processed_detections: 0, skipped_detections: 0, created_at: date(0), expires_at: date(presentation ? -1440 : -60) };
+          if (presentation) Object.assign(job, { listId: list.list_id, detectionIds: [...list.items], listName: list.name, settings });
+          jobs.push(job); return json(res, job, 202);
+        }
+        return page(res, presentation ? jobs.filter(job => job.listId === list.list_id).reverse() : jobs, params);
       }
       if (method === 'PATCH') Object.assign(list, await body(req));
+      if (presentation && method === 'DELETE') { lists.splice(lists.indexOf(list), 1); return res.writeHead(204).end(); }
       return json(res, publicList(list));
     }
+    if (presentation && /^\/detection-exports\/\d+\/download$/.test(analytics)) {
+      const job = jobs.find(item => item.export_id === Number(analytics.split('/')[2]));
+      if (!job || job.status !== 'completed') return json(res, { detail: 'Archive is not ready' }, 404);
+      const archive = presentationArchive(fixture, job);
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="parktrack-demo-${job.export_id}.zip"`, 'Cache-Control': 'no-store' });
+      return res.end(archive);
+    }
     if (/^\/detection-exports\/\d+$/.test(analytics)) { const job = jobs[Number(analytics.split('/').pop()) - 1]; job.status = 'completed'; job.processed_detections = job.total_detections; return json(res, job); }
+    if (presentation) {
+      const result = presentationAnalytics(analytics, fixture, params);
+      if (result !== undefined) return json(res, result);
+    }
     if (analytics === '/summary') return json(res, { active_zones_count: zones.length, total_capacity: 20, current_occupied_count: 6,
       current_free_count: 14, avg_confidence: .92, freshest_update_at: date(1), zones: zones.map(zone => ({ zone_id: zone.zone_id,
         camera_id: zone.camera_id, capacity: zone.capacity, occupied_count: zone.occupied, free_count: zone.free_count, last_update_at: date(1) })) });
@@ -238,4 +288,4 @@ if (production) {
   const server = await createServer({ root, plugins: [mock], server: binding });
   await server.listen();
 }
-console.log(`Local smoke: http://127.0.0.1:${port}/__smoke`);
+console.log(presentation ? `Local demo (synthetic data): http://127.0.0.1:${port}/__demo?page=dashboard&reset=1` : `Local smoke: http://127.0.0.1:${port}/__smoke`);

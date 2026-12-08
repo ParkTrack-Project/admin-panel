@@ -19,8 +19,8 @@ import {
 export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
   returnHref?: string; collapsed: boolean; onTogglePanel: () => void;
 }) {
-  const { apiBase, token, cameraId, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore(useShallow(state => ({
-    apiBase: state.apiBase, token: state.token, cameraId: state.cameraId, viewMode: state.viewMode,
+  const { apiBase, token, cameraId, cameraMeta, viewMode, setImage, image, imageCameraId, setViewMode, labelerReturnRoute } = useStore(useShallow(state => ({
+    apiBase: state.apiBase, token: state.token, cameraId: state.cameraId, cameraMeta: state.cameraMeta, viewMode: state.viewMode,
     setImage: state.setImage, image: state.image, imageCameraId: state.imageCameraId,
     setViewMode: state.setViewMode, labelerReturnRoute: state.labelerReturnRoute
   })));
@@ -239,18 +239,18 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
 
   return (<>
     <div className="topbar labeler-header">
-      <Button type="button" variant="ghost" aria-controls="labeler-zone-panel" aria-expanded={!collapsed}
-        onClick={onTogglePanel}>{collapsed ? 'Показать панель зон' : 'Свернуть панель зон'}</Button>
-      <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div className="row" style={{ gap: 6, marginRight: 16 }}>
-          <span className="badge">Разметка зон</span>
+      <div className="labeler-title">
+        <h1>Разметка зон</h1>
+        <p>{cameraMeta?.title || (cameraId ? `Камера #${cameraId}` : 'Редактирование контура')}</p>
+      </div>
+      <div className="labeler-header-actions">
+        <Button type="button" variant="outline" aria-controls="labeler-zone-panel" aria-expanded={!collapsed}
+          onClick={onTogglePanel}><UiIcon name="panel-left" />{collapsed ? 'Показать панель зон' : 'Свернуть панель зон'}</Button>
           {cameraId && (
-            <Button variant="ghost" onClick={backToOrigin}>
+            <Button variant="outline" onClick={backToOrigin}><UiIcon name="chevron-left" />
               {labelerReturnRoute === 'zones' ? 'Назад к зоне' : 'Назад к камере'}
             </Button>
           )}
-        </div>
-
       </div>
     </div>
     {isLabeler && <div className="labeler-imagebar">

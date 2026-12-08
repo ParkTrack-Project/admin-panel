@@ -12,7 +12,8 @@ import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges
 import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
 import { formatGlobalRole } from '@/utils/accessLabels';
 import { keepTabFocus, tabbableElements } from '@/utils/focus';
-import { PartnerNamesContext, ShellPageInfoContext } from './shellPageInfo';
+import { PartnerNamesContext, ShellPageInfoContext, type ShellPageInfo } from './shellPageInfo';
+import QuickNavigation from './QuickNavigation';
 
 function analyticsBreadcrumb(hash: string) {
   const query = new URLSearchParams(hash.split('?')[1]);
@@ -36,11 +37,14 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   const session = useSessionStore();
   const hash = useHashLocation();
   const [collapsed, setCollapsed] = useState(() => readPreference('sidebar') === 'collapsed');
+  const [labelerExpanded, setLabelerExpanded] = useState(false);
+  const sidebarCollapsed = route === 'labeler' ? !labelerExpanded : collapsed;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [quickNavigationOpen, setQuickNavigationOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [partners, setPartners] = useState<PartnerResponse[]>([]);
   const [partnersLoaded, setPartnersLoaded] = useState(false);
-  const [info, setInfo] = useState<{ detail?: string; count?: number }>({});
+  const [info, setInfo] = useState<ShellPageInfo>({});
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -71,7 +75,23 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
 
   useEffect(() => {
     setMobileOpen(false);
+    setQuickNavigationOpen(false);
   }, [hash]);
+
+  useEffect(() => {
+    if (route !== 'labeler') setLabelerExpanded(false);
+  }, [route]);
+
+  useEffect(() => {
+    function openSearch(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey
+        || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]') || mobileOpen) return;
+      event.preventDefault();
+      setQuickNavigationOpen(true);
+    }
+    window.addEventListener('keydown', openSearch);
+    return () => window.removeEventListener('keydown', openSearch);
+  }, [mobileOpen]);
 
   useLayoutEffect(() => {
     if (!mobileOpen) return;
@@ -120,6 +140,10 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   }, [canListPartners, partnersLoaded, currentPartnerId]);
 
   function toggleCollapsed() {
+    if (route === 'labeler') {
+      setLabelerExpanded(value => !value);
+      return;
+    }
     setCollapsed(!collapsed);
     writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
   }
@@ -127,6 +151,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   async function followNavigation(event: MouseEvent<HTMLAnchorElement>, destination: AppRoute) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
+    if (destination === route && info.onBack) { setMobileOpen(false); info.onBack(); return; }
     if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
     const focusContent = mobileOpen || event.detail === 0;
     setMobileOpen(false);
@@ -139,6 +164,14 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (nextPartner === currentPartnerId || !await confirmPendingChanges()) return;
     session.setCurrentPartnerId(nextPartner);
     if (route === 'labeler') setConfirmedHash(routeHref('cameras'));
+  }
+
+  async function jumpTo(destination: AppRoute) {
+    setQuickNavigationOpen(false);
+    if (destination === route && info.onBack) { info.onBack(); return; }
+    if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
+    setConfirmedHash(routeHref(destination));
+    requestAnimationFrame(() => main.current?.focus());
   }
 
   async function signOut() {
@@ -160,7 +193,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   return (
     <div
       className="admin-app"
-      data-sidebar={collapsed ? 'collapsed' : 'expanded'}
+      data-sidebar={sidebarCollapsed ? 'collapsed' : 'expanded'}
       data-mobile-nav={mobileOpen ? 'open' : 'closed'}
       onKeyDown={event => {
         if (!mobileOpen || event.defaultPrevented) return;
@@ -181,9 +214,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       <header className="admin-header">
         <div className="admin-header-location">
           <button type="button" className="shell-icon-button shell-desktop-toggle"
-            aria-controls="admin-sidebar" aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'}
-            title={collapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'} onClick={toggleCollapsed}>
+            aria-controls="admin-sidebar" aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'}
+            title={sidebarCollapsed ? 'Развернуть сайдбар' : 'Свернуть сайдбар'} onClick={toggleCollapsed}>
             <UiIcon name="panel-left" />
           </button>
           <button ref={mobileToggle} type="button" className="shell-icon-button shell-mobile-toggle"
@@ -204,6 +237,10 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           </div>
         </div>
         <div className="admin-header-actions" ref={headerActions}>
+          <button type="button" className="shell-search-button" title="Быстрый переход по разделам" aria-keyshortcuts="Control+K Meta+K"
+            aria-haspopup="dialog" onClick={() => setQuickNavigationOpen(true)}>
+            <UiIcon name="search" /><span className="shell-search-label">Поиск</span>{' '}<kbd>Ctrl K</kbd>
+          </button>
           {(isAdmin || partnerOptions.size > 0) && (
             <label className="admin-partner-switch">
               <span>Организация</span>
@@ -240,8 +277,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
                 {items.map(item => (
                   <a
                     className="admin-nav-item" key={item.route} href={routeHref(item.route)}
-                    data-label={item.label} aria-label={item.label} title={collapsed ? item.label : undefined}
-                    aria-current={route === item.route ? 'page' : undefined}
+                    data-label={item.label} aria-label={item.label} title={sidebarCollapsed ? item.label : undefined}
+                    aria-current={route === item.route || (route === 'labeler' && item.route ===
+                      (new URLSearchParams(hash.split('?')[1]).has('zoneId') ? 'zones' : 'cameras')) ? 'page' : undefined}
                     onClick={event => void followNavigation(event, item.route)}
                   >
                     <UiIcon name={item.icon} />
@@ -271,6 +309,10 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>
         </PartnerNamesContext.Provider>
       </main>
+      {quickNavigationOpen && <QuickNavigation route={route}
+        destinations={[...navigationGroups.flatMap(group => group.items).filter(item => canAccessRoute(item.route, session)),
+          { route: 'profile', label: 'Профиль', icon: 'users' }]}
+        onClose={() => setQuickNavigationOpen(false)} onNavigate={destination => void jumpTo(destination)} />}
     </div>
   );
 }

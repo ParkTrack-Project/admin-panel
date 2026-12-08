@@ -25,11 +25,11 @@ function ListRegistry() {
   const [creating, setCreating] = useState(false);
   const lists = useCursorRows(JSON.stringify([search, sort]), (cursor, signal) => collections.lists({ cursor, search: search.trim(), sort }, signal));
   return <section className="page-stack">
-    <div className="page-heading"><h1>Мои списки</h1><Button onClick={async () => {
+    <div className="page-heading"><div><h1>Мои списки</h1><p>Личные подборки распознаваний</p></div><Button onClick={async () => {
       if (!creating || await confirmPendingChanges()) setCreating(!creating);
     }} aria-expanded={creating}><UiIcon name={creating ? 'x' : 'plus'} /> {creating ? 'Закрыть' : 'Новый список'}</Button></div>
     {creating && <ListForm onSave={collections.create} onSaved={item => setConfirmedHash(routeHref('detection-lists', { listId: String(item.list_id) }))} />}
-    <div className="analytics-filter-fields"><Input aria-label="Поиск списков" placeholder="Найти список" value={search} onChange={event => setSearch(event.target.value)} />
+    <div className="registry-toolbar"><label className="registry-search"><UiIcon name="search" /><Input aria-label="Поиск списков" placeholder="Найти список" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <Select aria-label="Порядок списков" value={sort} onChange={event => setSort(event.target.value)}><option value="desc">Недавно обновлённые</option><option value="asc">Давно обновлённые</option></Select></div>
     <AdminRegistry<DetectionList> registry="detection-lists-table" label="Мои списки" rows={lists.rows} identify={row => row.list_id}
       filterKey={JSON.stringify([search, sort])} loading={lists.loading} error={lists.error} more={lists.cursor ? lists.more : undefined}
@@ -75,7 +75,7 @@ function ListForm({ record, onSave, onSaved }: {
       {error && <DataState tone="error">{error}</DataState>}
       <Button type="submit" disabled={!name.trim() || saving}>{record ? 'Сохранить' : 'Создать'}</Button>
     </form>;
-  return record ? <details><summary>Редактировать список</summary>{form}</details> : form;
+  return record ? <details className="list-edit-disclosure"><summary className="button outline">Редактировать список <UiIcon name="chevron-down" /></summary>{form}</details> : form;
 }
 
 function ListDetails({ id }: { id: number }) {
@@ -133,7 +133,14 @@ function ListDetails({ id }: { id: number }) {
     setError(undefined); setRetry(value => value + 1);
   }}>Повторить</Button></DataState> : <DataState tone="loading">Загрузка списка…</DataState>}</section>;
   return <section className="page-stack">
-    {back}<h1>{record.name}</h1>{record.description && <p>{record.description}</p>}
+    <div className="list-detail-back">{back}</div>
+    <div className="page-heading"><div><h1>{record.name}</h1>{record.description && <p>{record.description}</p>}
+      <p>{record.items_count} распознаваний в списке</p></div>
+      <Button onClick={() => {
+        const exports = document.getElementById('list-exports');
+        exports?.scrollIntoView({ block: 'start' }); exports?.focus({ preventScroll: true });
+      }}><UiIcon name="download" /> Экспорт ZIP</Button>
+    </div>
     <ListForm record={record} onSave={body => collections.edit(id, body)} onSaved={setRecord} />
     <div className="analytics-review-controls">
       <Button variant="danger" disabled={busy} onClick={() => void act('delete')}>Удалить список</Button>

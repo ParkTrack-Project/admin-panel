@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { analyticsApi, type DetectionRunDetail } from '@/api/analytics';
 import { ApiRequestError } from '@/api/http';
 import { acquireDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
-import { Button } from './UiKit';
+import { Button, StatusPill } from './UiKit';
 import { UiIcon } from './UiIcon';
 import { closeDisclosureOnEscape } from '@/utils/focus';
 
@@ -82,8 +82,8 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
 
 export function DetectionRunComparison({ runs, onClose, onRemove }: { runs: DetectionRunDetail[]; onClose: () => void; onRemove: (id: string) => void }) {
   const [variantsById, setVariantsById] = useState<Record<string, PreviewVariant>>({});
-  return <section className="section-panel page-stack" aria-label="Сравнение распознаваний">
-    <h3>Сравнение распознаваний</h3>
+  return <section className="page-stack detection-comparison" aria-label="Сравнение распознаваний">
+    <div className="detection-comparison-heading"><h2>Сравнение распознаваний</h2><span className="small">Масштаб и положение кадров синхронизированы</span></div>
     <ImagePanes frames={runs.map(detail => { const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id); const variant = variantsById[id] ?? 'raw'; return { detail, variant, title: `#${id} · Камера #${detail.camera_id}`,
       actions: <><Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'raw' }))}>Исходный</Button><Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'annotated' }))}>С разметкой</Button><Button className="icon-button" variant="ghost" title="Убрать из выбранных" aria-label={`Убрать #${id} из выбранных`} onClick={() => onRemove(id)}><UiIcon name="x" /></Button></> }; })}
       controls={<Button variant="outline" onClick={onClose}>Закрыть сравнение</Button>} />
@@ -112,7 +112,7 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
       other.scrollTop = y;
     }
   }
-  return <div className="detection-viewport" ref={host}>
+  return <div className="detection-viewport" data-panes={frames.length > 1 ? 'multiple' : 'single'} ref={host}>
     <div className="analytics-review-controls">{controls}
       <Button variant="ghost" aria-label="Уменьшить масштаб" disabled={zoom === 1} onClick={() => setZoom(value => Math.max(1, value - 0.25))}><UiIcon name="minus" /></Button>
       <Button variant="ghost" onClick={() => setZoom(1)}>Вписать · {Math.round(zoom * 100)}%</Button>
@@ -131,6 +131,10 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
         const key = `${detail.canonical_detection_run_id ?? detail.detection_run_id}:${variant}`;
         return <section key={key} className="detection-image-pane">
           <h3>{title}</h3>
+          {actions && <div className="small detection-pane-meta">
+            {[detail.started_at ? new Date(detail.started_at).toLocaleString('ru-RU') : '', detail.model_version]
+              .filter(Boolean).join(' · ')}
+          </div>}
           {actions && <div className="analytics-review-controls">{actions}</div>}
           <div className="detection-viewport-frame" ref={node => { if (node) panes.current.set(key, node); else panes.current.delete(key); }} tabIndex={0} role="region"
             data-zoomed={zoom > 1} aria-label={title} onScroll={event => syncScroll(event.currentTarget)}
@@ -149,6 +153,12 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
               <ReviewImage detail={detail} variant={variant} title={title} />
             </div> : <p className="empty-state">Кадр отсутствует.</p>}
           </div>
+          {actions && <div className="detection-pane-footer">
+            {detail.my_rating && <StatusPill tone={detail.my_rating === 'correct' ? 'success' : detail.my_rating === 'incorrect' ? 'error' : 'warning'}>
+              {detail.my_rating === 'correct' ? 'Верно' : detail.my_rating === 'incorrect' ? 'Неверно' : 'Частично верно'}
+            </StatusPill>}
+            <span className="small">Занято: {detail.occupied_count ?? detail.occupied ?? '—'} · Свободно: {detail.free_count ?? detail.free ?? '—'}</span>
+          </div>}
         </section>;
       })}
     </div>

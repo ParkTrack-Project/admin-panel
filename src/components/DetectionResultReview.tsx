@@ -73,6 +73,7 @@ export default function DetectionResultReview({ runs, active, onChange, more, lo
       <Select aria-label="Выбрать детекцию из истории" value={active} onChange={async event => { const next = event.target.value; if (await confirmPendingChanges()) onChange(next); }}>
         {unique.map(item => <option key={canonicalId(item)} value={canonicalId(item)}>{item.started_at ? new Date(item.started_at).toLocaleString('ru-RU') : ''} · #{canonicalId(item)}</option>)}
       </Select>
+      <span className="status-pill status-neutral">Запись {index + 1} из {unique.length}{more ? '+' : ''}</span>
       {onToggle && <Button variant={selected?.has(active) ? 'primary' : 'outline'} aria-pressed={selected?.has(active) ?? false} onClick={() => onToggle(active)}>{selected?.has(active) ? 'Убрать из выбранных' : '+ В выбранные'}</Button>}
     </div>
     <DetectionReview key={active} cameraId={current.camera_id} item={current} cached={current}

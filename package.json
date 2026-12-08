@@ -19,6 +19,7 @@
     "quality:baseline:check": "playwright test baseline.spec.ts",
     "quality:baseline:record": "node tests/ui-quality/record-baseline.mjs",
     "smoke": "node tests/release-smoke.mjs",
+    "demo": "node tests/release-smoke.mjs --preview --demo",
     "preview": "vite preview"
   },
   "dependencies": {
