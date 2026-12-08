@@ -58,6 +58,33 @@ test('skip link and keyboard sidebar navigation focus the content, preserving th
   await expect(page.getByRole('main')).toBeFocused();
 });
 
+test('quick navigation uses permitted destinations and restores focus when closed', async ({ page }) => {
+  await openFixture(page, 'dashboard');
+  const opener = page.getByRole('button', { name: 'Поиск Ctrl K' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Быстрый переход' });
+  const input = dialog.getByRole('textbox', { name: 'Поиск по разделам' });
+  await expect(input).toBeFocused();
+  await input.fill('экспорт');
+  await expect(dialog.getByRole('button', { name: 'Мои списки' })).toBeVisible();
+  await expectAccessible(page, 'quick-navigation');
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await input.fill('экспорт');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await waitForRoute(page, 'detection-lists');
+  await expect(page.getByRole('main')).toBeFocused();
+  await openFixture(page, 'zones', 'parking');
+  await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  for (const label of ['Камеры', 'Аналитика', 'Качество', 'Мои списки']) {
+    await expect(dialog.getByRole('button', { name: label, exact: true })).toHaveCount(0);
+  }
+  await expect(dialog.getByRole('button', { name: /Парковки/ })).toBeVisible();
+});
+
 for (const theme of ['light', 'dark'] as const) test(`mobile drawer contains focus and nested confirmation restores its invoker (${theme})`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: theme });
   await page.setViewportSize({ width: 390, height: 844 });

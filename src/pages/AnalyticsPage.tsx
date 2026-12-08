@@ -1431,8 +1431,6 @@ function LineChart({
   );
 }
 
-// Keep the SVG coordinate system close to its CSS width instead of shrinking a
-// fixed desktop viewBox (including every label and hit target) on phones.
 function useChartWidth(hasData: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
@@ -1667,7 +1665,6 @@ function AnalyticsMap({
     });
 
     map.geoObjects.add(collection);
-    // Refreshed metrics rebuild the overlays, but must preserve the user's viewport.
     if (boundsPoints.length && fittedMapRef.current !== map) {
       fitYandexMap(map, boundsPoints, 12);
       fittedMapRef.current = map;
@@ -2920,13 +2917,11 @@ function DetectionLabelsDownload({ detectionRunId, url }: { detectionRunId: numb
     setLoading(true);
     setError(undefined);
     try {
-      // Public artifact URLs must not receive API credentials.
       const response = await fetch(labelsUrl, { signal: controller.signal, credentials: 'omit' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const labels = await response.text();
       if (controller.signal.aborted) return;
       const link = document.createElement('a');
-      // A text data URL preserves the download filename across origins without an object URL.
       link.href = `data:text/plain;charset=utf-8,${encodeURIComponent(labels)}`;
       link.download = `detection-${detectionRunId}-labels.txt`;
       document.body.appendChild(link);
@@ -3014,13 +3009,10 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
     if (!document.fullscreenElement) {
       try {
         await document.documentElement.requestFullscreen();
-        // The dialog can be cancelled before an asynchronous fullscreen
-        // request completes. Don't leave the shell in native fullscreen.
         if (request !== fullscreenRequest.current && document.fullscreenElement === document.documentElement) {
           await document.exitFullscreen();
         }
       } catch {
-        // The fixed overlay remains available when the browser denies native fullscreen.
       }
     }
   }

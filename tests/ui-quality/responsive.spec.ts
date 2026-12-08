@@ -184,6 +184,73 @@ test('mobile menu closes across shell breakpoints and all navigation stays reach
   await expect(page.locator('.admin-app')).toHaveAttribute('data-mobile-nav', 'closed');
 });
 
+test('sidebar resizing supports drag, cancellation, keyboard and persistent responsive width', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFixture(page, 'dashboard');
+  const handle = page.getByRole('separator', { name: 'Ширина боковой панели' });
+  const sidebar = page.locator('.admin-sidebar');
+  const expectWidth = async (width: number) => {
+    await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(width);
+  };
+  await expectWidth(192);
+  const dragFrom = (await handle.boundingBox())!;
+  await page.mouse.move(dragFrom.x + dragFrom.width / 2, dragFrom.y + dragFrom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dragFrom.x + dragFrom.width / 2 + 112, dragFrom.y + dragFrom.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expectWidth(304);
+  await expect(handle).toHaveAttribute('aria-valuenow', '304');
+  const cancelFrom = (await handle.boundingBox())!;
+  await page.mouse.move(cancelFrom.x + cancelFrom.width / 2, cancelFrom.y + cancelFrom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cancelFrom.x + cancelFrom.width / 2 - 48, cancelFrom.y + cancelFrom.height / 2, { steps: 4 });
+  await expectWidth(256);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expectWidth(304);
+  await handle.press('ArrowRight');
+  await expectWidth(320);
+  await page.reload();
+  await expectWidth(320);
+  await handle.press('End');
+  await expectWidth(384);
+  await checkLayout(page, info, { width: 1024, height: 768 });
+  await expectWidth(256);
+  await expect(handle).toHaveAttribute('aria-valuemax', '256');
+  await checkLayout(page, info, { width: 1440, height: 900 });
+  await expectWidth(384);
+  await button(page, 'Свернуть сайдбар').click();
+  await expectWidth(68);
+  await expect(handle).toBeHidden();
+  await button(page, 'Развернуть сайдбар').click();
+  await expectWidth(384);
+  await checkLayout(page, info, { width: 390, height: 844 });
+  await expect(handle).toBeHidden();
+  await button(page, 'Открыть меню').click();
+  await expectWidth(300);
+  await button(page, 'Закрыть меню').click();
+  await checkLayout(page, info, { width: 1440, height: 900 });
+  await expectWidth(384);
+  await handle.dblclick();
+  await expectWidth(192);
+});
+
+test('expanded sidebar keeps dense workspaces responsive as available content width changes', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  for (const name of ['dashboard', 'camera-detail', 'labeler', 'analytics', 'analytics-forecast', 'detection-review', 'partners'] as const) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await screens[name](page);
+    const expand = button(page, 'Развернуть сайдбар');
+    if (await expand.isVisible()) await expand.click();
+    const handle = page.getByRole('separator', { name: 'Ширина боковой панели' });
+    await handle.press('End');
+    await expect(handle).toHaveAttribute('aria-valuenow', '384');
+    for (const viewport of [{ width: 1366, height: 650 }, { width: 1152, height: 800 }, { width: 1024, height: 768 }, { width: 844, height: 390 }]) {
+      await test.step(`${name}: ${sizeOf(viewport)}`, () => checkLayout(page, info, viewport));
+    }
+  }
+});
+
 test('calibration dialog stays editable and applicable at keyboard-height CSS viewports', async ({ page }, info) => {
   await screens['calibration-dialog'](page);
   const dialog = page.getByRole('dialog', { name: 'Редактор калибровки' });

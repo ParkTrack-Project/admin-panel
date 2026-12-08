@@ -189,6 +189,12 @@ test('selected detections can be compared and added to a named list', async ({ p
   await button(page, 'Сравнить детекции').click();
   const compare = page.getByRole('region', { name: 'Сравнение распознаваний' });
   await expect(compare.locator('img')).toHaveCount(2);
+  const variant = compare.getByRole('button', { name: 'С разметкой', exact: true }).first();
+  await variant.focus();
+  await variant.press('Enter');
+  await expect(variant).toBeFocused();
+  await expect(variant).toHaveAttribute('aria-pressed', 'true');
+  await expect(compare.locator('img')).toHaveCount(2);
   await page.getByRole('button', { name: /^В мои списки/ }).click();
   const picker = page.getByRole('dialog', { name: 'Добавить в мои списки' });
   await expect(picker.getByRole('checkbox', { name: /Проверка \(уже в списке: 2\/2\)/ })).toBeVisible();
@@ -198,12 +204,47 @@ test('selected detections can be compared and added to a named list', async ({ p
   await expect(picker).toBeHidden();
   await compare.getByRole('button', { name: 'Убрать #1000 из выбранных' }).click();
   await expect(compare).toBeHidden();
+  await registry.getByRole('row').filter({ has: button(page, '#1000') }).getByRole('checkbox').check();
+  await expect(compare).toBeHidden();
   await page.getByRole('link', { name: 'Мои списки', exact: true }).click();
   await page.getByRole('link', { name: 'Список E2E', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Список E2E' })).toBeVisible();
   await expect(page.getByRole('paragraph').filter({ hasText: /^Описание E2E$/ })).toBeVisible();
   await expect(button(page, '#1000')).toBeVisible();
   await expect(button(page, '#999')).toBeVisible();
+});
+
+test('camera creation opens the saved card even when previous registry filters exclude it', async ({ page }) => {
+  await openFixture(page, 'cameras');
+  await page.getByRole('textbox', { name: 'Поиск камер' }).fill('Камера 1');
+  await button(page, 'Применить').click();
+  await expect(button(page, 'Камера 2')).toBeHidden();
+  await button(page, 'Добавить камеру').click();
+  await page.getByRole('textbox', { name: 'Название камеры' }).fill('Новая камера E2E');
+  await page.getByRole('textbox', { name: 'Источник видеопотока' }).fill(new URL('/__smoke/legacy-snapshot', page.url()).href);
+  await expect(page.getByText(/Определено автоматически:/)).toBeVisible();
+  await button(page, 'Создать').click();
+  await expect(page).toHaveURL(/#\/cameras\?cameraId=58$/);
+  await expect(page.getByRole('region', { name: 'Карточка камеры Новая камера E2E' })).toBeVisible();
+  await button(page, 'К списку камер').click();
+  await expect(page.getByRole('textbox', { name: 'Поиск камер' })).toHaveValue('Камера 1');
+  await expect(button(page, 'Камера 1')).toBeVisible();
+  await expect(button(page, 'Новая камера E2E')).toBeHidden();
+});
+
+test('camera fullscreen failure is visible in the active overview panel', async ({ page }) => {
+  await openFixture(page, 'cameras');
+  await button(page, 'Камера 2').click();
+  const panel = page.getByRole('region', { name: 'Карточка камеры Камера 2' });
+  await panel.getByRole('button', { name: 'Live — свежий кадр' }).click();
+  await expect(panel.getByRole('img', { name: 'Кадр камеры Камера 2' })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true,
+      value: () => Promise.reject(new DOMException('Test fullscreen unavailable', 'NotAllowedError')) });
+  });
+  await panel.getByRole('button', { name: 'Открыть кадр на весь экран' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('Не удалось открыть кадр на весь экран.');
+  await expect(panel.getByRole('img', { name: 'Кадр камеры Камера 2' })).toBeVisible();
 });
 
 test('feedback author opens profile, parking-only role cannot open cameras or quality', async ({ page }) => {

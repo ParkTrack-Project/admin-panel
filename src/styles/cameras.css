@@ -8,6 +8,7 @@
   background: transparent;
 }
 .camera-map-grid > .camera-admin-sidebar {
+  container: camera-workspace / inline-size;
   display: block;
   min-width: 0;
   max-width: 1440px;
@@ -16,7 +17,7 @@
   background: transparent;
   overflow: visible;
 }
-.camera-directory[hidden], .camera-overview[hidden] { display: none; }
+.camera-directory[hidden] { display: none; }
 .camera-mode-controls, .camera-quick-links {
   display: flex;
   flex-wrap: wrap;
@@ -97,7 +98,7 @@
 .camera-map-open .button { width: 100%; }
 .camera-linked-zones a { color: var(--link); }
 .camera-linked-zones li { margin-block: var(--space-2); }
-@media (max-width: 1024px) {
+@container camera-workspace (max-width: 800px) {
   .camera-registry-layout[data-mode='map'], .camera-overview-grid { grid-template-columns: minmax(0, 1fr); }
   .camera-map-workspace { height: min(52dvh, 460px); }
   .camera-map-workspace:fullscreen { height: 100%; min-height: 0; }

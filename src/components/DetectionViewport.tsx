@@ -66,7 +66,7 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
   const available = { raw: hasDetectionPreview(detail, 'raw'), annotated: hasDetectionPreview(detail, 'annotated'),
     labels: detail.has_labels ?? Boolean(detail.yolo_labels_url) };
   return <div className="detection-viewport">
-    <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ detail, variant: kind as PreviewVariant, title }))}
+    <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ key: `${id}:${kind}`, detail, variant: kind as PreviewVariant, title }))}
       controls={<Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>} />
     <div className="analytics-review-controls">
       <details className="artifact-menu" onKeyDown={closeDisclosureOnEscape}><summary className="button icon-button" title="Скачать артефакты" aria-label="Скачать артефакты"><UiIcon name="download" /></summary>
@@ -84,13 +84,13 @@ export function DetectionRunComparison({ runs, onClose, onRemove }: { runs: Dete
   const [variantsById, setVariantsById] = useState<Record<string, PreviewVariant>>({});
   return <section className="page-stack detection-comparison" aria-label="Сравнение распознаваний">
     <div className="detection-comparison-heading"><h2>Сравнение распознаваний</h2><span className="small">Масштаб и положение кадров синхронизированы</span></div>
-    <ImagePanes frames={runs.map(detail => { const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id); const variant = variantsById[id] ?? 'raw'; return { detail, variant, title: `#${id} · Камера #${detail.camera_id}`,
+    <ImagePanes frames={runs.map(detail => { const id = String(detail.canonical_detection_run_id ?? detail.detection_run_id); const variant = variantsById[id] ?? 'raw'; return { key: id, detail, variant, title: `#${id} · Камера #${detail.camera_id}`,
       actions: <><Button variant="ghost" aria-pressed={variant === 'raw'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'raw' }))}>Исходный</Button><Button variant="ghost" aria-pressed={variant === 'annotated'} onClick={() => setVariantsById(prev => ({ ...prev, [id]: 'annotated' }))}>С разметкой</Button><Button className="icon-button" variant="ghost" title="Убрать из выбранных" aria-label={`Убрать #${id} из выбранных`} onClick={() => onRemove(id)}><UiIcon name="x" /></Button></> }; })}
       controls={<Button variant="outline" onClick={onClose}>Закрыть сравнение</Button>} />
   </section>;
 }
 
-function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail; variant: PreviewVariant; title: string; actions?: ReactNode }[]; controls: ReactNode }) {
+function ImagePanes({ frames, controls }: { frames: { key: string; detail: DetectionRunDetail; variant: PreviewVariant; title: string; actions?: ReactNode }[]; controls: ReactNode }) {
   const [zoom, setZoom] = useState(1);
   const [error, setError] = useState<string>();
   const host = useRef<HTMLDivElement>(null);
@@ -127,8 +127,7 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
     </div>
     {error && <p role="alert">{error}</p>}
     <div className={frames.length > 1 ? 'analytics-image-compare' : undefined}>
-      {frames.map(({ detail, variant, title, actions }) => {
-        const key = `${detail.canonical_detection_run_id ?? detail.detection_run_id}:${variant}`;
+      {frames.map(({ key, detail, variant, title, actions }) => {
         return <section key={key} className="detection-image-pane">
           <h3>{title}</h3>
           {actions && <div className="small detection-pane-meta">
@@ -150,7 +149,7 @@ function ImagePanes({ frames, controls }: { frames: { detail: DetectionRunDetail
               start.node.scrollTop = start.top + start.y - event.clientY;
             }} onLostPointerCapture={() => { drag.current = undefined; }}>
             {hasDetectionPreview(detail, variant) ? <div className="detection-image-fit" style={{ width: `${zoom * 100}%`, height: zoom > 1 ? `${zoom * 100}%` : undefined }}>
-              <ReviewImage detail={detail} variant={variant} title={title} />
+              <ReviewImage key={variant} detail={detail} variant={variant} title={title} />
             </div> : <p className="empty-state">Кадр отсутствует.</p>}
           </div>
           {actions && <div className="detection-pane-footer">

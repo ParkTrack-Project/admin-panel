@@ -9,14 +9,15 @@ import { readPreference, writePreference } from '@/preferences/localPreferences'
 import type { Theme } from '@/preferences/useTheme';
 import { canAccessRoute, navigationGroups, routeLabel } from '@/router/appNavigation';
 import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
-import { navigate, routeHref, useHashLocation, type AppRoute } from '@/router/routes';
+import { routeHref, routeQuery, useHashLocation, type AppRoute } from '@/router/routes';
 import { formatGlobalRole } from '@/utils/accessLabels';
 import { keepTabFocus, tabbableElements } from '@/utils/focus';
 import { PartnerNamesContext, ShellPageInfoContext, type ShellPageInfo } from './shellPageInfo';
 import QuickNavigation from './QuickNavigation';
+import SidebarResizeHandle from './SidebarResizeHandle';
 
 function analyticsBreadcrumb(hash: string) {
-  const query = new URLSearchParams(hash.split('?')[1]);
+  const query = routeQuery(hash);
   const detail = [
     { view: 'camera', id: 'cameraId', label: 'Камера' },
     { view: 'zone', id: 'zoneId', label: 'Зона' },
@@ -72,6 +73,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   const roleLabel = formatGlobalRole(session.user?.global_role);
   const detail = info.detail || (route === 'analytics' ? analyticsBreadcrumb(hash) : undefined);
   const title = routeLabel(route);
+  const activeSection = route === 'labeler' ? (routeQuery(hash).has('zoneId') ? 'zones' : 'cameras') : route;
+  const visibleNavigation = navigationGroups.map(group => ({ ...group, items: group.items.filter(item => canAccessRoute(item.route, session)) }))
+    .filter(group => group.items.length > 0);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -131,9 +135,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           setPartners(all);
           setPartnersLoaded(true);
         }
-      } catch {
-        // Session memberships still provide the selector when the directory is unavailable.
-      }
+      } catch { return; }
     }
     void loadPartners();
     return () => controller.abort();
@@ -148,15 +150,23 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
   }
 
-  async function followNavigation(event: MouseEvent<HTMLAnchorElement>, destination: AppRoute) {
+  async function openDestination(destination: AppRoute, focusContent: boolean) {
+    if (destination === route && info.onBack) {
+      setMobileOpen(false);
+      await info.onBack();
+      return;
+    }
+    const href = routeHref(destination);
+    if (window.location.hash !== href && !await confirmPendingChanges()) return;
+    setMobileOpen(false);
+    setConfirmedHash(href);
+    if (focusContent) requestAnimationFrame(() => main.current?.focus());
+  }
+
+  function followNavigation(event: MouseEvent<HTMLAnchorElement>, destination: AppRoute) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
-    if (destination === route && info.onBack) { setMobileOpen(false); info.onBack(); return; }
-    if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
-    const focusContent = mobileOpen || event.detail === 0;
-    setMobileOpen(false);
-    setConfirmedHash(routeHref(destination));
-    if (focusContent) requestAnimationFrame(() => main.current?.focus());
+    void openDestination(destination, mobileOpen || event.detail === 0);
   }
 
   async function changePartner(value: string) {
@@ -166,12 +176,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (route === 'labeler') setConfirmedHash(routeHref('cameras'));
   }
 
-  async function jumpTo(destination: AppRoute) {
+  function jumpTo(destination: AppRoute) {
     setQuickNavigationOpen(false);
-    if (destination === route && info.onBack) { info.onBack(); return; }
-    if (window.location.hash !== routeHref(destination) && !await confirmPendingChanges()) return;
-    setConfirmedHash(routeHref(destination));
-    requestAnimationFrame(() => main.current?.focus());
+    void openDestination(destination, true);
   }
 
   async function signOut() {
@@ -268,18 +275,14 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           <span className="brand-name">ParkTrack</span>
         </a>
         <nav className="admin-nav" aria-label="Основная навигация">
-          {navigationGroups.map(group => {
-            const items = group.items.filter(item => canAccessRoute(item.route, session));
-            if (!items.length) return null;
-            return (
+          {visibleNavigation.map(group => (
               <div className="admin-nav-group" key={group.label}>
                 <div className="admin-nav-heading">{group.label}</div>
-                {items.map(item => (
+                {group.items.map(item => (
                   <a
                     className="admin-nav-item" key={item.route} href={routeHref(item.route)}
                     data-label={item.label} aria-label={item.label} title={sidebarCollapsed ? item.label : undefined}
-                    aria-current={route === item.route || (route === 'labeler' && item.route ===
-                      (new URLSearchParams(hash.split('?')[1]).has('zoneId') ? 'zones' : 'cameras')) ? 'page' : undefined}
+                    aria-current={activeSection === item.route ? 'page' : undefined}
                     onClick={event => void followNavigation(event, item.route)}
                   >
                     <UiIcon name={item.icon} />
@@ -287,8 +290,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
                   </a>
                 ))}
               </div>
-            );
-          })}
+            ))}
         </nav>
         <div className="admin-profile admin-profile-direct">
           <a className="admin-profile-link" href={routeHref('profile')} title={username} onClick={event => void followNavigation(event, 'profile')}>
@@ -302,6 +304,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           <button className="admin-profile-logout" type="button" title="Выйти из аккаунта" aria-label="Выйти из аккаунта" disabled={signingOut} onClick={() => void signOut()}><UiIcon name="log-out" /></button>
         </div>
       </aside>
+      <SidebarResizeHandle collapsed={sidebarCollapsed} />
 
       <main id="admin-main" ref={main} tabIndex={-1} className={'admin-content admin-content-' + route}
         key={(session.user?.user_id ?? '') + ':' + (currentPartnerId ?? 'all')}>
@@ -309,8 +312,8 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>
         </PartnerNamesContext.Provider>
       </main>
-      {quickNavigationOpen && <QuickNavigation route={route}
-        destinations={[...navigationGroups.flatMap(group => group.items).filter(item => canAccessRoute(item.route, session)),
+      {quickNavigationOpen && <QuickNavigation route={activeSection}
+        destinations={[...visibleNavigation.flatMap(group => group.items),
           { route: 'profile', label: 'Профиль', icon: 'users' }]}
         onClose={() => setQuickNavigationOpen(false)} onNavigate={destination => void jumpTo(destination)} />}
     </div>

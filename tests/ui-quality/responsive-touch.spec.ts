@@ -32,6 +32,23 @@ async function fittedCanvas(page: Page) {
   return { canvas, rect, scale, point };
 }
 
+test('tablet sidebar boundary resizes with a completed horizontal touch gesture', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openFixture(page, 'dashboard');
+  const handle = page.getByRole('separator', { name: 'Ширина боковой панели' });
+  const rect = await bounds(handle);
+  expect(rect.width).toBeGreaterThanOrEqual(44);
+  const session = await context.newCDPSession(page);
+  const from = { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2), id: 1 };
+  await touch(session, 'touchStart', from);
+  await touch(session, 'touchMove', { ...from, x: from.x + 40 });
+  await touch(session, 'touchMove', { ...from, x: from.x + 112 });
+  await touch(session, 'touchEnd');
+  await expect(handle).toHaveAttribute('aria-valuenow', '304');
+  await expect.poll(() => measureOverflow(page)).toEqual({ documentPx: 0, mainPx: 0, labelerPx: 0 });
+  await session.detach();
+});
+
 test('single-finger vertex drag saves image coordinates, toolbar does not cover the fitted frame', async ({ page, context }) => {
   await openLabeler(page);
   await page.getByRole('button', { name: /Зона #1/ }).tap();

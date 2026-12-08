@@ -22,6 +22,24 @@ const items = (first, last) => Array.from({ length: first - last + 1 }, (_, inde
   detection_run_id: first - index
 }));
 
+test('sidebar width preferences are bounded and viewport clamping is reversible', () => {
+  const { sidebarWidthLimit, constrainSidebarWidth, readSidebarWidth, sidebarKeyboardWidth } = load('layout/sidebarSizing');
+  assert.equal(readSidebarWidth(null), 192);
+  assert.equal(readSidebarWidth(''), 192);
+  assert.equal(readSidebarWidth('invalid'), 192);
+  assert.equal(readSidebarWidth('9999'), 384);
+  assert.equal(readSidebarWidth('100'), 176);
+  const preferred = readSidebarWidth('352');
+  assert.equal(constrainSidebarWidth(preferred, sidebarWidthLimit(1024)), 256);
+  assert.equal(constrainSidebarWidth(preferred, sidebarWidthLimit(1440)), 352);
+  assert.equal(sidebarWidthLimit(761), 192);
+  assert.equal(sidebarKeyboardWidth('ArrowRight', 192, 384), 208);
+  assert.equal(sidebarKeyboardWidth('ArrowLeft', 192, 384, true), 176);
+  assert.equal(sidebarKeyboardWidth('Home', 384, 384), 176);
+  assert.equal(sidebarKeyboardWidth('End', 192, 256), 256);
+  assert.equal(sidebarKeyboardWidth('Tab', 192, 384), undefined);
+});
+
 test('a fitted image remains fitted when the labeling viewport becomes narrow', () => {
   const { fitImageView, resizeImageView } = load('geometry/transforms');
   const image = { naturalWidth: 640, naturalHeight: 360 };

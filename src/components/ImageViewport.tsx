@@ -64,9 +64,6 @@ export default function ImageViewport() {
   useEffect(() => {
     function onResize() {
       if (!stageHostRef.current) return;
-      // clientWidth/clientHeight round to the nearest integer. At fractional
-      // CSS sizes (font metrics, zoom) that can make the canvas extend beyond
-      // its clipped host. An integer floor keeps every canvas pixel reachable.
       const rect = stageHostRef.current.getBoundingClientRect();
       const w = Math.floor(rect.width), h = Math.floor(rect.height);
       if (w > 0 && h > 0) setSize(previous => previous.w === w && previous.h === h ? previous : { w, h });
@@ -112,7 +109,6 @@ export default function ImageViewport() {
     }
   }
 
-  // Refit the default view on resize, preserving the center of manually zoomed views.
   useEffect(() => {
     if (!image) {
       lastLayout.current = undefined;
@@ -340,9 +336,6 @@ export default function ImageViewport() {
     let ownsGesture = false;
     let previous: ReturnType<typeof pinchSample>;
 
-    // Capture before Konva handles touchstart or its window-level drag listener
-    // sees touchmove. A single touch still edits/selects/draws as before. Once
-    // a pinch starts, the remaining finger must not become an accidental edit.
     function onTouch(event: TouchEvent) {
       if (!host || !stageRef.current) return;
       const touches = Array.from(event.touches).filter(touch => touch.target instanceof Node && host.contains(touch.target));
@@ -358,8 +351,6 @@ export default function ImageViewport() {
       if (event.cancelable) event.preventDefault();
       event.stopPropagation();
       if (event.type === 'touchcancel' || !touches.length) {
-        // A cancelled finger may leave another finger on the canvas.
-        // Keep suppressing that gesture until every canvas touch ends.
         ownsGesture = touches.length > 0;
         previous = undefined;
         return;

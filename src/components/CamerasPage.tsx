@@ -1,12 +1,12 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
-import { api, Camera, CameraSnapshot, CreateCameraRequest } from '@/api/client';
+import { api, Camera, CreateCameraRequest } from '@/api/client';
 import { Button, Field, Input, Select, StatusPill } from './UiKit';
 import { BulkActionBar, BulkSelectionCheckbox } from './BulkActionBar';
 import { routeHref, routeQuery } from '@/router/routes';
 import { analyticsReturnHref } from '@/router/analyticsViewState';
-import { cameraHasCoordinates, freshnessLimit, overviewOccupancy } from '@/dashboard/overview';
+import { cameraHasCoordinates, freshnessLimit } from '@/dashboard/overview';
 import { listAllZones } from '@/api/zones';
 import { readPreference, writePreference } from '@/preferences/localPreferences';
 import type { ParkingZone } from '@/types';
@@ -18,21 +18,16 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
 import { fitYandexMap, yandexPoint, type YandexPoint } from '@/maps/yandex';
 import { useYandexMap } from '@/maps/useYandexMap';
-import { type CameraSnapshotMode } from '@/api/cameras';
-import { fetchCachedCameraSnapshot, invalidateCameraSnapshot } from '@/api/cameraSnapshotCache';
 import { useRegistryPreference, useRegistryScrollPosition } from './AdminRegistry';
 import CalibrationEditor from './CalibrationEditor';
 import { UiIcon } from './UiIcon';
-import {
-  CAMERA_SNAPSHOT_MODE_CONTENT,
-  CameraSnapshotModeSelector,
-  canViewCameraSnapshotMode,
-  defaultCameraSnapshotMode
-} from './CameraSnapshotModeSelector';
+import CameraOverview from './cameras/CameraOverview';
+import { formatCameraDate } from './cameras/formatCameraDate';
 
 const CameraAnalytics = lazy(() => import('@/pages/AnalyticsPage').then(module => ({ default: module.CameraAnalyticsPage })));
 const CameraDetections = lazy(() => import('@/pages/AnalyticsPage').then(module => ({ default: module.CameraDetectionPanel })));
 const cameraTabs = ['Обзор', 'Парковочные зоны', 'Распознавания', 'Аналитика', 'Настройки'] as const;
+const registryColumns = ['Статус', 'Данные зон', 'Зоны', 'Организация'];
 
 function hasCoordinates(latitude?: number | null, longitude?: number | null): latitude is number {
   return typeof latitude === 'number'
@@ -40,12 +35,6 @@ function hasCoordinates(latitude?: number | null, longitude?: number | null): la
     && typeof longitude === 'number'
     && Number.isFinite(longitude);
 }
-
-type SnapshotState = {
-  loading: boolean;
-  error?: string;
-  data?: CameraSnapshot;
-};
 
 type CameraEditorState = {
   title: string;
@@ -62,15 +51,6 @@ type CameraSaveState = {
   loading: boolean;
   error?: string;
 };
-
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return '—';
-  try {
-    return new Date(dateStr).toLocaleString('ru-RU');
-  } catch {
-    return dateStr;
-  }
-}
 
 function cameraToEditor(camera: Camera): CameraEditorState {
   return {
@@ -112,31 +92,6 @@ function cameraMapPoint(camera?: Camera): YandexPoint | null {
   return yandexPoint(camera.latitude, camera.longitude);
 }
 
-function CameraLocationPreview({ camera }: { camera: Camera }) {
-  const host = useRef<HTMLDivElement>(null);
-  const point = yandexPoint(camera.latitude, camera.longitude);
-  const { map, ymaps, loading, error } = useYandexMap(host, { center: point, zoom: 16, controls: [] });
-  useEffect(() => {
-    if (!map || !ymaps) return;
-    map.behaviors.disable(['scrollZoom', 'drag', 'dblClickZoom', 'multiTouch']);
-    const marker = new ymaps.Placemark(yandexPoint(camera.latitude, camera.longitude), {}, {
-      preset: 'islands#circleDotIcon', iconColor: '#126342'
-    });
-    map.geoObjects.add(marker);
-    const observer = new ResizeObserver(() => map.container.fitToViewport());
-    if (host.current) observer.observe(host.current);
-    return () => { observer.disconnect(); map.geoObjects.remove(marker); };
-  }, [map, ymaps, camera.latitude, camera.longitude]);
-  return <div className="camera-location-preview">
-    <div ref={host} className="camera-location-map" role="img" aria-label="Расположение камеры на карте" aria-hidden={!map} />
-    {!map && <div className="camera-location-empty" role="status">
-      <UiIcon name="video" />
-      <strong>{loading ? 'Загрузка карты…' : 'Карта недоступна'}</strong>
-      {!loading && error && <small>Координаты камеры доступны ниже.</small>}
-    </div>}
-  </div>;
-}
-
 function YandexCamerasMap({
   cameras,
   selectedId,
@@ -161,7 +116,7 @@ function YandexCamerasMap({
     syncView: false
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!map || !mapRef.current) return;
 
     const fitMapToContainer = () => {
@@ -200,7 +155,7 @@ function YandexCamerasMap({
     map.setCenter(yandexPoint(59.9386, 30.3141), 14);
   }, [map, cameras, selectedId, selectedCamera]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ymaps || !map) return;
 
     const collection = ymaps.Clusterer
@@ -335,8 +290,6 @@ export default function CamerasPage() {
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
-  const canViewStoredSnapshots = useSessionStore(state => state.hasPermission('analytics.view'));
-  const canViewLiveSnapshot = useSessionStore(state => state.hasPermission('admin.monitoring.view'));
   const canCreateCamera = useSessionStore(state => state.hasPermission('cameras.create'));
   const canEditCamera = useSessionStore(state => state.hasPermission('cameras.update'));
   const canDeleteCamera = useSessionStore(state => state.hasPermission('cameras.delete'));
@@ -376,13 +329,6 @@ export default function CamerasPage() {
   const [search, setSearch] = useRegistryPreference<string>(registryKey, 'search', '');
   const [isActive, setIsActive] = useRegistryPreference<string>(registryKey, 'status', query.get('status') === 'inactive' ? 'inactive' : query.get('status') === 'active' ? 'active' : 'all');
   const filters = { q: search, isActive };
-  const snapshotPreviewRef = useRef<HTMLDivElement | null>(null);
-  const [snapshot, setSnapshot] = useState<SnapshotState>({ loading: false });
-  const [snapshotReloadKey, setSnapshotReloadKey] = useState(0);
-  const [snapshotMode, setSnapshotMode] = useState<CameraSnapshotMode>(
-    () => defaultCameraSnapshotMode({ canViewStoredSnapshots, canViewLiveSnapshot })
-  );
-  const [isSnapshotFullscreen, setIsSnapshotFullscreen] = useState(false);
   const [editor, setEditor] = useState<CameraEditorState | null>(null);
   const [saveState, setSaveState] = useState<CameraSaveState>({ loading: false });
   const cameraReads = useRef<AbortController>();
@@ -393,15 +339,6 @@ export default function CamerasPage() {
     [cameras, selectedId]
   );
   const showDetail = detailOpen && !!selectedCamera;
-  const selectedZones = selectedId !== undefined ? linkedZones?.get(selectedId) : undefined;
-  const selectedCapacity = linkedZones && !zonesError
-    ? (selectedZones ?? []).reduce((total, zone) => total + (Number.isFinite(zone.capacity) ? zone.capacity : 0), 0)
-    : undefined;
-  const selectedOccupancy = overviewOccupancy(selectedZones ?? [], Date.now(), freshnessLimit(import.meta.env.VITE_ANALYTICS_STALE_MINUTES));
-  const snapshotTime = Date.parse(snapshot.data?.captured_at ?? '');
-  const snapshotAge = Number.isFinite(snapshotTime) && snapshotTime <= Date.now()
-    ? Math.floor((Date.now() - snapshotTime) / 60_000) : undefined;
-  const registryColumns = ['Статус', 'Данные зон', 'Зоны', 'Организация'];
   const visibleCameraIds = useMemo(
     () => cameras.map(cam => cam.camera_id),
     [cameras]
@@ -452,18 +389,6 @@ export default function CamerasPage() {
   useShellPageInfo({ detail: showDetail ? selectedCamera?.title : undefined, count: loading || error || showDetail ? undefined : cameras.length,
     onBack: showDetail ? closeCameraDetail : undefined });
 
-  useEffect(() => {
-    const access = { canViewStoredSnapshots, canViewLiveSnapshot };
-    if (!canViewCameraSnapshotMode(snapshotMode, access)) {
-      setSnapshotMode(defaultCameraSnapshotMode(access));
-    }
-  }, [canViewLiveSnapshot, canViewStoredSnapshots, snapshotMode]);
-
-  function refreshCurrentSnapshot() {
-    if (selectedCamera) invalidateCameraSnapshot(selectedCamera.camera_id, snapshotMode);
-    setSnapshotReloadKey(key => key + 1);
-  }
-
   async function loadCameras(coordinatesFilter = withoutCoordinates) {
     cameraReads.current?.abort();
     const controller = new AbortController();
@@ -512,15 +437,6 @@ export default function CamerasPage() {
       return next.size === prev.size ? prev : next;
     });
   }, [visibleCameraIds]);
-
-  useEffect(() => {
-    function onFullscreenChange() {
-      setIsSnapshotFullscreen(document.fullscreenElement === snapshotPreviewRef.current);
-    }
-
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
 
   useEffect(() => {
     if (!canViewZones) return;
@@ -583,53 +499,6 @@ export default function CamerasPage() {
   }
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadSnapshot() {
-      if (!selectedCamera) {
-        setSnapshot({ loading: false });
-        return;
-      }
-
-      if (!canViewCameraSnapshotMode(snapshotMode, {
-        canViewStoredSnapshots,
-        canViewLiveSnapshot
-      })) {
-        setSnapshot({
-          loading: false,
-          error: 'Недостаточно прав для просмотра снимков этой камеры.'
-        });
-        return;
-      }
-
-      setSnapshot({ loading: true });
-      try {
-        const data = await fetchCachedCameraSnapshot(selectedCamera.camera_id, snapshotMode);
-        if (!cancelled) {
-          setSnapshot({ loading: false, data });
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setSnapshot({ loading: false, error: String(e?.message || e) });
-        }
-      }
-    }
-
-    if (showDetail && tab === 'Обзор') void loadSnapshot();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    canViewLiveSnapshot,
-    canViewStoredSnapshots,
-    selectedCamera?.camera_id,
-    snapshotMode,
-    snapshotReloadKey,
-    tab,
-    showDetail
-  ]);
-
-  useEffect(() => {
     if (!selectedCamera) {
       setEditor(null);
       setSaveState({ loading: false });
@@ -663,11 +532,15 @@ export default function CamerasPage() {
     try {
       await api.deleteCamera(cameraId);
       notifySuccess('Камера удалена.');
+      if (hasDetailQuery) {
+        setConfirmedHash(routeHref('cameras'));
+        return;
+      }
       await loadCameras();
       setDetailOpen(false);
       setTab('Обзор');
-    } catch (e: any) {
-      setError(`Ошибка удаления камеры: ${String(e)}`);
+    } catch (error) {
+      setSaveState({ loading: false, error: `Ошибка удаления камеры: ${String(error)}` });
     } finally {
       setDeletingId(null);
     }
@@ -678,12 +551,9 @@ export default function CamerasPage() {
       setLoading(true);
       setError(undefined);
       const created = await api.createCamera(data);
-      await loadCameras();
-      setSelectedId(created.camera_id);
-      setTab('Обзор');
-      setDetailOpen(true);
       notifySuccess('Камера создана.');
       setShowAddCamera(false);
+      setConfirmedHash(routeHref('cameras', { cameraId: String(created.camera_id) }));
     } catch (e: any) {
       setError(`Ошибка создания камеры: ${String(e)}`);
     } finally {
@@ -806,21 +676,6 @@ export default function CamerasPage() {
       setError(`Ошибка массового удаления камер: ${String(e?.message || e)}`);
     } finally {
       setBulkLoading(false);
-    }
-  }
-
-  async function toggleSnapshotFullscreen() {
-    const container = snapshotPreviewRef.current;
-    if (!container) return;
-
-    try {
-      if (document.fullscreenElement === container) {
-        await document.exitFullscreen();
-        return;
-      }
-      await container.requestFullscreen();
-    } catch (e: any) {
-      setError(`Не удалось открыть кадр на весь экран: ${String(e?.message || e)}`);
     }
   }
 
@@ -957,7 +812,7 @@ export default function CamerasPage() {
                       onClick={() => void openCameraRow(id)}>{camera.title}</button>
                       {!cameraHasCoordinates(camera) && <small className="camera-coordinate-hint">Без координат</small>}</th>
                     {!hidden.includes('Статус') && <td><StatusPill tone={inactive ? 'neutral' : stale ? 'warning' : 'success'}>{inactive ? 'Отключена' : stale ? 'Данные устарели' : 'Включена'}</StatusPill></td>}
-                    {!hidden.includes('Данные зон') && <td>{timestamp === undefined ? '—' : formatDate(new Date(timestamp).toISOString())}</td>}
+                    {!hidden.includes('Данные зон') && <td>{timestamp === undefined ? '—' : formatCameraDate(new Date(timestamp).toISOString())}</td>}
                     {!hidden.includes('Зоны') && <td>{linkedZones ? linkedZones.get(id)?.length ?? 0 : '—'}</td>}
                     {!hidden.includes('Организация') && <td>{camera.partner_id != null ? partnerNames.get(camera.partner_id) ?? `#${camera.partner_id}` : '—'}</td>}
                   </tr>;
@@ -1129,109 +984,9 @@ export default function CamerasPage() {
             )}
 
             {tab === 'Настройки' && saveState.error && <div className="notice error" role="alert">{saveState.error}</div>}
-            <div hidden={tab !== 'Обзор'} className="camera-overview">
-              <div className="metric-grid camera-detail-metrics">
-                <div className="metric-card">
-                  <div className="metric-label">Состояние</div>
-                  <strong className="camera-state-value">{selectedCamera.is_active === false ? 'Отключена' : 'Включена'}</strong>
-                  <div className="small">Обновлена {formatDate(selectedCamera.updated_at)}</div>
-                </div>
-                {canViewZones && <>
-                  <div className="metric-card">
-                    <div className="metric-label">Связанные зоны</div>
-                    <strong className="metric-value">{linkedZones && !zonesError ? selectedZones?.length ?? 0 : '—'}</strong>
-                    <div className="dashboard-kpi-detail">{linkedZones && !zonesError ? (selectedZones ?? []).filter(zone => zone.is_active !== false).length + ' активных' : 'Данные недоступны'}</div>
-                  </div>
-                  <div className="metric-card">
-                    <div className="metric-label">Мест в зонах</div>
-                    <strong className="metric-value">{selectedCapacity ?? '—'}</strong>
-                    <div className="dashboard-kpi-detail">{selectedOccupancy.observedZones ? selectedOccupancy.free + ' свободно по свежим данным' : 'Нет свежих наблюдений'}</div>
-                  </div>
-                </>}
-                <div className="metric-card">
-                  <div className="metric-label">Свежесть кадра</div>
-                  <strong className="metric-value">{snapshotAge === undefined ? '—' : snapshotAge < 60 ? snapshotAge + ' мин' : Math.floor(snapshotAge / 60) + ' ч'}</strong>
-                  <div className="small">{snapshot.loading ? 'Загрузка кадра…' : snapshot.data?.captured_at ? formatDate(snapshot.data.captured_at) : 'Нет времени съёмки'}</div>
-                </div>
-              </div>
-              <div className="camera-overview-grid">
-              <div className="camera-preview" ref={snapshotPreviewRef}>
-              <div className="camera-preview-header">
-                <div>
-                  <h3>{CAMERA_SNAPSHOT_MODE_CONTENT[snapshotMode].title}</h3>
-                  <div className="small">{CAMERA_SNAPSHOT_MODE_CONTENT[snapshotMode].description}</div>
-                </div>
-                <div className="camera-preview-actions">
-                  <CameraSnapshotModeSelector
-                    value={snapshotMode}
-                    canViewStoredSnapshots={canViewStoredSnapshots}
-                    canViewLiveSnapshot={canViewLiveSnapshot}
-                    onChange={setSnapshotMode}
-                    presentation="icons"
-                  />
-                  {snapshot.data?.image_url && (
-                    <Button
-                      variant="ghost"
-                      className="icon-button"
-                      onClick={toggleSnapshotFullscreen}
-                      title={isSnapshotFullscreen ? 'Выйти из полноэкранного режима' : 'Открыть кадр на весь экран'}
-                      aria-label={isSnapshotFullscreen ? 'Выйти из полноэкранного режима' : 'Открыть кадр на весь экран'}
-                    >
-                      <UiIcon name={isSnapshotFullscreen ? 'x' : 'arrow-up-right'} />
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    className="icon-button"
-                    onClick={refreshCurrentSnapshot}
-                    title="Обновить кадр"
-                    aria-label="Обновить кадр"
-                  >
-                    <UiIcon name="refresh" />
-                  </Button>
-                </div>
-              </div>
-              {snapshot.loading && <div className="empty-state" role="status">Загрузка кадра...</div>}
-              {!snapshot.loading && snapshot.error && (
-                <div className="notice warning" role="status">{snapshot.error}</div>
-              )}
-              {!snapshot.loading && snapshot.data?.image_url && (
-                <img
-                  className="camera-preview-image"
-                  src={snapshot.data.image_url}
-                  alt={`Кадр камеры ${selectedCamera.title}`}
-                  width={selectedCamera.image_width}
-                  height={selectedCamera.image_height}
-                />
-              )}
-              {!snapshot.loading && !snapshot.error && !snapshot.data?.image_url && (
-                <div className="empty-state">API не вернул изображение для этой камеры.</div>
-              )}
-              {!snapshot.loading && !snapshot.error && snapshot.data?.image_url && <div className="small camera-preview-caption">
-                {snapshot.data.captured_at ? formatDate(snapshot.data.captured_at) + ' · ' : ''}
-                {snapshot.data.width ?? selectedCamera.image_width} × {snapshot.data.height ?? selectedCamera.image_height}
-              </div>}
-              </div>
-              <section className="section-panel camera-location-panel">
-                <h2>Расположение</h2>
-                {cameraHasCoordinates(selectedCamera) ? <CameraLocationPreview camera={selectedCamera} />
-                  : <div className="empty-state">Координаты камеры не заданы.</div>}
-                <dl className="registry-properties">
-                  <dt>Координаты</dt><dd>{cameraHasCoordinates(selectedCamera) ? `${selectedCamera.latitude.toFixed(6)}, ${selectedCamera.longitude.toFixed(6)}` : '—'}</dd>
-                  <dt>Организация</dt><dd>{selectedCamera.partner_id != null ? partnerNames.get(selectedCamera.partner_id) ?? `#${selectedCamera.partner_id}` : '—'}</dd>
-                </dl>
-              </section>
-              </div>
-              <section className="section-panel camera-metadata-panel">
-                <h2>Сведения о камере</h2>
-                <dl className="registry-properties">
-                  <dt>Источник</dt><dd>{selectedCamera.source || '—'}</dd>
-                  <dt>Размер кадра</dt><dd>{selectedCamera.image_width} × {selectedCamera.image_height}</dd>
-                  <dt>Создана</dt><dd>{formatDate(selectedCamera.created_at)}</dd>
-                  <dt>Обновлена</dt><dd>{formatDate(selectedCamera.updated_at)}</dd>
-                </dl>
-              </section>
-            </div>
+            <CameraOverview key={selectedCamera.camera_id} camera={selectedCamera} active={tab === 'Обзор'}
+              canViewZones={canViewZones} zones={canViewZones && linkedZones && !zonesError ? linkedZones.get(selectedCamera.camera_id) ?? [] : undefined}
+              zonesError={zonesError} partnerName={selectedCamera.partner_id != null ? partnerNames.get(selectedCamera.partner_id) : undefined} />
             {tab === 'Настройки' && <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
               {canEditCamera && <><Button onClick={onSaveCamera} disabled={saveState.loading || !editor || !hasEditorChanges}>
                 {saveState.loading ? 'Сохранение...' : 'Сохранить настройки'}

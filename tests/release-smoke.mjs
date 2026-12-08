@@ -1,4 +1,3 @@
-// Local-only fixture for manual smoke and automated browser tests. No Dev data.
 import { build, createServer, preview } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { preparePresentationFixture, presentationSnapshot, presentationAnalytics, presentationArchive, filterPresentationDetections } from './presentation-fixture.mjs';
@@ -49,8 +48,6 @@ function createFixture() {
     status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
     free_count: 10 - i % 7, confidence_avg: .92, processing_time_ms: 250, has_raw_snapshot: true, has_annotated_snapshot: true,
     has_labels: true, has_feedback: i < 3, my_rating: null }));
-  // Legacy detection detail exercises the fallback fullscreen viewer without
-  // changing the canonical registry or its measured number of rows.
   const legacyRun = { ...rows[0], detection_run_id: 2000, canonical_detection_run_id: undefined,
     raw_snapshot_url: '/__smoke/legacy-snapshot?variant=raw', annotated_snapshot_url: '/__smoke/legacy-snapshot?variant=annotated',
     has_feedback: false, has_labels: false };
@@ -135,7 +132,7 @@ function installMock(server) {
       return json(res, { detail: 'Недостаточно прав' }, 403);
     }
     if (actor === viewerUser && method !== 'GET') return json(res, { detail: 'Недостаточно прав' }, 403);
-    if (presentation && path === '/cameras/new' && method === 'POST') {
+    if (path === '/cameras/new' && method === 'POST') {
       const camera = { ...await body(req), camera_id: Math.max(0, ...cameras.map(item => item.camera_id)) + 1, created_at: date(0), updated_at: date(0) };
       cameras.push(camera);
       return json(res, camera, 201);
