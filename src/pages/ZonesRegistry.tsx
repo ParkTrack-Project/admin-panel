@@ -92,6 +92,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
     status: query.get('status') === 'inactive' ? 'inactive' : undefined,
     freshness: query.get('attention') === 'fresh' ? 'fresh' : undefined
   }));
+  const extraFilterCount = filterKeys.slice(3).filter(key => filters[key]).length;
   const [sort, setSort] = useState(savedView?.sort ?? 'relevance');
   const [hidden, setHidden] = useState<Column[]>(savedView?.hidden ?? []);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -247,7 +248,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
             onChange={event => { setSearch(event.target.value); resetPageAndSelection(); }} />
         </label>
         <div className="zone-filters" role="group" aria-label="Фильтры зон">
-          {filterKeys.map(key => {
+          {filterKeys.slice(0, 3).map(key => {
             const { title, options } = filtersConfig[key];
             return <Select key={key} value={filters[key] ?? ''} aria-label={title}
               onChange={event => { setFilters({ ...filters, [key]: event.target.value }); resetPageAndSelection(); }}>
@@ -255,6 +256,20 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
               {Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>;
           })}
+          <details className="zone-columns zone-extra-filters" onKeyDown={closeDisclosureOnEscape}>
+            <summary className="button outline">Ещё фильтры{extraFilterCount ? ` · ${extraFilterCount}` : ''}<UiIcon name="chevron-down" /></summary>
+            <div className="zone-column-menu zone-extra-menu">
+              {filterKeys.slice(3).map(key => {
+                const { title, options } = filtersConfig[key];
+                return <label key={key}><span className="small">{title}</span>
+                  <Select value={filters[key] ?? ''} aria-label={title}
+                    onChange={event => { setFilters({ ...filters, [key]: event.target.value }); resetPageAndSelection(); }}>
+                    <option value="">Все</option>
+                    {Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </Select></label>;
+              })}
+            </div>
+          </details>
           {Object.values(filters).some(Boolean) && <Button type="button" variant="ghost" aria-label="Сбросить фильтры" title="Сбросить фильтры"
             onClick={() => { setFilters({}); resetPageAndSelection(); }}><UiIcon name="x" /></Button>}
         </div>

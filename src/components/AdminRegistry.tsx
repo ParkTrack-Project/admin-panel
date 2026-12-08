@@ -122,10 +122,13 @@ export function AdminRegistry<T>({ registry, label, rows, columns, identify, sel
     saveOffset(0);
   }, [filterKey, setPage, saveOffset]);
   return <section className="registry-panel admin-registry" aria-label={label}>
-    <div className="registry-toolbar">
-      <details onKeyDown={closeDisclosureOnEscape}><summary>Колонки</summary>
-        {columns.slice(1).map(column => <label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)}
-          onChange={() => setHidden(previous => previous.includes(column.key) ? previous.filter(key => key !== column.key) : [...previous, column.key])} /> {column.label}</label>)}
+    <div className="registry-toolbar admin-registry-tools">
+      <span className="small">{loading ? 'Загрузка…' : `Записей: ${rows.length}${more ? '+' : ''}`}</span>
+      <details className="registry-columns" onKeyDown={closeDisclosureOnEscape}><summary className="button outline"><UiIcon name="columns" /> Колонки</summary>
+        <div className="registry-column-options">
+          {columns.slice(1).map(column => <label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)}
+            onChange={() => setHidden(previous => previous.includes(column.key) ? previous.filter(key => key !== column.key) : [...previous, column.key])} /> {column.label}</label>)}
+        </div>
       </details>
     </div>
     <div className="registry-table-scroll" ref={viewport} tabIndex={0} role="region" aria-label={label}

@@ -30,7 +30,7 @@ import type {
   LegacyOccupancySeriesPoint
 } from '@/api/client';
 import type { ParkingZone } from '@/types';
-import { Button, Field, Input, Select } from '@/components/UiKit';
+import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
 import { UiIcon } from '@/components/UiIcon';
 import { useModalDialog } from '@/components/useModalDialog';
 import AnalyticsFiltersPanel from '@/components/AnalyticsFiltersPanel';
@@ -924,7 +924,7 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
   const loading = tab !== 'detections' && (results?.key !== resultsKey || results.loading);
   const labelFor = (row: DashboardRow) => analyticsTargetLabel(row.target, zones, cameras);
   return <section className="page-stack analytics-page analytics-dashboard">
-    <div className="page-heading"><h1>Аналитика</h1></div>
+    <div className="page-heading"><div><h1>Аналитика</h1><p>Занятость парковок, состояние инфраструктуры и качество распознаваний</p></div></div>
     <div className="analytics-section-tabs" role="tablist" aria-label="Разделы аналитики" onKeyDown={event => {
       const current = analyticsTabs.findIndex(([key]) => key === tab);
       const keys: Record<string, number> = { ArrowLeft: (current + 3) % 4, ArrowRight: (current + 1) % 4, Home: 0, End: 3 };
@@ -965,15 +965,40 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
 
 function OccupancyResults({ row, label, zones, granularity }: { row: DashboardRow; label: string; zones: ParkingZone[]; granularity: AnalyticsGranularity }) {
   const { summary, frequency, confidence, history, observations } = row;
+  const occupancySeries = useMemo(() => historyToOccupancySeries(history?.data, zones), [history?.data, zones]);
+  let peak: { value: number; at: string; label: string } | undefined;
+  for (const series of occupancySeries) {
+    for (const point of series.points) {
+      if (point.y !== null && Number.isFinite(point.y) && (!peak || point.y > peak.value)) {
+        peak = { value: point.y, at: point.x, label: series.label };
+      }
+    }
+  }
+  const data = summary?.data;
+  const primary = [
+    { label: 'Средняя занятость', value: formatPercent(data?.avg_occupancy_percent ?? data?.average_occupancy_percent), detail: 'За выбранный период' },
+    { label: 'Пиковая занятость', value: peak ? peak.value.toFixed(peak.value >= 10 ? 0 : 1) + '%' : '—',
+      detail: peak ? formatDateTime(peak.at) + (occupancySeries.length > 1 ? ' · ' + peak.label : '') : 'Нет наблюдений за период' },
+    { label: 'Свободно сейчас', value: formatNumber(data?.current_free_count ?? data?.free_now),
+      detail: data?.total_capacity != null ? 'Из ' + formatNumber(data.total_capacity) + ' мест' : 'По доступным данным' }
+  ];
   return <section className="page-stack">
     <h2 className="analytics-result-title">{label}</h2>
-    <Block title="Показатели занятости" state={{ loading: false }}>
-      {(summary?.error || frequency?.error || confidence?.error) && <p className="notice error" role="alert">{summary?.error ?? frequency?.error ?? confidence?.error}</p>}
-      <KpiGrid summary={summary ?? emptyState()} frequency={frequency ?? emptyState()} confidence={confidence ?? emptyState()} />
-    </Block>
+    {summary?.error && <p className="notice error" role="alert">{summary.error}</p>}
+    <div className="metric-grid analytics-headline-metrics" role="group" aria-label="Показатели занятости">
+      {primary.map(card => <div className="metric-card" key={card.label}>
+        <span className="metric-label">{card.label}</span>
+        <strong className="metric-value">{card.value}</strong>
+        <span className="dashboard-kpi-detail">{card.detail}</span>
+      </div>)}
+    </div>
     <div className="analytics-chart-grid">
       <Block title="История занятости" state={history ?? emptyState()}>
-        <LineChart series={historyToOccupancySeries(history?.data, zones)} unit="%" granularity={granularity} yLabel="Занятость, %" emptyMessage="Нет данных занятости за выбранный период" />
+        <LineChart series={occupancySeries} unit="%" granularity={granularity} yLabel="Занятость, %" fillArea emptyMessage="Нет данных занятости за выбранный период" />
+      </Block>
+      <Block title="Состояние данных" state={{ loading: false }}>
+        {(frequency?.error || confidence?.error) && <p className="notice error" role="alert">{frequency?.error ?? confidence?.error}</p>}
+        <KpiGrid summary={summary ?? emptyState()} frequency={frequency ?? emptyState()} confidence={confidence ?? emptyState()} />
       </Block>
       <Block title="Количество наблюдений" state={observations ?? emptyState()}>
         <BarChart points={observationsToBars(observations?.data)} granularity={granularity} yLabel="Наблюдений" emptyMessage="Нет наблюдений за выбранный период" />
@@ -1072,8 +1097,6 @@ function KpiGrid({
     { label: 'Активных зон', value: formatNumber(summaryData?.active_zones_count ?? summaryData?.active_zones) },
     { label: 'Всего мест', value: formatNumber(summaryData?.total_capacity) },
     { label: 'Занято сейчас', value: formatNumber(summaryData?.current_occupied_count ?? summaryData?.occupied_now) },
-    { label: 'Свободно сейчас', value: formatNumber(summaryData?.current_free_count ?? summaryData?.free_now) },
-    { label: 'Средняя занятость', value: formatPercent(summaryData?.avg_occupancy_percent ?? summaryData?.average_occupancy_percent) },
     { label: 'Самое свежее обновление', value: formatRelativeDateTime(freshestUpdate), exact: formatDateTime(freshestUpdate) },
     { label: 'Самое старое обновление', value: formatRelativeDateTime(oldestUpdate), exact: formatDateTime(oldestUpdate) },
     { label: 'Средняя частота', value: formatDuration(summaryData?.avg_update_interval_sec ?? frequencyData?.avg_update_interval_sec ?? frequencyData?.average_interval_seconds) },
@@ -1082,17 +1105,18 @@ function KpiGrid({
   ];
 
   return (
-    <div className="metric-grid analytics-kpi-grid">
+    <dl className="analytics-diagnostic-grid">
       {cards.map(card => (
-        <div className="metric-card" key={card.label}>
-          <div className="metric-label">{card.label}</div>
-          <div className="metric-value">{summary.loading || frequency.loading || confidence.loading ? '...' : card.value}</div>
+        <div key={card.label}>
+          <dt className="metric-label">{card.label}</dt>
+          <dd>{summary.loading || frequency.loading || confidence.loading ? '...' : card.value}
           {!summary.loading && !frequency.loading && !confidence.loading && card.exact && card.exact !== '—' && (
             <div className="analytics-kpi-exact">{card.exact}</div>
           )}
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -1123,6 +1147,7 @@ function LineChart({
   unit,
   emptyMessage,
   granularity,
+  fillArea = false,
   initialHiddenSeries = [],
   xLabel = 'Время',
   yLabel = unit ? `Значение, ${unit}` : 'Значение'
@@ -1131,6 +1156,7 @@ function LineChart({
   unit?: string;
   emptyMessage: string;
   granularity?: AnalyticsGranularity;
+  fillArea?: boolean;
   initialHiddenSeries?: string[];
   xLabel?: string;
   yLabel?: string;
@@ -1262,9 +1288,25 @@ function LineChart({
           const points = item.points
             .map((point, index) => `${point.startsSegment ? 'M' : 'L'}${toX(point, index, item.points.length)},${toY(point.y)}`)
             .join(' ');
+          const drawArea = fillArea && visibleSeries.length === 1 && !item.dashed;
+          let area = '';
+          if (drawArea && item.points.length > 1) {
+            const baseline = toY(minValue);
+            item.points.forEach((point, index) => {
+              const x = toX(point, index, item.points.length);
+              if (index === 0 || point.startsSegment) {
+                if (index > 0) area += ` L${toX(item.points[index - 1], index - 1, item.points.length)},${baseline} Z `;
+                area += `M${x},${baseline} L${x},${toY(point.y)}`;
+              } else {
+                area += ` L${x},${toY(point.y)}`;
+              }
+              if (index === item.points.length - 1) area += ` L${x},${baseline} Z`;
+            });
+          }
           return (
-            <path
-              key={item.key}
+            <g key={item.key}>
+              {area && <path d={area} fill={item.color} fillOpacity="0.13" aria-hidden="true" />}
+              <path
               d={points}
               fill="none"
               stroke={item.color}
@@ -1272,7 +1314,8 @@ function LineChart({
               strokeDasharray={item.dashed ? '7 7' : undefined}
               strokeLinecap="round"
               strokeLinejoin="round"
-            />
+              />
+            </g>
           );
         })}
         {showMarkers && visibleSeries.map(item => item.points.map((point, index) => {
@@ -1397,7 +1440,7 @@ function useChartWidth(hasData: boolean) {
     const chart = ref.current;
     if (!hasData || !chart) return;
     const measure = () => {
-      if (chart.clientWidth > 0) setWidth(Math.max(180, Math.min(720, chart.clientWidth - 2)));
+      if (chart.clientWidth > 0) setWidth(Math.max(180, chart.clientWidth));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1412,7 +1455,8 @@ function chartPadding(width: number) {
 }
 
 function chartTickPositions(plotWidth: number) {
-  return plotWidth < 120 ? [.5] : plotWidth < 290 ? [0, 1] : [0, .5, 1];
+  return plotWidth < 120 ? [.5] : plotWidth < 290 ? [0, 1]
+    : plotWidth < 650 ? [0, .5, 1] : plotWidth < 850 ? [0, .25, .5, .75, 1] : [0, .2, .4, .6, .8, 1];
 }
 
 function BarChart({
@@ -2565,19 +2609,21 @@ export function DetectionReview({
           {!legacy && activeDetail?.data && <div className="analytics-review-controls"><DetectionListPicker ids={[id]} /></div>}
         </div>
         <div className="detection-review-inspector" role="group" aria-label="Оценка и данные распознавания">
-          <div className="details-grid detection-review-counts">
-            <Detail label="Машин найдено" value={formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)} />
-            <Detail label="Занято / свободно" value={`${formatNumber(metadata.occupied_count ?? metadata.occupied)} / ${formatNumber(metadata.free_count ?? metadata.free)}`} />
+          <div className="detection-review-inspector-top">
+            <h3>Распознавание #{id}</h3>
+            <StatusPill tone={metadata.status === 'success' ? 'success' : metadata.status === 'failed' ? 'error' : metadata.status === 'partial' ? 'warning' : 'neutral'}>{formatDetectionStatus(metadata.status)}</StatusPill>
           </div>
+          <dl className="registry-properties detection-review-counts">
+            <dt>Модель</dt><dd>{metadata.model_version || '—'}</dd>
+            <dt>Уверенность модели</dt><dd>{formatPercent(metadata.confidence_avg ?? metadata.confidence)}</dd>
+            <dt>Машин найдено</dt><dd>{formatNumber(metadata.detected_cars_count ?? metadata.cars_detected)}</dd>
+            <dt>Занято / свободно</dt><dd>{formatNumber(metadata.occupied_count ?? metadata.occupied)} / {formatNumber(metadata.free_count ?? metadata.free)}</dd>
+          </dl>
           {!legacy && activeDetail?.data && <PersonalDetectionFeedback id={id} onSaved={onFeedbackSaved} />}
           <details className="detection-review-metadata" open={legacy || undefined}>
             <summary>Параметры распознавания</summary>
             <dl className="registry-properties">
-              <dt>ID распознавания</dt><dd>#{id}</dd>
               <dt>Время</dt><dd>{formatDateTime(metadata.started_at ?? metadata.finished_at)}</dd>
-              <dt>Статус</dt><dd>{formatDetectionStatus(metadata.status)}</dd>
-              <dt>Версия модели</dt><dd>{metadata.model_version || '—'}</dd>
-              <dt>Уверенность модели</dt><dd>{formatPercent(metadata.confidence_avg ?? metadata.confidence)}</dd>
               <dt>Время обработки</dt><dd>{formatMs(metadata.processing_time_ms)}</dd>
             </dl>
           </details>
@@ -3191,7 +3237,7 @@ function DetectionFeedbackForm({
         </Select>
       </Field>
       <Field label="Комментарий" htmlFor={formId + '-comment'}>
-        <textarea id={formId + '-comment'} className="input" maxLength={4000} placeholder="Опишите ошибку или оставьте комментарий" value={comment} onChange={event => setComment(event.target.value)} rows={4} />
+        <textarea id={formId + '-comment'} className="input" maxLength={4000} placeholder="Опишите ошибку или оставьте комментарий" value={comment} onChange={event => setComment(event.target.value)} rows={3} />
       </Field>
       {shortcuts && <details><summary>Горячие клавиши</summary><small>1 — корректно, 2 — частично, 3 — некорректно. Стрелки ← → — переход между распознаваниями.</small></details>}
       {error && <div className="notice error" role="alert">{error}</div>}

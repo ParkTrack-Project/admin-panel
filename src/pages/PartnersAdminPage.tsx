@@ -647,7 +647,7 @@ export default function PartnersAdminPage() {
           <p>Карточки организаций и управление сотрудниками.</p>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <Button variant="ghost" onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
+          <Button variant={showCreate ? 'outline' : 'primary'} onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
             <UiIcon name={showCreate ? 'x' : 'plus'} /> {showCreate ? 'Скрыть форму' : 'Создать организацию'}
           </Button>
           <Button variant="ghost" onClick={loadPartners} disabled={loading}>
@@ -673,7 +673,7 @@ export default function PartnersAdminPage() {
 
       <div className="filter-bar">
         <Field label="Поиск">
-          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="name или slug" />
+          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Название или код" />
         </Field>
         <Field label="Статус">
           <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>

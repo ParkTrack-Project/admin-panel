@@ -46,7 +46,7 @@
 
 .registry-table { width: 100%; min-width: 590px; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .registry-table th, .registry-table td { min-height: 44px; padding: 10px var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
-.registry-table td { color: var(--muted); }
+.registry-table td { color: var(--text); }
 .registry-table thead th {
   position: sticky;
   z-index: 1;
@@ -82,9 +82,9 @@
 .registry-detail h2 { margin: 0 0 var(--space-1); font-size: 20px; letter-spacing: -.025em; }
 .registry-detail h3 { margin: 0 0 var(--space-2); font-size: 14px; }
 .registry-detail p { margin: 0; color: var(--muted); font-size: 13px; }
-.registry-properties { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); margin: 0; font-size: 13px; }
-.registry-properties dt { color: var(--muted); }
-.registry-properties dd { margin: 0; text-align: right; }
+.registry-properties { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3) var(--space-2); margin: 0; font-size: 13px; }
+.registry-properties dt { color: var(--muted); overflow-wrap: break-word; }
+.registry-properties dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .registry-linked, .registry-advanced { padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .registry-advanced summary { min-height: 24px; color: var(--link); font-size: 13px; cursor: pointer; }
 .registry-advanced .registry-properties { margin-top: var(--space-2); }
@@ -114,8 +114,12 @@
 }
 .admin-registry { min-width: 0; width: 100%; align-self: stretch; }
 .admin-registry .registry-toolbar { padding-inline: var(--space-3); }
-.admin-registry .registry-toolbar summary { cursor: pointer; padding-block: var(--space-2); }
-.admin-registry .registry-toolbar label { display: inline-flex; align-items: center; min-height: 28px; margin-inline-end: var(--space-3); }
+.admin-registry .admin-registry-tools { justify-content: space-between; padding-block: var(--space-2); }
+.registry-columns { position: relative; }
+.registry-columns summary { cursor: pointer; list-style: none; }
+.registry-columns summary::-webkit-details-marker { display: none; }
+.registry-column-options { position: absolute; z-index: 4; inset: calc(100% + 4px) 0 auto auto; width: max-content; max-width: min(260px, 80vw); max-height: min(420px, 55dvh); overflow: auto; display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow); background: var(--panel); }
+.registry-column-options label { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; overflow-wrap: anywhere; }
 .admin-registry .registry-table-scroll { max-height: min(62vh, 560px); }
 .admin-registry .registry-footer { flex-wrap: wrap; }
 .admin-registry .registry-footer select { width: auto; }

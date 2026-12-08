@@ -403,6 +403,7 @@ export default function ImageViewport() {
         <>
           <span className="visually-hidden" id={shortcutsId}>PgUp/PgDn — выбор зоны или вершины; Home и End — первая и последняя. N — новая зона, E — редактировать. Стрелки перемещают кадр в режиме выбора, курсор или вершину при разметке; Shift ускоряет. Enter добавляет вершину, Escape отменяет рисование или возвращает выбор. Плюс и минус меняют масштаб. S — сохранить, M — карта. Tab выводит из кадра.</span>
           <div className="toolbar">
+            <span className="small frame-dimensions">{image.naturalWidth} × {image.naturalHeight}</span>
             <span className="badge">{Math.round(scale * 100)}%</span>
             <Button type="button" variant="ghost" aria-label="Уменьшить масштаб" onClick={() => zoom(1 / 1.2)}><UiIcon name="minus" /></Button>
             <Button type="button" variant="ghost" aria-label="Увеличить масштаб" onClick={() => zoom(1.2)}><UiIcon name="plus" /></Button>

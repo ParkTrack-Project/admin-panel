@@ -583,6 +583,7 @@ export default function UsersAdminPage() {
       <div className="page-heading">
         <div>
           <h1>{createMode ? 'Новый пользователь' : requestedId ? 'Профиль пользователя' : 'Пользователи'}</h1>
+          {registryMode && <p>Учётные записи, роли и доступ к организациям</p>}
           {!registryMode && <a href={routeHref('users')}>← К пользователям</a>}
         </div>
         {registryMode && canManageUsers && <Button onClick={() => { window.location.hash = routeHref('users', { create: '1' }); }}><UiIcon name="plus" /> Новый пользователь</Button>}
@@ -590,8 +591,8 @@ export default function UsersAdminPage() {
 
       {registryMode && <>
       <nav className="analytics-section-tabs" aria-label="Каталог пользователей">
-        {isAdmin && <Button variant={userScope === 'all' ? 'primary' : 'ghost'} onClick={() => setUserScope('all')}>Все пользователи</Button>}
-        {currentPartnerId !== undefined && <Button variant={organizationOnly ? 'primary' : 'ghost'} onClick={() => setUserScope('organization')}>Сотрудники организации</Button>}
+        {isAdmin && <Button variant={userScope === 'all' ? 'primary' : 'ghost'} aria-pressed={userScope === 'all'} onClick={() => setUserScope('all')}>Все пользователи</Button>}
+        {currentPartnerId !== undefined && <Button variant={organizationOnly ? 'primary' : 'ghost'} aria-pressed={organizationOnly} onClick={() => setUserScope('organization')}>Сотрудники организации</Button>}
       </nav>
       <div className="metric-grid">
         <div className="metric-card">

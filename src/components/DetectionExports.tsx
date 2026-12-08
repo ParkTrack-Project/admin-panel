@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { collections, type ExportJob, type ExportOptions } from '@/api/detectionCollections';
 import { downloadDetectionArchive } from '@/api/detectionArchives';
 import { ApiRequestError } from '@/api/http';
-import { Button, DataState } from './UiKit';
+import { Button, DataState, StatusPill } from './UiKit';
 import { collectionError, useCursorRows } from './useCursorRows';
 
 const defaults: ExportOptions = { include_raw: true, include_labels: true, include_annotated: false, include_manifest: true, skip_missing: false };
@@ -93,13 +93,35 @@ export default function DetectionExports({ listId, itemCount }: { listId: number
     } finally { lock.current = false; setBusy(false); }
   }
 
-  return <section className="section-panel page-stack">
+  return <section className="page-stack detection-export-workspace" id="list-exports" tabIndex={-1} aria-label="Экспорт ZIP">
     <h2>Экспорт ZIP</h2>
-    <form className="page-stack" onSubmit={event => {
+    <div className="detection-export-grid">
+    <section className="section-panel detection-export-history">
+      <div className="export-history-heading"><h3>История экспорта</h3>
+        <Button variant="ghost" onClick={() => { setChanges({}); rows.refresh(); }}>Обновить историю</Button></div>
+      {error && <DataState tone="error">{error}</DataState>}
+      {pollError && !!activeIds && <p role="status">Не удалось обновить статус. {pollError}</p>}
+      {rows.loading && <DataState tone="loading">Загрузка экспортов…</DataState>}
+      {rows.error && <DataState tone="error">{rows.error}</DataState>}
+      {!rows.loading && !rows.error && jobs.length === 0 && <DataState tone="empty">Экспортов пока нет. Создайте ZIP с нужными файлами.</DataState>}
+      {jobs.map(job => <article key={job.export_id} className="export-job">
+        <div className="export-job-heading"><strong>#{job.export_id} · {new Date(job.created_at).toLocaleString('ru-RU')}</strong>
+          <StatusPill tone={job.status === 'completed' ? 'success' : job.status === 'failed' ? 'error' : active(job) ? 'info' : 'neutral'}>{statuses[job.status]}</StatusPill></div>
+        <p className="small">Обработано {job.processed_detections}/{job.total_detections} · Пропущено {job.skipped_detections}</p>
+        {active(job) && <progress aria-label="Готовность экспорта" max={job.total_detections || 1} value={job.processed_detections} />}
+        {job.error_message && <p role="status">{job.error_message}{job.failed_detection_run_id ? ` · #${job.failed_detection_run_id}` : ''}</p>}
+        {job.expires_at && <p className="small">Доступен до {new Date(job.expires_at).toLocaleString('ru-RU')}</p>}
+        {job.status === 'completed' && <Button variant="outline" disabled={busy} onClick={() => void action(job)}>Скачать ZIP</Button>}
+      </article>)}
+      {rows.cursor && <Button variant="ghost" disabled={rows.loading} onClick={rows.more}>Ещё экспорты</Button>}
+    </section>
+    <form className="section-panel detection-export-options" onSubmit={event => {
       event.preventDefault();
       void action();
     }}>
-      <fieldset className="row analytics-filter-fields" disabled={busy}>
+      <h3>Параметры ZIP</h3>
+      <p className="small">Архив формируется на сервере. Ход подготовки доступен в истории экспорта.</p>
+      <fieldset className="export-option-fields" disabled={busy}>
         <legend>Содержимое архива</legend>
         {options.map(([key, label]) => <label key={key}>
           <input type="checkbox" checked={settings[key]} disabled={key === 'include_manifest' && settings.skip_missing}
@@ -113,21 +135,6 @@ export default function DetectionExports({ listId, itemCount }: { listId: number
       <Button type="submit" disabled={busy || !itemCount || !(settings.include_raw || settings.include_annotated || settings.include_labels)}>Создать ZIP</Button>
       {!itemCount && <small>Для экспорта нужны доступные распознавания в списке.</small>}
     </form>
-    {error && <DataState tone="error">{error}</DataState>}
-    {pollError && !!activeIds && <p role="status">Не удалось обновить статус. {pollError}</p>}
-    <h3>История экспорта</h3>
-    {rows.loading && <DataState tone="loading">Загрузка экспортов…</DataState>}
-    {rows.error && <DataState tone="error">{rows.error}</DataState>}
-    <Button variant="ghost" onClick={() => { setChanges({}); rows.refresh(); }}>Обновить историю</Button>
-    {!rows.loading && !rows.error && jobs.length === 0 && <DataState tone="empty">Экспортов пока нет.</DataState>}
-    {jobs.map(job => <article key={job.export_id} className="section-panel">
-      <strong>#{job.export_id} · {statuses[job.status]}</strong>
-      <p>{new Date(job.created_at).toLocaleString('ru-RU')} · Обработано {job.processed_detections}/{job.total_detections} · Пропущено {job.skipped_detections}</p>
-      {active(job) && <progress aria-label="Готовность экспорта" max={job.total_detections || 1} value={job.processed_detections} />}
-      {job.error_message && <p role="status">{job.error_message}{job.failed_detection_run_id ? ` · #${job.failed_detection_run_id}` : ''}</p>}
-      {job.expires_at && <p>Доступен до {new Date(job.expires_at).toLocaleString('ru-RU')}</p>}
-      {job.status === 'completed' && <Button variant="outline" disabled={busy} onClick={() => void action(job)}>Скачать ZIP</Button>}
-    </article>)}
-    {rows.cursor && <Button variant="ghost" disabled={rows.loading} onClick={rows.more}>Ещё экспорты</Button>}
+    </div>
   </section>;
 }

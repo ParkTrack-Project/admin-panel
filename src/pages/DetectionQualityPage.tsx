@@ -1,9 +1,9 @@
-import { lazy, Suspense, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useRef, useState } from 'react';
 import type { DetectionRegistryFilters } from '@/api/analytics';
 import { collections, type FeedbackRow } from '@/api/detectionCollections';
 import { readIncorrectFeedbackPage, uniqueFeedbackRuns } from '@/api/incorrectFeedback';
 import { useSessionStore } from '@/auth/sessionStore';
-import { Button, DataState, Field, Input, Select } from '@/components/UiKit';
+import { Button, DataState, Field, Input, Select, StatusPill } from '@/components/UiKit';
 import { collectionError, useCursorRows } from '@/components/useCursorRows';
 import { canonicalId } from '@/api/detectionHistory';
 import DetectionSelectionActions from '@/components/DetectionSelectionActions';
@@ -14,6 +14,7 @@ import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { routeHref } from '@/router/routes';
 import { contextReadSignal } from '@/api/http';
 import { UiIcon } from '@/components/UiIcon';
+import { closeDisclosureOnEscape } from '@/utils/focus';
 
 const DetectionResultReview = lazy(() => import('@/components/DetectionResultReview'));
 
@@ -23,8 +24,9 @@ const errorLabels: Record<string, string> = { false_positive_car: 'Ложное 
 
 export default function DetectionQualityPage() {
   const [tab, setTab] = useState<'feedback' | 'incorrect'>('feedback');
-  return <section className="page-stack">
-    <h1>Качество</h1>
+  return <section className="page-stack quality-page">
+    <div className="page-heading"><div><h1>Качество распознавания</h1>
+      <p>{tab === 'feedback' ? 'Обратная связь по камерам и моделям' : 'Распознавания с частичной или отрицательной оценкой'}</p></div></div>
     <nav className="analytics-section-tabs" aria-label="Разделы качества">
       <Button variant={tab === 'feedback' ? 'primary' : 'ghost'} aria-pressed={tab === 'feedback'} onClick={async () => { if (await confirmPendingChanges()) setTab('feedback'); }}>Фидбек</Button>
       <Button variant={tab === 'incorrect' ? 'primary' : 'ghost'} aria-pressed={tab === 'incorrect'} onClick={async () => { if (await confirmPendingChanges()) setTab('incorrect'); }}>Ошибочные распознавания</Button>
@@ -91,6 +93,11 @@ function QualityResults({ feedback }: { feedback: boolean }) {
   const [activeFeedback, setActiveFeedback] = useState<number>();
   const [filterError, setFilterError] = useState<string>();
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const onComparisonChange = useCallback((open: boolean) => {
+    setComparisonOpen(open);
+    if (open) setFiltersExpanded(false);
+  }, []);
   const filterFormId = useId();
   const [reviewRevision, setReviewRevision] = useState(0);
   const registryDirty = useRef(false);
@@ -110,7 +117,7 @@ function QualityResults({ feedback }: { feedback: boolean }) {
     setSelected(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   return <>
-    <div className="quality-filter-panel" data-review={Boolean(active)}>
+    <div className="quality-filter-panel" data-review={Boolean(active) || comparisonOpen}>
       <Button type="button" variant="outline" className="quality-filter-toggle" aria-controls={filterFormId}
         aria-expanded={filtersExpanded} onClick={() => setFiltersExpanded(value => !value)}>
         <UiIcon name="chevron-down" /> {filtersExpanded ? 'Скрыть фильтры' : 'Фильтры'}
@@ -118,6 +125,11 @@ function QualityResults({ feedback }: { feedback: boolean }) {
           value !== undefined && value !== null && value !== '') && <span className="small">Заданы</span>}
       </Button>
     <form id={filterFormId} className="section-panel analytics-filter-fields quality-filter-form"
+      onInvalidCapture={event => {
+        if (!(event.target instanceof HTMLElement)) return;
+        const disclosure = event.target.closest('details');
+        if (disclosure) disclosure.open = true;
+      }}
       data-expanded={filtersExpanded} autoComplete="off" onSubmit={async event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -148,8 +160,6 @@ function QualityResults({ feedback }: { feedback: boolean }) {
       setFilterError(undefined); setActive(undefined); setActiveFeedback(undefined); setSelected(new Set()); setSelectedFeedback(new Set()); setFilters({});
     }}>
       <Field label="ID камеры"><Input name="camera" type="number" min={1} max={2147483647} placeholder="Например, 12" /></Field>
-      <Field label="ID зоны"><Input name="zone" type="number" min={1} max={2147483647} placeholder="Например, 3" /></Field>
-      <Field label="ID распознавания"><Input name="detection" type="number" min={1} max={2147483647} placeholder="Например, 124" /></Field>
       <Field label="Версия модели"><Input name="model" placeholder="Например, v1" /></Field>
       <Field label="Оценка"><Select name="rating" aria-label="Оценка">
         <option value="">{feedback ? 'Все оценки' : 'Неверно и частично верно'}</option>
@@ -157,17 +167,24 @@ function QualityResults({ feedback }: { feedback: boolean }) {
           .sort(([a], [b]) => Number(b === 'incorrect') - Number(a === 'incorrect'))
           .map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </Select></Field>
-      <Field label="Порядок оценок"><Select name="sort" aria-label="Порядок оценок"><option value="">Сначала новые оценки</option><option value="asc">Сначала ранние оценки</option></Select></Field>
-      <Field label="Оценки с"><Input name="from" type="datetime-local" aria-label="Начало периода оценок" /></Field>
-      <Field label="Оценки по"><Input name="to" type="datetime-local" aria-label="Конец периода оценок" /></Field>
-      <>
-        <Field label="ID автора"><Input name="user" type="number" min={1} max={2147483647} placeholder="Например, 9" /></Field>
-        <Field label="Тип ошибки"><Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
+      <Field label="Тип ошибки"><Select name="error" aria-label="Тип ошибки"><option value="">Все ошибки</option>
           {Object.entries(errorLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-        </Select></Field>
-        {feedback && <><Field label="Прочитанность"><Select name="read" aria-label="Прочитанность"><option value="">Все сообщения</option><option value="false">Непрочитанные</option><option value="true">Прочитанные</option></Select></Field>
-          <label className="quality-filter-history"><input type="checkbox" name="history" /> Включить предыдущие версии оценок</label></>}
-      </>
+      </Select></Field>
+      {feedback && <Field label="Прочитанность"><Select name="read" aria-label="Прочитанность"><option value="">Все сообщения</option><option value="false">Непрочитанные</option><option value="true">Прочитанные</option></Select></Field>}
+      <details className="quality-advanced-filters" onKeyDown={closeDisclosureOnEscape}>
+        <summary><UiIcon name="chevron-down" /> Дополнительные фильтры
+          {[filters.zone_id, filters.detection_run_id, filters.from, filters.to, filters.user_id, filters.sort, filters.include_history].some(Boolean) && <span className="status-pill status-info">Заданы</span>}
+        </summary>
+        <div className="quality-advanced-fields">
+          <Field label="ID зоны"><Input name="zone" type="number" min={1} max={2147483647} placeholder="Например, 3" /></Field>
+          <Field label="ID распознавания"><Input name="detection" type="number" min={1} max={2147483647} placeholder="Например, 124" /></Field>
+          <Field label="ID автора"><Input name="user" type="number" min={1} max={2147483647} placeholder="Например, 9" /></Field>
+          <Field label="Оценки с"><Input name="from" type="datetime-local" aria-label="Начало периода оценок" /></Field>
+          <Field label="Оценки по"><Input name="to" type="datetime-local" aria-label="Конец периода оценок" /></Field>
+          <Field label="Порядок оценок"><Select name="sort" aria-label="Порядок оценок"><option value="">Сначала новые оценки</option><option value="asc">Сначала ранние оценки</option></Select></Field>
+          {feedback && <label className="quality-filter-history"><input type="checkbox" name="history" /> Включить предыдущие версии оценок</label>}
+        </div>
+      </details>
       <div className="quality-filter-actions">
         <Button type="submit">Применить</Button><Button type="reset" variant="ghost">Сбросить</Button>
         {!active && <Button type="button" variant="ghost" disabled={result.loading} onClick={result.refresh}>Обновить</Button>}
@@ -181,7 +198,8 @@ function QualityResults({ feedback }: { feedback: boolean }) {
       <Button variant="ghost" onClick={() => setSelectedFeedback(new Set())}>Снять выделение</Button>
     </div>}
     {inbox.error && <p role="alert" className="notice error">{inbox.error}</p>}
-    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle} />
+    <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle}
+      onComparisonChange={onComparisonChange} />
     {active && runs.some(run => canonicalId(run) === active) ? <Suspense fallback={<DataState tone="loading">Загрузка просмотра…</DataState>}><DetectionResultReview active={active} onChange={id => {
       setActive(id);
       setActiveFeedback(undefined);
@@ -203,11 +221,11 @@ function QualityResults({ feedback }: { feedback: boolean }) {
           { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
           { key: 'observed', label: 'Время распознавания', value: row => collectionDate(row.detection.started_at) },
           { key: 'model', label: 'Модель', value: row => row.detection.model_version ?? '—' },
-          { key: 'rating', label: 'Оценка', value: row => row.rating ? ratingLabels[row.rating] ?? row.rating : '—' },
+          { key: 'rating', label: 'Оценка', value: row => row.rating ? <StatusPill tone={row.rating === 'correct' ? 'success' : row.rating === 'incorrect' ? 'error' : row.rating === 'partially_correct' ? 'warning' : 'neutral'}>{ratingLabels[row.rating] ?? row.rating}</StatusPill> : '—' },
           { key: 'error', label: 'Тип ошибки', value: row => row.error_type ? errorLabels[row.error_type] ?? row.error_type : '—' },
           { key: 'comment', label: 'Комментарий', value: row => row.comment || '—' },
           { key: 'author', label: 'Автор', value: row => <FeedbackAuthor row={row} /> },
-          ...(feedback ? [{ key: 'read', label: 'Статус', value: (row: FeedbackRow) => row.is_read == null ? '—' : row.is_read ? 'Прочитано' : 'Непрочитано' }] : []),
+          ...(feedback ? [{ key: 'read', label: 'Статус', value: (row: FeedbackRow) => row.is_read == null ? '—' : <StatusPill tone={row.is_read ? 'neutral' : 'info'}>{row.is_read ? 'Прочитано' : 'Непрочитано'}</StatusPill> }] : []),
           { key: 'created', label: 'Время оценки', value: row => collectionDate(row.created_at) }
         ]} />}
     {(result.error || (!active && result.cursor)) && <CursorStatus state={result} empty={empty} />}

@@ -11,7 +11,8 @@ export type IconName =
   | 'database' | 'users' | 'building' | 'panel-left' | 'sun' | 'moon'
   | 'menu' | 'chevron-down' | 'chevron-up' | 'search' | 'arrow-up-right'
   | 'arrow-right' | 'chevron-left' | 'chevron-right' | 'plus' | 'minus' | 'x'
-  | 'columns' | 'circle-check' | 'circle-minus' | 'trash' | 'log-out' | 'download' | 'image' | 'image-annotated' | 'refresh';
+  | 'columns' | 'circle-check' | 'circle-minus' | 'trash' | 'log-out' | 'download' | 'image' | 'image-annotated' | 'refresh'
+  | 'list' | 'message-square-check';
 
 export function UiIcon({ name }: { name: IconName }) {
   return (

@@ -13,14 +13,14 @@ export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
       { route: 'cameras', label: 'Камеры', icon: 'video' },
       { route: 'zones', label: 'Парковки', icon: 'panels-top-left' },
       { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-combined' },
-      { route: 'detection-lists', label: 'Мои списки', icon: 'database' }
+      { route: 'detection-lists', label: 'Мои списки', icon: 'list' }
     ]
   },
   {
     label: 'Управление',
     items: [
       { route: 'sources', label: 'Источники', icon: 'database' },
-      { route: 'quality', label: 'Качество', icon: 'chart-no-axes-combined' },
+      { route: 'quality', label: 'Качество', icon: 'message-square-check' },
       { route: 'users', label: 'Пользователи', icon: 'users' },
       { route: 'partners', label: 'Организации', icon: 'building' }
     ]

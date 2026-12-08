@@ -1,14 +1,14 @@
 import { createContext, useContext, useLayoutEffect } from 'react';
 
-type ShellPageInfo = { detail?: string; count?: number };
+export type ShellPageInfo = { detail?: string; count?: number; onBack?: () => void };
 
 export const ShellPageInfoContext = createContext<(info: ShellPageInfo) => void>(() => {});
 export const PartnerNamesContext = createContext<ReadonlyMap<number, string>>(new Map());
 
-export function useShellPageInfo({ detail, count }: ShellPageInfo) {
+export function useShellPageInfo({ detail, count, onBack }: ShellPageInfo) {
   const setInfo = useContext(ShellPageInfoContext);
   useLayoutEffect(() => {
-    setInfo({ detail, count });
+    setInfo({ detail, count, onBack });
     return () => setInfo({});
-  }, [setInfo, detail, count]);
+  }, [setInfo, detail, count, onBack]);
 }
