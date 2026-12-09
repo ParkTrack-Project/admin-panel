@@ -115,6 +115,7 @@ export type PasswordResetConfirmRequest = {
 };
 
 export type UpdateMeRequest = {
+  email?: string;
   full_name?: string;
   phone?: string | null;
 };
@@ -251,6 +252,8 @@ export type UpdatePartnerMemberRequest = {
 };
 
 export type DataSource = {
+  last_data_at?: string | null;
+  last_error?: string | null;
   source_id: number;
   partner_id: number | null;
   entity_type: string;
@@ -378,14 +381,14 @@ export const api = {
       await request<void>('PUT', '/users/me/password', data);
     },
 
-    async list(filters: UserListFilters = {}) {
+    async list(filters: UserListFilters = {}, signal?: AbortSignal) {
       const query = new URLSearchParams();
       if (filters.q) query.set('q', filters.q);
       if (filters.is_active !== undefined) query.set('is_active', String(filters.is_active));
       if (filters.top !== undefined) query.set('top', String(filters.top));
       if (filters.offset !== undefined) query.set('offset', String(filters.offset));
       const suffix = query.size ? `?${query.toString()}` : '';
-      return request<UserListResponse>('GET', `/users${suffix}`);
+      return request<UserListResponse>('GET', `/users${suffix}`, undefined, signal);
     },
 
     async get(userId: number) {
@@ -406,14 +409,14 @@ export const api = {
   },
 
   partners: {
-    async list(filters: PartnerListFilters = {}) {
+    async list(filters: PartnerListFilters = {}, signal?: AbortSignal) {
       const query = new URLSearchParams();
       if (filters.q) query.set('q', filters.q);
       if (filters.is_active !== undefined) query.set('is_active', String(filters.is_active));
       if (filters.top !== undefined) query.set('top', String(filters.top));
       if (filters.offset !== undefined) query.set('offset', String(filters.offset));
       const suffix = query.size ? `?${query.toString()}` : '';
-      const response = await request<{ items: RawPartnerResponse[]; total: number; top: number; offset: number }>('GET', `/partners${suffix}`);
+      const response = await request<{ items: RawPartnerResponse[]; total: number; top: number; offset: number }>('GET', `/partners${suffix}`, undefined, signal);
       return {
         ...response,
         items: response.items.map(normalizePartnerResponse)
@@ -438,8 +441,9 @@ export const api = {
       await request<void>('DELETE', `/partners/${encodeURIComponent(partnerId)}`);
     },
 
-    async listMembers(partnerId: number) {
-      return request<PartnerMemberListResponse>('GET', `/partners/${encodeURIComponent(partnerId)}/members`);
+    async listMembers(partnerId: number, paging?: { top: number; offset: number }, signal?: AbortSignal) {
+      const suffix = paging ? '?' + new URLSearchParams({ top: String(paging.top), offset: String(paging.offset) }) : '';
+      return request<PartnerMemberListResponse>('GET', `/partners/${encodeURIComponent(partnerId)}/members${suffix}`, undefined, signal);
     },
 
     async inviteMember(partnerId: number, data: InvitePartnerMemberRequest) {
@@ -456,18 +460,18 @@ export const api = {
   },
 
   sources: {
-    async list(filters: SourceListFilters = {}) {
+    async list(filters: SourceListFilters = {}, signal?: AbortSignal) {
       const query = new URLSearchParams();
       if (filters.partner_id !== undefined) query.set('partner_id', String(filters.partner_id));
       if (filters.is_active !== undefined) query.set('is_active', String(filters.is_active));
       if (filters.top !== undefined) query.set('top', String(filters.top));
       if (filters.offset !== undefined) query.set('offset', String(filters.offset));
       const suffix = query.size ? `?${query.toString()}` : '';
-      return request<SourceListResponse>('GET', `/sources${suffix}`);
+      return request<SourceListResponse>('GET', `/sources${suffix}`, undefined, signal);
     },
 
-    async get(sourceId: number) {
-      return request<DataSource>('GET', `/sources/${encodeURIComponent(sourceId)}`);
+    async get(sourceId: number, signal?: AbortSignal) {
+      return request<DataSource>('GET', `/sources/${encodeURIComponent(sourceId)}`, undefined, signal);
     }
   },
 
@@ -498,8 +502,8 @@ export const api = {
   },
 
   // --- Cameras ---
-  async listCameras(filters?: CameraListFilters) {
-    return camerasApi.list(filters);
+  async listCameras(filters?: CameraListFilters, signal?: AbortSignal) {
+    return camerasApi.list(filters, signal);
   },
   
   async getCamera(cameraId: number) {

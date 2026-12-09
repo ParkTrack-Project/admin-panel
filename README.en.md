@@ -45,10 +45,10 @@ The application works with the `api-server` backend, uses role-based access cont
 - camera search beside the map by name and ID, synchronized map/list selection, and direct links to camera analytics;
 - preserved map zoom and center during metric refreshes; selecting another camera focuses its location;
 - dedicated analytics pages for zones, cameras, and detection runs;
-- sequential review of up to 100 recent camera detections from the past 7 days, with marks kept while the camera page is open;
-- separate ZIP downloads for annotated images and YOLO labels from marked detections;
-- recognition quality assessment and feedback review;
-- independent caching of the latest snapshot, last detection snapshot, and annotated snapshot until the page is refreshed;
+- cursor-paginated review of all available camera detections, with configurable time ranges;
+- comparison of 2–4 selected runs with synchronized zoom and pan;
+- personal feedback, quality registries, saved detection lists and background ZIP exports;
+- bounded snapshot caching within the current session and organization;
 - snapshot switching and refresh controls in fullscreen view.
 
 ### Users
@@ -117,17 +117,29 @@ The application works with the `api-server` backend, uses role-based access cont
 - camera settings and zone property saving;
 - consistent feedback after actions.
 
-Labeling workspace shortcuts:
+Labeling workspace shortcuts (while focus is on the frame; use Tab or the dedicated focus-frame button):
 
 | Key | Action |
 | --- | --- |
 | `N` | start creating a zone |
 | `E` | edit the selected polygon |
+| `PgUp / PgDn`, `Home / End` | choose the previous/next or first/last zone or vertex |
+| Arrow keys | pan in selection mode; move the cursor or vertex by 1 px when drawing/editing |
+| `Shift` + arrows | move the cursor or vertex by 10 px |
+| `Enter` | place a new vertex; select/edit a zone in selection mode |
+| `+ / −` | zoom the image |
 | `S` | save the selected zone |
 | `M` | open zone geometry on the map |
 | `Esc` | cancel drawing or return to selection |
 
-Shortcuts are disabled while typing in form fields.
+The geometry workspace also supports `Ctrl/Cmd+Z` (undo) and
+`Ctrl/Cmd+Shift+Z` (redo). The vertex coordinates disclosure lets users select
+and edit both existing and new corners, enter exact coordinates, and submit
+with Enter. On the vertex movement control, arrows adjust the selected
+coordinates (0.00001° on the map, 0.0001° with Shift). Coordinate entry works
+even when map tiles are unavailable, including in the standalone zone creation
+form. Single-character shortcuts are scoped to the focused frame; form
+fields retain native text-editing keys.
 
 ### Feedback and error handling
 
@@ -197,7 +209,7 @@ src/
 
 ## Requirements
 
-- Node.js 18+;
+- Node.js 22.12+ (24 recommended);
 - npm;
 - a running `api-server` backend;
 - PostgreSQL accessible to the backend;
@@ -262,6 +274,27 @@ Run TypeScript checks and build with Vite:
 npm run build
 ```
 
+Run `npm run lint` and `npm test` to check regressions. For a local synthetic API fixture, run `npm run smoke`, then open `http://127.0.0.1:5192/__smoke` (or add `?page=quality` / `?page=lists`). It never calls the Dev API.
+
+### Automated UI quality checks
+
+Use Node.js 22.12+ and Playwright's local Chromium browser:
+
+```bash
+npm ci
+npx playwright install chromium firefox webkit
+npm run test:e2e
+npm run test:a11y
+npm run test:geometry
+npm run test:responsive
+npm run test:responsive:cross-browser
+npm run quality:baseline:check
+```
+
+`npm run test:quality` runs all Chromium suites, and `npm run test:responsive:cross-browser` runs responsive and keyboard geometry checks in Firefox and WebKit. CI runs both commands. The tests exercise a production build with an isolated synthetic API, without contacting Dev, real cameras or databases. HTML reports and screenshots are written to `output/playwright/` and `output/playwright/cross-browser/`.
+
+Accessibility, layout overflow, JS/CSS size and API request counts are compared with the [recorded baseline](tests/ui-quality/baseline.md). Browser checks also require zero confirmed axe A/AA violations and no outer horizontal overflow, including when recording a new baseline. `npm run quality:baseline:record` updates it only after a successful complete measurement run; review the resulting baseline diff. See the [test documentation](tests/ui-quality/README.md), [responsive review](tests/ui-quality/responsive-review.md) and [keyboard geometry review](tests/ui-quality/keyboard-geometry-review.md) for details and limitations.
+
 Preview the production build locally:
 
 ```bash
@@ -300,11 +333,11 @@ The interface supports three camera snapshot modes:
 - `Last detection`: the latest detection's `raw_snapshot_url`;
 - `Latest snapshot`: a fresh frame from the video stream.
 
-The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection ID; stored artifact URLs come only from `/admin/analytics/detections/{id}` and require `analytics.view`. Missing variants are not substituted. The live frame is requested through `/admin/cameras/{camera_id}/snapshot` and requires `admin.monitoring.view`. Each mode is cached independently until the page is refreshed, while refresh invalidates only the active variant.
+The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection and its published `raw_snapshot_url`, `annotated_snapshot_url`, and `yolo_labels_url` links. Images load directly from object storage. If a link is absent from the list, the client retrieves metadata from `/admin/analytics/detections/{id}`. Missing variants are not substituted. Live frames use `/admin/cameras/{camera_id}/snapshot` and require `admin.monitoring.view`. The bounded cache is cleared when the session or organization changes; refresh invalidates the active variant.
 
-The detection page downloads `yolo_labels_url` as `detection-{id}-labels.txt`. Storage must allow CORS GET from the application origin; API credentials are never sent to S3. A missing URL disables the button, and HTTP/network errors appear next to it. Images use direct URLs without object URLs.
+Downloads preserve the original file bytes and use the published storage URLs. API authorization is never forwarded to storage. Cross-origin downloads require the storage server to allow CORS; image previews use the published URLs directly.
 
-On the camera analytics page, use the review button in recent detections to browse them in order. Marks survive navigation between detections and the list while the camera page is open. Bulk downloads use detail API links to create separate ZIP files for annotated images and YOLO labels. Storage must allow CORS GET from the application origin for both artifact types. Each archive includes up to 64 MiB of source files and reports skipped files with their reasons.
+On the camera analytics page, start reviewing detections in order. Arrow keys navigate, and 1/2/3 select a rating. Marks can be used for comparisons and saved lists. Quick ZIP downloads of marked images/labels are limited to 64 MiB; saved list exports run in the API worker and create `images/`, `labels/` and `manifest.json` according to the selected options, even after the page is closed.
 
 Primary analytics endpoints:
 

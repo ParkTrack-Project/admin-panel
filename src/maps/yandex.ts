@@ -76,6 +76,10 @@ export function loadYandexMaps() {
     script.addEventListener('load', resolveReady, { once: true });
     script.addEventListener('error', rejectLoad, { once: true });
     document.head.appendChild(script);
+  }).catch(error => {
+    if (!window.ymaps) document.getElementById(SCRIPT_ID)?.remove();
+    window.__parktrackYandexMapsPromise = undefined;
+    throw error;
   });
 
   return window.__parktrackYandexMapsPromise;

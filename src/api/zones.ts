@@ -42,6 +42,8 @@ export type ZoneListFilters = {
   hide_location_types?: string | string[];
   bbox?: ZoneBBox | string;
   view?: ZoneView;
+  top?: number;
+  offset?: number;
 };
 
 export type ZoneMapItem = {
@@ -124,7 +126,9 @@ function zoneListQuery(filters: ZoneListFilters = {}) {
     include_accessible: filters.include_accessible,
     hide_location_types: formatHiddenLocationTypes(filters.hide_location_types),
     bbox: formatBBox(filters.bbox),
-    view: filters.view
+    view: filters.view,
+    top: filters.top,
+    offset: filters.offset
   });
 }
 
@@ -143,7 +147,7 @@ function normalizeImagePolygon(
   imagePolygon?: ZoneApiDto['image_polygon'],
   legacyPoints?: ZoneApiPoint[] | null
 ): ZoneImagePolygon {
-  const fromImagePolygon = (imagePolygon || [])
+  const fromImagePolygon = (Array.isArray(imagePolygon) ? imagePolygon : [])
     .map(normalizeImageVertex)
     .filter((point): point is PxPoint => Boolean(point))
     .slice(0, 4);
@@ -168,13 +172,17 @@ function normalizeGeometryPoints(
   geometry?: ZoneGeometry | null,
   legacyPoints?: ZoneApiPoint[] | null
 ) {
-  const ring = geometry?.coordinates?.[0] || [];
-  const openRing = ring.length > 1 ? ring.slice(0, -1) : ring;
+  const ring = geometry?.coordinates?.[0];
+  const vertices = Array.isArray(ring) ? ring : [];
+  const first = vertices[0];
+  const last = vertices.at(-1);
+  const openRing = vertices.length > 1 && first?.[0] === last?.[0] && first?.[1] === last?.[1]
+    ? vertices.slice(0, -1) : vertices;
   const fromGeometry = openRing
     .slice(0, 4)
     .map(pair => ({
-      longitude: Number(pair[0]),
-      latitude: Number(pair[1])
+      longitude: typeof pair?.[0] === 'number' ? pair[0] : null,
+      latitude: typeof pair?.[1] === 'number' ? pair[1] : null
     }));
 
   if (fromGeometry.length === 4) {
@@ -246,15 +254,17 @@ export function mapZoneFromApi(zone: ZoneApiDto): ParkingZone {
     camera_id: Number(zone.camera_id),
     zone_type: zone.zone_type,
     capacity: Number(zone.capacity),
-    occupied: zone.occupied !== undefined ? Number(zone.occupied) : undefined,
-    free_count: zone.free_count !== undefined ? Number(zone.free_count) : undefined,
-    confidence: zone.confidence !== undefined ? Number(zone.confidence) : undefined,
+    occupied: zone.occupied == null ? undefined : Number(zone.occupied),
+    free_count: zone.free_count == null ? undefined : Number(zone.free_count),
+    confidence: zone.confidence == null ? undefined : Number(zone.confidence),
     confidence_level: zone.confidence_level,
     pay: Number(zone.pay),
     image_quad: imagePolygon,
     image_polygon: imagePolygon,
     points,
-    geometry: zone.geometry ?? buildZoneGeometry(points),
+    geometry: zone.geometry ?? (points.every(point =>
+      Number.isFinite(point.longitude) && Number.isFinite(point.latitude)
+    ) ? buildZoneGeometry(points) : undefined),
     partner_id: zone.partner_id ?? null,
     created_by_user_id: zone.created_by_user_id ?? null,
     is_active: zone.is_active,
@@ -267,7 +277,7 @@ export function mapZoneFromApi(zone: ZoneApiDto): ParkingZone {
   };
 }
 
-function buildZoneCreateBody(zone: ParkingZone) {
+function buildZoneCreateBody(zone: Omit<ParkingZone, 'id'>) {
   return {
     camera_id: zone.camera_id,
     zone_type: zone.zone_type,
@@ -283,7 +293,7 @@ function buildZoneCreateBody(zone: ParkingZone) {
   };
 }
 
-function buildZoneUpdateBody(zone: ParkingZone) {
+function buildZoneUpdateBody(zone: Partial<ParkingZone>) {
   const body: Record<string, unknown> = {};
 
   if (zone.zone_type !== undefined) body.zone_type = zone.zone_type;
@@ -298,32 +308,36 @@ function buildZoneUpdateBody(zone: ParkingZone) {
   if (zone.is_private !== undefined) body.is_private = zone.is_private;
   if (zone.is_accessible !== undefined) body.is_accessible = zone.is_accessible;
 
-  body.geometry = buildZoneGeometry(zone.points);
-  body.image_polygon = (zone.image_polygon ?? buildImagePolygon(zone.image_quad ?? zone.points)).map(point => [point.x, point.y]);
+  if (zone.geometry) body.geometry = zone.geometry;
+  else if (zone.points) body.geometry = buildZoneGeometry(zone.points);
+  if (zone.image_polygon || zone.image_quad || zone.points) {
+    const image = zone.image_polygon ?? buildImagePolygon(zone.image_quad ?? zone.points!);
+    body.image_polygon = image.map(point => [point.x, point.y]);
+  }
 
   return body;
 }
 
 export const zonesApi = {
-  async list(filters?: ZoneListFilters) {
-    const zones = await request<ZoneApiDto[]>('GET', `/zones${zoneListQuery(filters)}`);
-    return zones.map(mapZoneFromApi);
+  async list(filters?: ZoneListFilters, signal?: AbortSignal) {
+    const zones = await request<ZoneApiDto[] | { items: ZoneApiDto[] }>('GET', `/zones${zoneListQuery(filters)}`, undefined, signal);
+    return (Array.isArray(zones) ? zones : zones.items).map(mapZoneFromApi);
   },
 
   async listMap(filters?: Omit<ZoneListFilters, 'view'>) {
     return request<ZoneMapItem[]>('GET', `/zones${zoneListQuery({ ...filters, view: 'map' })}`);
   },
 
-  async get(zoneId: Id) {
-    const zone = await request<ZoneApiDto>('GET', `/zones/${encodeURIComponent(String(zoneId))}`);
+  async get(zoneId: Id, signal?: AbortSignal) {
+    const zone = await request<ZoneApiDto>('GET', `/zones/${encodeURIComponent(String(zoneId))}`, undefined, signal);
     return mapZoneFromApi(zone);
   },
 
-  async create(zone: ParkingZone) {
-    return request<any>('POST', '/zones/new', buildZoneCreateBody(zone));
+  async create(zone: Omit<ParkingZone, 'id'>) {
+    return request<{ zone_id: Id; id?: Id }>('POST', '/zones/new', buildZoneCreateBody(zone));
   },
 
-  async update(zoneId: Id, zone: ParkingZone) {
+  async update(zoneId: Id, zone: Partial<ParkingZone>) {
     const updated = await request<ZoneApiDto>('PUT', `/zones/${encodeURIComponent(String(zoneId))}`, buildZoneUpdateBody(zone));
     return mapZoneFromApi(updated);
   },
@@ -332,3 +346,15 @@ export const zonesApi = {
     await request<void>('DELETE', `/zones/${encodeURIComponent(String(zoneId))}`);
   }
 };
+
+export async function listAllZones(filters: Omit<ZoneListFilters, 'top' | 'offset' | 'view'>, signal?: AbortSignal) {
+  const top = 100;
+  const zones = new Map<string, ParkingZone>();
+  for (let offset = 0; ; offset += top) {
+    const previousSize = zones.size;
+    const page = await zonesApi.list({ ...filters, top, offset }, signal);
+    for (const zone of page) zones.set(String(zone.id), zone);
+    if (page.length < top) return [...zones.values()];
+    if (zones.size === previousSize) throw new Error('Zone pagination did not advance.');
+  }
+}

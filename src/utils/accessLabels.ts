@@ -4,11 +4,12 @@ const globalRoleLabels: Record<string, string> = {
 };
 
 const partnerRoleLabels: Record<string, string> = {
-  partner_owner: 'Владелец партнёра',
-  partner_admin: 'Администратор партнёра',
-  partner_manager: 'Менеджер партнёра',
-  partner_analyst: 'Аналитик партнёра',
-  partner_viewer: 'Наблюдатель партнёра'
+  partner_owner: 'Владелец организации',
+  partner_admin: 'Администратор организации',
+  partner_manager: 'Менеджер организации',
+  partner_analyst: 'Аналитик организации',
+  partner_viewer: 'Наблюдатель организации',
+  partner_parking_viewer: 'Просматривать парковки (без камер)'
 };
 
 const accessScopeLabels: Record<string, string> = {
@@ -16,8 +17,8 @@ const accessScopeLabels: Record<string, string> = {
   own: 'Свои',
   assigned: 'Назначенные',
   own_or_assigned: 'Свои и назначенные',
-  partner_all: 'Весь партнёр',
-  global_all: 'Все партнёры'
+  partner_all: 'Вся организация',
+  global_all: 'Все организации'
 };
 
 export function formatGlobalRole(role?: string) {

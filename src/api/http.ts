@@ -1,6 +1,6 @@
 import { useRequestLog } from './requestLog';
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 type Config = { baseUrl: string; token?: string };
 
@@ -22,6 +22,16 @@ function detectDefaultApiBase() {
 
 let cfg: Config = { baseUrl: detectDefaultApiBase() };
 let unauthorizedHandler: (() => void) | undefined;
+let contextReads = new AbortController();
+
+export function contextReadSignal() {
+  return contextReads.signal;
+}
+
+export function abortContextReads() {
+  contextReads.abort();
+  contextReads = new AbortController();
+}
 
 type ValidationIssue = {
   loc?: Array<string | number>;
@@ -44,7 +54,9 @@ export class ApiRequestError extends Error {
 
 export const apiConfig = {
   set(baseUrl: string, token?: string) {
-    cfg = { baseUrl: baseUrl.replace(/\/+$/, ''), token };
+    const normalized = baseUrl.replace(/\/+$/, '');
+    if (cfg.baseUrl !== normalized || cfg.token !== token) abortContextReads();
+    cfg = { baseUrl: normalized, token };
   },
   setUnauthorizedHandler(handler?: () => void) {
     unauthorizedHandler = handler;
@@ -161,7 +173,7 @@ function normalizeServerMessage(message?: string) {
     'Missing or invalid access token': 'Сессия недействительна. Войдите снова.',
     'Token has expired': 'Срок действия сессии истёк. Войдите снова.',
     'User not found': 'Пользователь не найден.',
-    'Partner not found': 'Партнёр не найден.',
+    'Partner not found': 'Организация не найдена.',
     'Membership not found': 'Участник не найден.',
     'Source not found': 'Источник не найден.',
     'Camera not found': 'Камера не найдена.',
@@ -186,6 +198,9 @@ function normalizeServerMessage(message?: string) {
 }
 
 export async function request<T>(method: HttpMethod, path: string, body?: any, signal?: AbortSignal): Promise<T> {
+  if (method === 'GET' && !path.startsWith('/auth/')) {
+    signal = signal ? AbortSignal.any([signal, contextReads.signal]) : contextReads.signal;
+  }
   const url = `${cfg.baseUrl}${path}`;
   const headers: Record<string, string> = {
     'Accept': 'application/json',
@@ -227,7 +242,8 @@ export async function request<T>(method: HttpMethod, path: string, body?: any, s
   return data as T;
 }
 
-export async function requestBlob(path: string): Promise<{ blob: Blob; headers: Headers }> {
+export async function requestBinary(path: string, readSignal?: AbortSignal): Promise<Response> {
+  const signal = readSignal ? AbortSignal.any([readSignal, contextReads.signal]) : contextReads.signal;
   const url = `${cfg.baseUrl}${path}`;
   const headers: Record<string, string> = {};
   if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
@@ -237,11 +253,13 @@ export async function requestBlob(path: string): Promise<{ blob: Blob; headers: 
 
   let res: Response;
   try {
-    res = await fetch(url, { method: 'GET', headers });
-  } catch {
+    res = await fetch(url, { method: 'GET', headers, signal });
+  } catch (error) {
+    if (signal.aborted) throw error;
     throw new ApiRequestError(`Не удалось подключиться к API (${cfg.baseUrl}). Проверьте доступность сервера.`);
   }
 
+  signal.throwIfAborted();
   useRequestLog.getState().add({
     id: id + '-resp',
     ts: Date.now(),
@@ -266,8 +284,16 @@ export async function requestBlob(path: string): Promise<{ blob: Blob; headers: 
     throw new ApiRequestError(errorMessage, res.status, data);
   }
 
+  return res;
+}
+
+export async function requestBlob(path: string, readSignal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
+  const signal = readSignal ? AbortSignal.any([readSignal, contextReads.signal]) : contextReads.signal;
+  const res = await requestBinary(path, signal);
+  const blob = await res.blob();
+  signal.throwIfAborted();
   return {
-    blob: await res.blob(),
+    blob,
     headers: res.headers
   };
 }

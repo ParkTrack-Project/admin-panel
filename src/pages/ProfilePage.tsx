@@ -1,10 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSessionStore } from '@/auth/sessionStore';
 import { api } from '@/api/client';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { Button, Field, Input } from '@/components/UiKit';
 import { validateOptionalPhone } from '@/utils/phone';
 import { formatAccessScope, formatGlobalRole, formatPartnerRole } from '@/utils/accessLabels';
+import { usePendingChanges } from '@/router/pendingChanges';
+
+type FormError = { message: string; field?: string };
+
+function useFocusInvalidField(error?: FormError) {
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (!error?.field) return;
+    const control = form.current?.elements.namedItem(error.field);
+    if (control instanceof HTMLElement) control.focus();
+  }, [error]);
+  return form;
+}
+
+function fieldError(error: FormError | undefined, field: string) {
+  return error?.field === field ? error.message : undefined;
+}
 
 export default function ProfilePage() {
   const user = useSessionStore(s => s.user);
@@ -13,6 +30,7 @@ export default function ProfilePage() {
   const setSession = useSessionStore(s => s.setSession);
   const notifySuccess = useFeedbackStore(state => state.success);
   const [profileForm, setProfileForm] = useState({
+    email: '',
     fullName: '',
     phone: ''
   });
@@ -22,23 +40,27 @@ export default function ProfilePage() {
     confirmPassword: ''
   });
   const [profileSaving, setProfileSaving] = useState(false);
-  const [profileError, setProfileError] = useState<string | undefined>();
+  const [profileError, setProfileError] = useState<FormError>();
   const [passwordSaving, setPasswordSaving] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | undefined>();
+  const [passwordError, setPasswordError] = useState<FormError>();
+  const profileFormRef = useFocusInvalidField(profileError);
+  const passwordFormRef = useFocusInvalidField(passwordError);
   const role = formatGlobalRole(user?.global_role);
   const memberships = user?.partner_memberships ?? [];
   const hasProfileChanges = useMemo(() => (
-    profileForm.fullName.trim() !== (user?.full_name ?? '')
+    profileForm.email.trim() !== (user?.email ?? '') || profileForm.fullName.trim() !== (user?.full_name ?? '')
     || profileForm.phone.trim() !== (user?.phone ?? '')
-  ), [profileForm, user?.full_name, user?.phone]);
+  ), [profileForm, user?.email, user?.full_name, user?.phone]);
+  usePendingChanges(hasProfileChanges || Object.values(passwordForm).some(Boolean));
 
   useEffect(() => {
     if (!user) return;
     setProfileForm({
+      email: user.email,
       fullName: user.full_name ?? '',
       phone: user.phone ?? ''
     });
-  }, [user?.user_id, user?.full_name, user?.phone]);
+  }, [user?.user_id, user?.email, user?.full_name, user?.phone]);
 
   if (!user) {
     return (
@@ -51,22 +73,24 @@ export default function ProfilePage() {
   const currentUser = user;
 
   async function onSaveProfile() {
+    const email = profileForm.email.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setProfileError({ field: 'email', message: 'Укажите корректный email.' }); return; }
     const fullName = profileForm.fullName.trim();
     const phone = profileForm.phone.trim();
 
     if (!fullName) {
-      setProfileError('Имя не должно быть пустым.');
+      setProfileError({ field: 'full_name', message: 'Имя не должно быть пустым.' });
       return;
     }
 
     if (fullName.length > 200) {
-      setProfileError('Имя должно быть короче 200 символов.');
+      setProfileError({ field: 'full_name', message: 'Имя должно быть короче 200 символов.' });
       return;
     }
 
     const phoneError = validateOptionalPhone(phone);
     if (phoneError) {
-      setProfileError(phoneError);
+      setProfileError({ field: 'phone', message: phoneError });
       return;
     }
 
@@ -75,6 +99,7 @@ export default function ProfilePage() {
 
     try {
       const patch = {
+        email,
         full_name: fullName,
         phone: phone || null
       };
@@ -100,7 +125,7 @@ export default function ProfilePage() {
       });
       notifySuccess('Профиль сохранён.');
     } catch (error: any) {
-      setProfileError(String(error?.message || error));
+      setProfileError({ message: String(error?.message || error) });
     } finally {
       setProfileSaving(false);
     }
@@ -108,17 +133,17 @@ export default function ProfilePage() {
 
   async function onChangePassword() {
     if (!passwordForm.currentPassword.trim()) {
-      setPasswordError('Введите текущий пароль.');
+      setPasswordError({ field: 'old_password', message: 'Введите текущий пароль.' });
       return;
     }
 
     if (passwordForm.newPassword.length < 8) {
-      setPasswordError('Новый пароль должен содержать минимум 8 символов.');
+      setPasswordError({ field: 'new_password', message: 'Новый пароль должен содержать минимум 8 символов.' });
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setPasswordError('Подтверждение пароля не совпадает.');
+      setPasswordError({ field: 'confirm_password', message: 'Подтверждение пароля не совпадает.' });
       return;
     }
 
@@ -138,7 +163,7 @@ export default function ProfilePage() {
         confirmPassword: ''
       });
     } catch (error: any) {
-      setPasswordError(String(error?.message || error));
+      setPasswordError({ message: String(error?.message || error) });
     } finally {
       setPasswordSaving(false);
     }
@@ -162,14 +187,18 @@ export default function ProfilePage() {
       </div>
 
       <div className="details-grid profile-panels-grid">
-        <div className="section-panel profile-form-panel">
+        <form className="section-panel profile-form-panel" ref={profileFormRef} noValidate onSubmit={event => {
+          event.preventDefault();
+          if (!profileSaving && hasProfileChanges) void onSaveProfile();
+        }}>
           <h2>Данные аккаунта</h2>
           <div className="profile-form-grid">
-            <Field label="Email">
-              <Input value={user.email} disabled />
+            <Field label="Email" error={fieldError(profileError, 'email')}>
+              <Input type="email" name="email" autoComplete="email" required spellCheck={false} value={profileForm.email} onChange={event => { setProfileError(undefined); setProfileForm(prev => ({ ...prev, email: event.target.value })); }} />
             </Field>
-            <Field label="Полное имя">
+            <Field label="Полное имя" error={fieldError(profileError, 'full_name')}>
               <Input
+                name="full_name" autoComplete="name" required
                 value={profileForm.fullName}
                 onChange={e => {
                   setProfileError(undefined);
@@ -178,8 +207,9 @@ export default function ProfilePage() {
                 placeholder="Введите имя"
               />
             </Field>
-            <Field label="Телефон">
+            <Field label="Телефон" error={fieldError(profileError, 'phone')}>
               <Input
+                type="tel" name="phone" autoComplete="tel"
                 value={profileForm.phone}
                 onChange={e => {
                   setProfileError(undefined);
@@ -188,17 +218,18 @@ export default function ProfilePage() {
                 placeholder="+79991234567"
               />
             </Field>
-            <Field label="Текущий partner context">
-              <Input value={currentPartnerId === undefined ? 'Все партнёры' : `#${currentPartnerId}`} disabled />
+            <Field label="Текущая организация">
+              <Input value={currentPartnerId === undefined ? 'Все организации' : `#${currentPartnerId}`} disabled />
             </Field>
           </div>
-          {profileError && <div className="notice error">{profileError}</div>}
+          {profileError && !profileError.field && <div className="notice error" role="alert">{profileError.message}</div>}
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Button
               variant="ghost"
               onClick={() => {
                 setProfileError(undefined);
                 setProfileForm({
+                  email: user.email,
                   fullName: user.full_name ?? '',
                   phone: user.phone ?? ''
                 });
@@ -207,18 +238,23 @@ export default function ProfilePage() {
             >
               Сбросить
             </Button>
-            <Button onClick={onSaveProfile} disabled={profileSaving || !hasProfileChanges}>
+            <Button type="submit" disabled={profileSaving || !hasProfileChanges}>
               {profileSaving ? 'Сохранение...' : 'Сохранить профиль'}
             </Button>
           </div>
-        </div>
+        </form>
 
-        <div className="section-panel profile-form-panel">
+        <form className="section-panel profile-form-panel" ref={passwordFormRef} noValidate onSubmit={event => {
+          event.preventDefault();
+          if (!passwordSaving && passwordForm.newPassword && passwordForm.confirmPassword) void onChangePassword();
+        }}>
           <h2>Смена пароля</h2>
+          <input type="hidden" name="username" autoComplete="username" value={user.email} />
           <div className="profile-form-grid">
-            <Field label="Текущий пароль">
+            <Field label="Текущий пароль" error={fieldError(passwordError, 'old_password')}>
               <Input
                 type="password"
+                name="old_password" autoComplete="current-password" required
                 value={passwordForm.currentPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -227,9 +263,10 @@ export default function ProfilePage() {
                 placeholder="Введите текущий пароль"
               />
             </Field>
-            <Field label="Новый пароль">
+            <Field label="Новый пароль" error={fieldError(passwordError, 'new_password')}>
               <Input
                 type="password"
+                name="new_password" autoComplete="new-password" required
                 value={passwordForm.newPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -238,9 +275,10 @@ export default function ProfilePage() {
                 placeholder="Минимум 8 символов"
               />
             </Field>
-            <Field label="Подтверждение">
+            <Field label="Подтверждение" error={fieldError(passwordError, 'confirm_password')}>
               <Input
                 type="password"
+                name="confirm_password" autoComplete="new-password" required
                 value={passwordForm.confirmPassword}
                 onChange={e => {
                   setPasswordError(undefined);
@@ -250,45 +288,41 @@ export default function ProfilePage() {
               />
             </Field>
           </div>
-          {passwordError && <div className="notice error">{passwordError}</div>}
+          {passwordError && !passwordError.field && <div className="notice error" role="alert">{passwordError.message}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button
-              onClick={onChangePassword}
+              type="submit"
               disabled={passwordSaving || !passwordForm.newPassword || !passwordForm.confirmPassword}
             >
               {passwordSaving ? 'Обновление...' : 'Обновить пароль'}
             </Button>
           </div>
-        </div>
+        </form>
       </div>
 
       <div className="section-panel">
-        <h2>Партнёрские доступы</h2>
-        <div className="table-scroll">
-          <div className="table-header profile-memberships">
-            <span>Партнёр</span>
-            <span>Роль</span>
-            <span>Чтение</span>
-            <span>Запись</span>
-            <span>Удаление</span>
-            <span>Статус</span>
-          </div>
-          <div className="table-list">
+        <h2 id="profile-memberships-title">Доступы к организациям</h2>
+        {memberships.length ? <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="profile-memberships-title">
+          <table className="accessible-data-table profile-memberships-table" aria-labelledby="profile-memberships-title">
+            <thead><tr>
+              {['Организация', 'Роль', 'Чтение', 'Запись', 'Удаление', 'Статус'].map(label => <th key={label} scope="col">{label}</th>)}
+            </tr></thead>
+            <tbody>
             {memberships.map(m => (
-              <div className="table-row profile-memberships" key={`${m.partner_id}-${m.role}`}>
-                <span>#{m.partner_id}</span>
-                <span>{formatPartnerRole(m.role)}</span>
-                <span>{formatAccessScope(m.read_scope)}</span>
-                <span>{formatAccessScope(m.write_scope)}</span>
-                <span>{formatAccessScope(m.delete_scope)}</span>
-                <span className={`status-pill ${m.is_active === false ? 'paused' : 'active'}`}>
+              <tr key={`${m.partner_id}-${m.role}`}>
+                <th scope="row">#{m.partner_id}</th>
+                <td>{formatPartnerRole(m.role)}</td>
+                <td>{formatAccessScope(m.read_scope)}</td>
+                <td>{formatAccessScope(m.write_scope)}</td>
+                <td>{formatAccessScope(m.delete_scope)}</td>
+                <td><span className={`status-pill ${m.is_active === false ? 'paused' : 'active'}`}>
                   {m.is_active === false ? 'Неактивен' : 'Активен'}
-                </span>
-              </div>
+                </span></td>
+              </tr>
             ))}
-            {memberships.length === 0 && <div className="empty-state">Нет партнёрских доступов</div>}
-          </div>
-        </div>
+            </tbody>
+          </table>
+        </div> : <div className="empty-state" role="status">Нет доступов к организациям</div>}
       </div>
     </section>
   );

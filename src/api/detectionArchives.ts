@@ -1,5 +1,6 @@
 import { zipSync } from 'fflate';
-import { analyticsApi, type DetectionRunListItem } from './analytics';
+import type { DetectionRunListItem } from './analytics';
+import { artifactFileExtension, fetchPublishedArtifact, resolveDetectionArtifact } from './detectionArtifacts';
 
 export type DetectionArchiveKind = 'annotated' | 'labels';
 
@@ -7,8 +8,6 @@ export type DetectionArchiveDownload = {
   blob: Blob;
   filename: string;
 };
-
-type ArchiveDetection = Pick<DetectionRunListItem, 'detection_run_id' | 'camera_id' | 'started_at' | 'finished_at'>;
 
 export type DetectionArchiveResult = {
   archive: DetectionArchiveDownload | null;
@@ -28,31 +27,6 @@ function formatArchiveTimestamp(...values: Array<string | null | undefined>) {
     if (Number.isFinite(date.getTime())) return date.toISOString().replaceAll(':', '-');
   }
   return '';
-}
-
-function getArtifactUrl(value?: string | null) {
-  if (!value?.trim()) return undefined;
-  try {
-    const url = new URL(value);
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url;
-  } catch {
-  }
-  return undefined;
-}
-
-const IMAGE_EXTENSIONS: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif'
-};
-
-function getArchiveExtension(kind: DetectionArchiveKind, contentType: string, url: URL) {
-  const unspecified = !contentType || contentType === 'application/octet-stream';
-  if (kind === 'labels') return unspecified || contentType === 'text/plain' ? 'txt' : undefined;
-  if (!unspecified) return IMAGE_EXTENSIONS[contentType];
-  return url.pathname.match(/\.(jpg|jpeg|png|webp|gif|avif)$/i)?.[1].toLowerCase() ?? 'jpg';
 }
 
 async function readArtifactBytes(response: Response, budget: number): Promise<Uint8Array | null> {
@@ -93,19 +67,19 @@ async function readArtifactBytes(response: Response, budget: number): Promise<Ui
 type ArtifactDownload = { bytes: Uint8Array; extension: string } | { reason: string };
 
 async function readArtifact(
-  url: URL,
+  url: string,
   kind: DetectionArchiveKind,
   budget: number,
   signal?: AbortSignal
 ): Promise<ArtifactDownload> {
   try {
-    const response = await fetch(url.href, { credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer', signal });
+    const response = await fetchPublishedArtifact(url, signal);
     if (!response.ok) {
       await response.body?.cancel();
       return { reason: `Хранилище вернуло HTTP ${response.status}.` };
     }
     const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-    const extension = getArchiveExtension(kind, contentType, url);
+    const extension = artifactFileExtension(kind, contentType, url);
     if (!extension) {
       await response.body?.cancel();
       return { reason: 'Хранилище вернуло файл неожиданного типа.' };
@@ -122,7 +96,7 @@ async function readArtifact(
 
 export async function buildDetectionArchive({ cameraId, detections, kind, signal }: {
   cameraId: number;
-  detections: readonly ArchiveDetection[];
+  detections: readonly DetectionRunListItem[];
   kind: DetectionArchiveKind;
   signal?: AbortSignal;
 }): Promise<DetectionArchiveResult> {
@@ -144,24 +118,22 @@ export async function buildDetectionArchive({ cameraId, detections, kind, signal
       continue;
     }
 
-    let detail;
+    if (detection.camera_id !== cameraId) {
+      skipped.push({ detectionRunId, reason: 'Сервер вернул данные другого распознавания.' });
+      continue;
+    }
+    let resolved;
     try {
-      detail = await analyticsApi.detection(detectionRunId, signal);
+      resolved = await resolveDetectionArtifact(detection, kind, signal);
     } catch {
       signal?.throwIfAborted();
       skipped.push({ detectionRunId, reason: 'Не удалось получить данные детекции.' });
       continue;
     }
     signal?.throwIfAborted();
-    if (detail?.camera_id !== cameraId || String(detail.detection_run_id) !== id) {
-      skipped.push({ detectionRunId, reason: 'Сервер вернул данные другого распознавания.' });
-      continue;
-    }
-
-    const artifactLink = kind === 'annotated' ? detail.annotated_snapshot_url : detail.yolo_labels_url;
-    const url = getArtifactUrl(artifactLink);
+    const { detail, url } = resolved;
     if (!url) {
-      skipped.push({ detectionRunId, reason: artifactLink?.trim() ? 'Некорректная ссылка на файл.' : 'Файл недоступен для этой детекции.' });
+      skipped.push({ detectionRunId, reason: 'Файл недоступен для этой детекции.' });
       continue;
     }
 

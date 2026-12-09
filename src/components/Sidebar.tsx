@@ -1,384 +1,161 @@
+import { Fragment, useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
-import { Button, Field, Input, Select, Textarea } from './UiKit';
-import { useState, useEffect } from 'react';
+import { useSessionStore } from '@/auth/sessionStore';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
-import { formatZoneLocationType, parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS } from '@/types';
+import { isZoneQuad, zoneGeometry } from '@/geometry/zoneGeometry';
+import { zoneHasEdits } from '@/geometry/zoneEdits';
+import { frameVertexBounds } from '@/geometry/keyboardGeometry';
+import { saveActiveFrameZone } from '@/geometry/workspaceActions';
+import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
+import { routeHref } from '@/router/routes';
+import { parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
+import { GeometryHistory, VertexFields } from './GeometryControls';
+import { Button, Field, Input, Select, StatusPill } from './UiKit';
+import { UiIcon } from './UiIcon';
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleString('ru-RU', { 
-      year: 'numeric', 
-      month: '2-digit', 
-      day: '2-digit', 
-      hour: '2-digit', 
-      minute: '2-digit',
-      second: '2-digit'
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
-function isEditableTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  const tagName = target.tagName.toLowerCase();
-  return target.isContentEditable
-    || tagName === 'input'
-    || tagName === 'textarea'
-    || tagName === 'select';
-}
-
-export default function Sidebar() {
-  const s = useStore();
-  const notifySuccess = useFeedbackStore(state => state.success);
-  const notifyError = useFeedbackStore(state => state.error);
-  const notifyInfo = useFeedbackStore(state => state.info);
-  const confirmAction = useFeedbackStore(state => state.confirm);
-  const zone = s.zones.find(z => String(z.id) === String(s.activeZoneId));
-  const camera = s.cameraMeta;
-  
-  const [cameraTitle, setCameraTitle] = useState(camera?.title || '');
-  const [cameraSource, setCameraSource] = useState(camera?.source || '');
-  const [cameraCalib, setCameraCalib] = useState('');
-  const [cameraIsActive, setCameraIsActive] = useState(camera?.is_active !== false);
+export default function Sidebar({ onFocusCanvas }: { onFocusCanvas: () => void }) {
+  const { cameraId, activeZoneId, activeVertexIndex, zones, savedZones, viewMode, tool, zoneDraft, redrawZoneId, image, loading, hideOtherZones, error } = useStore(useShallow(state => ({
+    cameraId: state.cameraId, activeZoneId: state.activeZoneId, activeVertexIndex: state.activeVertexIndex,
+    zones: state.zones, savedZones: state.savedZones, viewMode: state.viewMode, tool: state.tool,
+    zoneDraft: state.zoneDraft, redrawZoneId: state.redrawZoneId, image: state.image,
+    loading: state.loading, hideOtherZones: state.hideOtherZones, error: state.error
+  })));
+  const state = useStore.getState();
+  const zone = zones.find(item => item.id === activeZoneId);
+  const canCreate = useSessionStore(session => session.hasPermission('zones.create'));
+  const canUpdate = useSessionStore(session => session.hasPermission('zones.update'));
+  const canDelete = useSessionStore(session => session.hasPermission('zones.delete'));
+  const canViewCamera = useSessionStore(session => session.hasPermission('cameras.view'));
+  const canUpdateCamera = useSessionStore(session => session.hasPermission('cameras.update'));
+  const canEditZone = Boolean(zone && (Number(zone.id) < 0 ? canCreate : canUpdate));
+  const canDraw = redrawZoneId === undefined || Number(redrawZoneId) < 0 ? canCreate : canUpdate;
+  const feedback = useFeedbackStore.getState();
+  const active = viewMode === 'labeler';
+  const [listCollapsed, setListCollapsed] = useState(false);
 
   useEffect(() => {
-    if (s.cameraId && !s.cameraMeta) {
-      const id = parseInt(s.cameraId, 10);
-      if (!isNaN(id)) {
-        s.loadCameraMeta(id);
-      }
-    }
-    if (s.cameraId && s.zones.length === 0) {
-      s.loadZones();
-    }
-  }, [s.cameraId]);
+    if (cameraId && !useStore.getState().cameraMeta) void useStore.getState().loadCameraMeta(Number(cameraId));
+    if (cameraId && !useStore.getState().zones.length && !useStore.getState().loading) void useStore.getState().loadZones();
+  }, [cameraId]);
 
-  useEffect(() => {
-    if (camera) {
-      setCameraTitle(camera.title || '');
-      setCameraSource(camera.source || '');
-      setCameraCalib(camera.calib ? JSON.stringify(camera.calib, null, 2) : '');
-      setCameraIsActive(camera.is_active !== false);
-    }
-  }, [camera]);
-
-  async function saveCamera() {
-    if (!camera) return;
-    let calibParsed: any = null;
-    if (cameraCalib.trim()) {
-      try {
-        calibParsed = JSON.parse(cameraCalib);
-      } catch (e) {
-        notifyError('Ошибка парсинга JSON в calib.');
-        return;
-      }
-    }
-    const ok = await s.saveCamera(camera.camera_id, {
-      title: cameraTitle,
-      source: cameraSource,
-      calib: calibParsed,
-      is_active: cameraIsActive
-    });
-    if (ok) {
-      notifySuccess('Настройки камеры сохранены.');
-    } else {
-      notifyError(useStore.getState().error || 'Не удалось сохранить камеру.');
-    }
+  function selectTool() {
+    if (zoneDraft) state.zoneDraftClear();
+    state.setTool('select');
   }
 
-  function startDrawZone() {
-    s.addZone();
-    notifyInfo('Режим создания зоны включён.');
-  }
-  function finishEditing() {
-    s.setTool('select');
-    notifyInfo('Редактирование полигона завершено.');
+  function editTool() {
+    if (!canEditZone || loading || tool === 'drawZone') return;
+    state.setTool('editZone');
   }
 
-  function openCameraOnMap() {
-    s.setViewMode('cameraMapSelector');
+  async function remove() {
+    if (!zone || loading) return;
+    if (!await feedback.confirm({ title: 'Удалить зону?', message: `Зона #${zone.id} будет удалена без возможности восстановления.`,
+      confirmLabel: 'Удалить', cancelLabel: 'Отмена', tone: 'danger' })) return;
+    if (await state.removeZone(zone.id)) feedback.success('Зона удалена.');
+    else feedback.error(useStore.getState().error || 'Не удалось удалить зону.');
   }
 
-  function openZoneOnMap() {
-    if (!zone) return;
-    s.setViewMode('zoneMapSelector');
-  }
-
-  async function refreshZones() {
-    const ok = await s.loadZones();
-    if (ok) {
-      notifySuccess('Список зон обновлён.');
-    } else {
-      notifyError(useStore.getState().error || 'Не удалось обновить зоны.');
-    }
-  }
-
-  async function saveActiveZone() {
-    if (!zone) return;
-    const ok = await s.saveZone(zone.id);
-    if (ok) {
-      notifySuccess('Зона сохранена.');
-    } else {
-      notifyError(useStore.getState().error || 'Не удалось сохранить зону.');
-    }
-  }
-
-  async function removeActiveZone() {
-    if (!zone) return;
-    const confirmed = await confirmAction({
-      title: 'Удалить зону?',
-      message: `Зона #${String(zone.id)} будет удалена без возможности восстановления.`,
-      confirmLabel: 'Удалить',
-      cancelLabel: 'Отмена',
-      tone: 'danger'
-    });
-    if (!confirmed) return;
-    const ok = await s.removeZone(zone.id);
-    if (ok) {
-      notifySuccess('Зона удалена.');
-    } else {
-      notifyError(useStore.getState().error || 'Не удалось удалить зону.');
-    }
-  }
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (isEditableTarget(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
-
-      const key = event.key.toLowerCase();
-      if (key === 'n') {
+  return <aside className="sidebar" id="labeler-zone-panel" aria-label="Зоны и свойства">
+    <div className="row geometry-controls labeler-camera-context">
+      {canViewCamera && <a href={routeHref('cameras', { cameraId, tab: 'settings' })} onClick={async event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        startDrawZone();
-        return;
-      }
-
-      if (key === 'escape') {
-        event.preventDefault();
-        if (s.tool === 'drawZone') {
-          s.zoneDraftClear();
-          notifyInfo('Рисование зоны отменено.');
-        } else {
-          s.setTool('select');
-          notifyInfo('Режим выбора включён.');
-        }
-        return;
-      }
-
-      if (!zone) return;
-
-      if (key === 'e') {
-        event.preventDefault();
-        s.setTool('editZone');
-        notifyInfo('Редактирование полигона включено.');
-        return;
-      }
-
-      if (key === 's') {
-        event.preventDefault();
-        saveActiveZone();
-        return;
-      }
-
-      if (key === 'm') {
-        event.preventDefault();
-        openZoneOnMap();
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zone?.id, s.tool, s.zoneDraft?.length]);
-
-  return (
-    <div className="sidebar">
-      <div className="row" style={{justifyContent:'space-between'}}>
-        <div className="badge">
-          Camera: {s.cameraMeta ? `${s.cameraMeta.camera_id} — ${s.cameraMeta.title}` : (s.cameraId || '—')}
-        </div>
-        <div className="small">Tool: {s.tool}</div>
-      </div>
-
-      <hr/>
-
-      {camera && (
-        <>
-          <h4>Настройки камеры</h4>
-          <Field label="Title">
-            <Input 
-              value={cameraTitle}
-              onChange={e => setCameraTitle(e.target.value)}
-              placeholder="Название камеры"
-            />
-          </Field>
-          <Field label="Source (видеопоток)">
-            <Input 
-              value={cameraSource}
-              onChange={e => setCameraSource(e.target.value)}
-              placeholder="https://... или rtsp://..."
-            />
-          </Field>
-          <Field label="Calib (JSON)">
-            <Textarea 
-              value={cameraCalib}
-              onChange={e => setCameraCalib(e.target.value)}
-              placeholder='{"image_width": 1920, ...}'
-              rows={6}
-              style={{ fontFamily: 'monospace', fontSize: '12px' }}
-            />
-          </Field>
-          <Field label="Is Active">
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input 
-                type="checkbox"
-                checked={cameraIsActive}
-                onChange={e => setCameraIsActive(e.target.checked)}
-              />
-              <span className="small">Активна</span>
-            </label>
-          </Field>
-          <div className="labeler-action-grid compact">
-            <Button onClick={saveCamera}>Сохранить камеру</Button>
-          </div>
-          <div className="small" style={{ marginTop: 4, opacity: 0.7 }}>
-            <div>Создано: {formatDate(camera.created_at)}</div>
-            <div>Обновлено: {formatDate(camera.updated_at)}</div>
-          </div>
-          <hr/>
-        </>
-      )}
-
-      <div className="labeler-action-stack">
-        <Button onClick={startDrawZone} title="N">
-          + Добавить зону
-        </Button>
-        <Button variant="ghost" onClick={openCameraOnMap}>
-          Отметить камеру на карте
-        </Button>
-        {s.tool === 'drawZone' && s.zoneDraft && s.zoneDraft.length > 0 && (
-          <Button
-            variant="danger"
-            onClick={() => {
-              s.zoneDraftClear();
-              notifyInfo('Рисование зоны отменено.');
-            }}
-          >
-            Отменить рисование
-          </Button>
-        )}
-        <Button variant="ghost" onClick={refreshZones}>Обновить зоны</Button>
-      </div>
-
-      <h4>Зоны</h4>
-      <div className="list">
-        {s.zones.map(z => (
-          <div key={String(z.id)} className={`item ${String(s.activeZoneId)===String(z.id) ? 'active':''}`} onClick={()=>s.selectZone(z.id)}>
-            <div style={{display:'flex', justifyContent:'space-between'}}>
-              <div>{String(z.id)}</div>
-              <span className="badge">{z.zone_type}</span>
-            </div>
-            <div className="small">
-              мест: {z.capacity} • цена: {z.pay}
-            </div>
-            <div className="small">
-              {formatZoneLocationType(z.location_type)} • {z.is_active === false ? 'неактивна' : 'активна'}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {zone && (
-        <>
-          <hr/>
-          <h4>Свойства зоны</h4>
-          <Field label="Тип зоны">
-            <Select value={zone.zone_type} onChange={e=>s.updateZone(zone.id,{zone_type:e.target.value as any})}>
-              <option value="standard">standard</option>
-              <option value="parallel">parallel</option>
-              <option value="disabled">disabled</option>
-            </Select>
-          </Field>
-          <Field label="Вместимость">
-            <Input type="number" min={1} value={zone.capacity}
-              onChange={e=>{
-                const val = parseInt(e.target.value||'1',10);
-                s.updateZone(zone.id,{capacity: Math.max(1, val)});
-              }}/>
-          </Field>
-          <Field label="Цена">
-            <Input type="number" min={0} value={zone.pay}
-              onChange={e=>s.updateZone(zone.id,{pay: parseInt(e.target.value||'0',10)})}/>
-          </Field>
-          <Field label="Тип расположения">
-            <Select
-              value={zone.location_type ?? ''}
-              onChange={e=>s.updateZone(zone.id,{location_type: parseZoneLocationType(e.target.value)})}
-            >
-              <option value="">Не задан</option>
-              {ZONE_LOCATION_TYPES.map(locationType => (
-                <option key={locationType} value={locationType}>{ZONE_LOCATION_TYPE_LABELS[locationType]}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Флаги">
-            <div className="zone-flags-grid">
-              <label className="zone-flag-toggle">
-                <input
-                  type="checkbox"
-                  checked={zone.is_active !== false}
-                  onChange={e=>s.updateZone(zone.id,{is_active: e.target.checked})}
-                />
-                <span className="small">Активна</span>
-              </label>
-              <label className="zone-flag-toggle">
-                <input
-                  type="checkbox"
-                  checked={zone.is_private === true}
-                  onChange={e=>s.updateZone(zone.id,{is_private: e.target.checked})}
-                />
-                <span className="small">Частная</span>
-              </label>
-              <label className="zone-flag-toggle">
-                <input
-                  type="checkbox"
-                  checked={zone.is_accessible === true}
-                  onChange={e=>s.updateZone(zone.id,{is_accessible: e.target.checked})}
-                />
-                <span className="small">Инвалидная</span>
-              </label>
-            </div>
-          </Field>
-          <div className="small" style={{ marginTop: 4, opacity: 0.7 }}>
-            <div>Создано: {formatDate(zone.created_at)}</div>
-            <div>Обновлено: {formatDate(zone.updated_at)}</div>
-          </div>
-
-          <div className="labeler-action-grid">
-            <Button onClick={()=>s.setTool('editZone')} title="E">Редактировать полигон</Button>
-            <Button variant="ghost" onClick={finishEditing} title="Esc">Готово</Button>
-          </div>
-          <div className="labeler-action-grid">
-            <Button onClick={saveActiveZone} title="S">Сохранить зону</Button>
-            <Button variant="danger" onClick={removeActiveZone}>Удалить зону</Button>
-          </div>
-          <div className="labeler-action-grid compact">
-            <Button variant="ghost" onClick={openZoneOnMap} title="M">
-              Геометрия на карте
-            </Button>
-          </div>
-        </>
-      )}
-
-      {s.tool === 'drawZone' && (
-        <>
-          <hr/>
-          <div className="small" style={{opacity:0.8}}>
-            Режим рисования зоны: кликните 4 точки на изображении, чтобы замкнуть четырёхугольник.
-          </div>
-        </>
-      )}
+        const href = event.currentTarget.hash;
+        if (await confirmPendingChanges()) setConfirmedHash(href);
+      }}>Карточка камеры</a>}
+      {canUpdateCamera && <Button variant="ghost" disabled={tool === 'drawZone'} onClick={() => state.setViewMode('cameraMapSelector')}>Камера на карте</Button>}
     </div>
-  );
+    <section className="labeler-zone-list-panel">
+    <div className="row geometry-controls labeler-zone-heading"><h3>Парковочные зоны</h3><div className="row">
+      {zone && <Button type="button" variant="ghost" className="icon-button" aria-label={listCollapsed ? 'Развернуть список зон' : 'Свернуть список зон'} title={listCollapsed ? 'Развернуть список зон' : 'Свернуть список зон'} aria-expanded={!listCollapsed} onClick={() => setListCollapsed(value => !value)}><UiIcon name={listCollapsed ? 'chevron-down' : 'panel-left'} /></Button>}
+      <Button variant="ghost" className="icon-button" title="Обновить зоны" aria-label="Обновить зоны" disabled={loading || tool === 'drawZone'} onClick={async () => {
+      if (!await state.loadZones()) feedback.error(useStore.getState().error || 'Не удалось обновить список зон.');
+    }}><UiIcon name="refresh" /></Button></div></div>
+    {canCreate && <Button type="button" className="labeler-new-zone" disabled={loading || !image || tool === 'drawZone'} onClick={event => { setListCollapsed(false); state.addZone(); if (event.detail === 0) onFocusCanvas(); }}><UiIcon name="plus" /> Новая зона</Button>}
+    {(!listCollapsed || !zone) && <div className="list labeler-zones">
+      {!zones.length && <p className="small" role="status">{loading ? 'Загрузка зон…' : error || 'У камеры пока нет зон.'}</p>}
+      {zones.map((item, index) => {
+        const geometry = zoneGeometry(item);
+        return <Fragment key={item.id}>{index > 0 && <hr />}
+          <button type="button" className={`item${item.id === activeZoneId ? ' active' : ''}`}
+          disabled={loading || tool === 'drawZone'} aria-pressed={item.id === activeZoneId} onClick={() => { state.selectZone(item.id); state.setTool(Number(item.id) < 0 ? (canCreate ? 'editZone' : 'select') : (canUpdate ? 'editZone' : 'select')); }}>
+          <span className="labeler-zone-row-title">
+            <strong>{Number(item.id) < 0 ? 'Новая зона' : `Зона #${item.id}`}</strong>
+            <StatusPill tone={geometry.frame && geometry.map ? 'success' : 'warning'}>{geometry.frame && geometry.map ? 'Полная' : !geometry.frame ? 'Нет кадра' : 'Без карты'}</StatusPill>
+          </span>
+          <span className="small labeler-zone-row-meta"><span>{item.capacity} мест</span><span>{zoneHasEdits(item, savedZones) ? 'Черновик' : ''}</span></span>
+        </button></Fragment>;
+      })}
+    </div>}
+    </section>
+    <div className="labeler-tools">
+    <h3 className="labeler-tools-title">Инструменты разметки</h3>
+    <div className="row geometry-controls" role="group" aria-label="Инструмент разметки">
+      <Button variant="outline" title="Выбор зон и перемещение изображения" aria-label="Выбор зон" aria-pressed={tool === 'select'} disabled={loading} onClick={selectTool}>Выбор</Button>
+      <Button variant="outline" title="Перемещение вершин выбранного контура" aria-label="Изменить вершины" aria-pressed={tool === 'editZone'} disabled={!image || !canEditZone || loading || tool === 'drawZone'} onClick={event => {
+        editTool();
+        if (event.detail === 0) onFocusCanvas();
+      }}>Вершины</Button>
+      {image && <Button variant="ghost" onClick={onFocusCanvas}>Перейти к кадру</Button>}
+    </div>
+    {(canCreate || canUpdate) && <GeometryHistory enabled={active} />}
+    {!canCreate && !canUpdate && <p className="small" role="status">Только просмотр. Выбор зон и управление кадром доступны с клавиатуры.</p>}
+    {zone && <label><input type="checkbox" checked={hideOtherZones} onChange={event => useStore.setState({ hideOtherZones: event.target.checked })} /> Скрыть остальные зоны</label>}
+    <details><summary>Горячие клавиши</summary>
+      <p className="small">Команды ниже работают, когда фокус на кадре.</p>
+      <ul className="geometry-shortcuts"><li><kbd>PgUp/PgDn</kbd> Выбрать зону или вершину; <kbd>Home/End</kbd> — первую/последнюю</li>
+        <li><kbd>N</kbd> Создать зону; <kbd>E</kbd> — редактировать выбранную</li>
+        <li><kbd>↑↓←→</kbd> Перемещение курсора или вершины на 1 px; <kbd>Shift</kbd> — на 10 px</li>
+        <li><kbd>Enter</kbd> Поставить новую вершину; <kbd>Esc</kbd> — отменить рисование или выйти в выбор</li>
+        <li><kbd>+/−</kbd> Масштаб; в режиме выбора стрелки перемещают кадр</li>
+        <li><kbd>S</kbd> Сохранить; <kbd>M</kbd> — открыть карту</li></ul>
+      <p className="small">В рабочей области: <kbd>Ctrl/Cmd+Z</kbd> — отменить, <kbd>Ctrl/Cmd+Shift+Z</kbd> — повторить.</p>
+    </details>
+    {tool === 'drawZone' && <p className="small" role="status">{zoneDraft?.length === 4 && !isZoneQuad(zoneDraft)
+      ? 'Контур должен быть выпуклым. Исправьте координаты или отмените последнюю вершину.'
+      : `Укажите четыре угла контура (${zoneDraft?.length ?? 0}/4).`}</p>}
+    {tool === 'editZone' && zone && !isZoneQuad(zone.image_quad) && <p className="small" role="status">Контур должен состоять из четырёх разных вершин выпуклого четырёхугольника.</p>}
+    {image && ((tool === 'drawZone' && canDraw) || (tool === 'editZone' && canEditZone && zone)) && <VertexFields
+      points={tool === 'drawZone' ? zoneDraft ?? [] : zone!.image_quad}
+      bounds={frameVertexBounds(image.naturalWidth, image.naturalHeight)} allowAdd={tool === 'drawZone'}
+      selectedIndex={activeVertexIndex} onSelect={state.selectVertex} onChange={state.setFrameVertex} disabled={loading} />}
+    </div>
+    {zone && <section className="labeler-zone-detail">
+      <div className="row labeler-zone-heading"><h3>{Number(zone.id) < 0 ? 'Новая зона' : `Зона #${zone.id}`}</h3><Button type="button" variant="ghost" className="icon-button" title="Закрыть настройки зоны" aria-label="Закрыть настройки зоны" disabled={loading || tool === 'drawZone'} onClick={() => { state.selectZone(undefined); state.setTool('select'); useStore.setState({ hideOtherZones: false }); setListCollapsed(false); }}><UiIcon name="x" /></Button></div>
+      <StatusPill tone={zoneHasEdits(zone, savedZones) ? 'warning' : 'neutral'}>{zoneHasEdits(zone, savedZones) ? 'Изменения не сохранены' : 'Сохранено'}</StatusPill>
+      <ZoneProperties key={zone.id} zone={zone} disabled={!canEditZone || loading} />
+      {canEditZone && <div className="labeler-action-stack">
+        {tool === 'editZone' && <Button variant="ghost" disabled={loading} onClick={() => state.addZone(zone.id)}>Нарисовать контур заново</Button>}
+        <Button variant="outline" disabled={loading || tool === 'drawZone'} onClick={() => state.setViewMode('zoneMapSelector')}>Геометрия на карте</Button>
+        <Button aria-disabled={loading || tool === 'drawZone'} onClick={() => void saveActiveFrameZone()}>Сохранить зону</Button>
+      </div>}
+      {(Number(zone.id) < 0 ? canCreate : canDelete) && <Button disabled={loading || tool === 'drawZone'} variant="danger" onClick={remove}>Удалить зону</Button>}
+    </section>}
+  </aside>;
+}
+
+function ZoneProperties({ zone, disabled }: { zone: ParkingZone; disabled: boolean }) {
+  const update = useStore(state => state.updateZone);
+  const flags = [['is_active', 'Активна'], ['is_private', 'Частная'], ['is_accessible', 'Для людей с инвалидностью']] as const;
+  return <fieldset className="labeler-zone-fields" disabled={disabled}>
+    <legend>Свойства зоны</legend>
+    <Field label="Тип зоны" htmlFor="labeler-zone-type"><Select id="labeler-zone-type" value={zone.zone_type}
+      onChange={event => update(zone.id, { zone_type: event.target.value as ParkingZone['zone_type'] })}>
+      <option value="standard">Стандартная</option><option value="parallel">Параллельная</option>
+      {zone.zone_type === 'disabled' && <option value="disabled">Для людей с инвалидностью</option>}
+    </Select></Field>
+    <Field label="Вместимость" htmlFor="labeler-zone-capacity"><Input id="labeler-zone-capacity" type="number" min={1}
+      value={Number.isFinite(zone.capacity) ? zone.capacity : ''} onChange={event => update(zone.id, { capacity: event.target.valueAsNumber })} /></Field>
+    <Field label="Цена" htmlFor="labeler-zone-price"><Input id="labeler-zone-price" type="number" min={0}
+      value={Number.isFinite(zone.pay) ? zone.pay : ''} onChange={event => update(zone.id, { pay: event.target.valueAsNumber })} /></Field>
+    <Field label="Расположение" htmlFor="labeler-zone-location"><Select id="labeler-zone-location" value={zone.location_type ?? ''}
+      onChange={event => update(zone.id, { location_type: parseZoneLocationType(event.target.value) })}>
+      <option value="">Не задано</option>
+      {ZONE_LOCATION_TYPES.map(type => <option key={type} value={type}>{ZONE_LOCATION_TYPE_LABELS[type].split(' - ')[1]}</option>)}
+    </Select></Field>
+    {flags.map(([key, label]) => <label key={key}><input type="checkbox" checked={key === 'is_active' ? zone[key] !== false : zone[key] === true}
+      onChange={event => update(zone.id, { [key]: event.target.checked })} /> {label}</label>)}
+  </fieldset>;
 }

@@ -1,0 +1,90 @@
+@font-face {
+  font-family: Inter;
+  src: url('./InterVariable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f3f6f4;
+  --panel: #fff;
+  --panel-soft: #f5f8f6;
+  --surface-active: #e6f3eb;
+  --accent: #126342;
+  --accent-strong: #0e4e34;
+  --on-accent: #fff;
+  --link: #126342;
+  --text: #14281e;
+  --muted: #52675c;
+  --border: #dce5df;
+  --control-border: #778b7e;
+  --focus: #1b6ed0;
+  --danger: #922d2c;
+  --danger-bg: #f9e6e3;
+  --danger-border: #e0b5ad;
+  --warning: #7e4b14;
+  --warning-bg: #f8ebd6;
+  --warning-border: #dfc48e;
+  --ok: #18563b;
+  --ok-bg: #dff1e6;
+  --ok-border: #adcfb9;
+  --info: #2a507c;
+  --info-bg: #e5edf9;
+  --violet: #6b298d;
+  --violet-bg: #f1e7f8;
+  --shadow: 0 8px 26px rgb(20 40 30 / 9%);
+  --sidebar-bg: #112e23;
+  --sidebar-active: #234638;
+  --sidebar-border: #335248;
+  --sidebar-text: #f3faf5;
+  --sidebar-muted: #b6ccbf;
+  --sidebar-focus: #a3e6bd;
+  --media-bg: #101a15;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-panel: 14px;
+  --header-height: 58px;
+  --sidebar-width: 192px;
+  --sidebar-compact-width: 68px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101714;
+  --panel: #18231d;
+  --panel-soft: #202e26;
+  --surface-active: #273e31;
+  --accent: #1a744f;
+  --accent-strong: #196b49;
+  --link: #81d7a7;
+  --text: #edf5ef;
+  --muted: #aec1b4;
+  --border: #32463b;
+  --control-border: #789082;
+  --focus: #92bfff;
+  --danger: #ffb9b0;
+  --danger-bg: #472d2b;
+  --danger-border: #89514a;
+  --warning: #f4d098;
+  --warning-bg: #3b3020;
+  --warning-border: #7d643c;
+  --ok: #a3e6bd;
+  --ok-bg: #203c2e;
+  --ok-border: #46775c;
+  --info: #bcd8ff;
+  --info-bg: #283a50;
+  --violet: #e0b8ff;
+  --violet-bg: #392945;
+  --shadow: 0 8px 26px rgb(0 0 0 / 23%);
+  --sidebar-bg: #0c2119;
+  --sidebar-active: #203d30;
+  --sidebar-border: #2c483b;
+  --media-bg: #0e1712;
+}

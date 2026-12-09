@@ -79,7 +79,8 @@ export type PartnerRole =
   | 'partner_admin'
   | 'partner_manager'
   | 'partner_analyst'
-  | 'partner_viewer';
+  | 'partner_viewer'
+  | 'partner_parking_viewer';
 
 export type AccessScope =
   | 'none'

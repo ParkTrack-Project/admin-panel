@@ -1,0 +1,112 @@
+.admin-content-cameras .camera-map-grid {
+  display: block;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+.camera-map-grid > .camera-admin-sidebar {
+  container: camera-workspace / inline-size;
+  display: block;
+  min-width: 0;
+  max-width: 1440px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.camera-directory[hidden] { display: none; }
+.camera-mode-controls, .camera-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.camera-mode-controls { gap: var(--space-4); }
+.camera-filter-bar { align-items: center; }
+.camera-table-options { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-inline-start: auto; }
+.camera-table-options > .select { max-width: 100%; }
+.camera-registry-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+}
+.camera-registry-layout[data-mode='map'] {
+  grid-template-columns: minmax(0, 1.7fr) minmax(310px, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.camera-registry-panel, .camera-detail-panel { min-width: 0; }
+.camera-detail-panel { gap: var(--space-5); scroll-margin-top: var(--space-3); overflow-wrap: anywhere; }
+.camera-detail-heading { align-items: center; }
+.camera-back-to-registry { align-self: flex-start; padding-inline-start: 0; border-color: transparent; color: var(--link); min-height: 28px; }
+.camera-detail-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-4); }
+.camera-detail-metrics .metric-card { display: grid; align-content: start; gap: var(--space-2); }
+.camera-detail-metrics .metric-value { margin: 0; font-size: 30px; line-height: 1.2; }
+.camera-state-value { font-size: 24px; font-weight: 650; line-height: 1.4; }
+.camera-overview { display: grid; gap: var(--space-4); min-width: 0; }
+.camera-overview-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); align-items: start; gap: var(--space-4); min-width: 0; }
+.camera-overview-grid .camera-preview:not(:fullscreen) { margin: 0; padding: var(--space-5); background: var(--panel); border-radius: var(--radius-panel); }
+.camera-preview-caption { margin-top: var(--space-2); }
+.camera-preview:fullscreen .camera-preview-caption { color: #edf5ef; }
+.camera-location-preview { position: relative; min-height: 220px; height: min(32vh, 320px); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--panel-soft); }
+.camera-location-map { width: 100%; height: 100%; }
+.camera-location-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--space-4); gap: var(--space-2); color: var(--muted); text-align: center; }
+.camera-location-empty .ui-icon { color: var(--link); width: 16px; height: 16px; }
+.camera-location-panel .registry-properties { margin-top: var(--space-3); }
+.camera-metadata-panel .registry-properties { max-width: 780px; }
+.camera-settings-grid .col { min-width: 0; }
+.camera-settings-grid :is(input, select, textarea) { width: 100%; min-width: 0; }
+@media (max-width: 760px) {
+  .camera-registry-panel .registry-table-scroll { max-height: min(48dvh, 430px); }
+}
+.camera-registry-table { min-width: 640px; }
+.camera-registry-table :is(th, td):first-child:has(input) { width: 46px; }
+.camera-row-select {
+  border: 0;
+  padding: 0;
+  min-height: 24px;
+  text-align: left;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.camera-row-select:hover { text-decoration: underline; text-underline-offset: 3px; }
+.camera-coordinate-hint { display: block; color: var(--muted); font-weight: 400; }
+.camera-coordinate-filter { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-2); font-size: 13px; }
+.camera-registry-table tbody tr[data-hover='true'] { background: var(--panel-soft); }
+.camera-map-workspace { position: relative; display: grid; grid-area: auto; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 360px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }
+.camera-map-workspace[hidden] { display: none; }
+.camera-map-fullscreen { justify-self: end; margin: 8px 12px; }
+.camera-map-workspace:fullscreen { width: 100%; height: 100%; }
+.camera-map-workspace .yandex-map-host { height: 100%; min-height: 0; background: var(--panel-soft); }
+.camera-map-list-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); }
+.camera-map-list-heading h2 { margin: 0; font-size: 17px; }
+.camera-map-list { display: grid; gap: var(--space-1); padding: var(--space-2); }
+.camera-map-select-all { display: flex; align-items: center; min-height: 32px; gap: var(--space-2); color: var(--muted); font-size: 13px; padding: 0 var(--space-2); }
+.camera-map-list-item { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2); border-radius: var(--radius-control); }
+.camera-map-list-item[data-selected='true'], .camera-map-list-item[data-hover='true'] { background: var(--surface-active); }
+.camera-map-list-item .status-pill { flex-shrink: 0; }
+.camera-map-list-select { display: grid; gap: var(--space-1); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.camera-map-open { padding: var(--space-2) var(--space-3) var(--space-3); }
+.camera-map-open .button { width: 100%; }
+.camera-linked-zones a { color: var(--link); }
+.camera-linked-zones li { margin-block: var(--space-2); }
+@container camera-workspace (max-width: 800px) {
+  .camera-registry-layout[data-mode='map'], .camera-overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .camera-map-workspace { height: min(52dvh, 460px); }
+  .camera-map-workspace:fullscreen { height: 100%; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .camera-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .camera-detail-metrics .metric-card { padding: var(--space-3); }
+  .camera-state-value { font-size: 19px; }
+  .camera-table-options { margin-inline-start: 0; }
+  .camera-overview-grid .camera-preview:not(:fullscreen) { padding: var(--space-3); }
+}

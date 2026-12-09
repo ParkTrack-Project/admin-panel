@@ -1,30 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
-import { api } from '@/api/client';
-import { Button, Field, Input, Select } from '@/components/UiKit';
-import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
-import { useStore } from '@/store/useStore';
-import { navigate } from '@/router/routes';
-import {
-  formatZoneLocationType,
-  parseZoneLocationType,
-  ZONE_LOCATION_TYPES,
-  ZONE_LOCATION_TYPE_LABELS,
-  type ParkingZone,
-  type ZoneLocationType
-} from '@/types';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { camerasApi, type Camera } from '@/api/cameras';
+import { ApiRequestError } from '@/api/http';
+import { zonesApi } from '@/api/zones';
+import { Button, DataState, Field, Input, Select, StatusPill } from '@/components/UiKit';
+import { routeHref, routeQuery } from '@/router/routes';
+import { analyticsReturnHref } from '@/router/analyticsViewState';
+import { canAccessRoute } from '@/router/appNavigation';
+import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
+import { formatZoneLocationType, parseZoneLocationType, ZONE_LOCATION_TYPES, ZONE_LOCATION_TYPE_LABELS, type ParkingZone } from '@/types';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { useSessionStore } from '@/auth/sessionStore';
-
-type ZoneFilters = {
-  cameraId: string;
-  status: 'all' | 'active' | 'inactive';
-  zoneType: 'all' | ParkingZone['zone_type'];
-  locationType: 'all' | 'none' | NonNullable<ZoneLocationType>;
-  payMode: 'all' | 'paid' | 'free';
-  accessibility: 'all' | 'accessible' | 'regular';
-  privacy: 'all' | 'private' | 'public';
-  maxPay: string;
-};
+import { useShellPageInfo } from '@/layout/shellPageInfo';
+import ZonesRegistry from './ZonesRegistry';
+import ZoneCreatePage from './ZoneCreatePage';
+import ZoneGeometryPreviews from './ZoneGeometryPreviews';
+import '@/styles/zones.css';
 
 type ZoneEditorState = {
   zoneType: ParkingZone['zone_type'];
@@ -36,31 +26,14 @@ type ZoneEditorState = {
   isAccessible: boolean;
 };
 
-type ZoneSaveState = {
-  loading: boolean;
-  error?: string;
-};
-
 function formatDate(dateStr?: string) {
-  if (!dateStr) return '—';
-  try {
-    return new Date(dateStr).toLocaleString('ru-RU');
-  } catch {
-    return dateStr;
-  }
+  const value = Date.parse(dateStr ?? '');
+  return Number.isFinite(value) ? <time dateTime={dateStr}>{new Date(value).toLocaleString('ru-RU')}</time> : '—';
 }
 
-function polygonSummary(zone: ParkingZone) {
-  const imagePolygon = zone.image_polygon ?? zone.image_quad;
-  const geoPoints = zone.geometry?.coordinates?.[0]?.length
-    ? Math.max(0, zone.geometry.coordinates[0].length - 1)
-    : zone.points.length;
-
-  return {
-    imageVertices: imagePolygon?.length ?? 0,
-    geoVertices: geoPoints
-  };
-}
+const zoneTypes: Record<ParkingZone['zone_type'], string> = {
+  standard: 'Стандартная', parallel: 'Параллельная', disabled: 'Для людей с инвалидностью'
+};
 
 function zoneToEditor(zone: ParkingZone): ZoneEditorState {
   return {
@@ -86,740 +59,325 @@ function normalizeEditor(editor: ZoneEditorState) {
   };
 }
 
-function matchesClientFilters(zone: ParkingZone, filters: ZoneFilters) {
-  if (filters.zoneType !== 'all' && zone.zone_type !== filters.zoneType) {
-    return false;
-  }
-
-  if (filters.locationType === 'none' && zone.location_type) {
-    return false;
-  }
-  if (filters.locationType !== 'all' && filters.locationType !== 'none' && zone.location_type !== filters.locationType) {
-    return false;
-  }
-
-  if (filters.payMode === 'paid' && zone.pay <= 0) {
-    return false;
-  }
-  if (filters.payMode === 'free' && zone.pay > 0) {
-    return false;
-  }
-
-  if (filters.accessibility === 'accessible' && zone.is_accessible !== true) {
-    return false;
-  }
-  if (filters.accessibility === 'regular' && zone.is_accessible === true) {
-    return false;
-  }
-
-  if (filters.privacy === 'private' && zone.is_private !== true) {
-    return false;
-  }
-  if (filters.privacy === 'public' && zone.is_private === true) {
-    return false;
-  }
-
-  return true;
+export default function ZonesAdminPage() {
+  const query = routeQuery();
+  if (query.has('create')) return <ZoneCreatePage />;
+  const zoneId = query.get('zoneId');
+  const from = query.get('from');
+  const registryHref = from?.startsWith('#/zones?') && !routeQuery(from).has('zoneId') && !routeQuery(from).has('create')
+    ? from : routeHref('zones');
+  return zoneId ? <ZoneDetails zoneId={zoneId} registryHref={registryHref} /> : <ZonesRegistry query={query} />;
 }
 
-export default function ZonesAdminPage() {
-  const store = useStore();
-  const activeZoneId = useStore(state => state.activeZoneId);
-  const selectZone = useStore(state => state.selectZone);
+function ZoneDetails({ zoneId, registryHref }: { zoneId: string; registryHref: string }) {
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
-  const [zones, setZones] = useState<ParkingZone[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [selectedZoneId, setSelectedZoneId] = useState<string | undefined>();
-  const [editor, setEditor] = useState<ZoneEditorState | null>(null);
-  const [saveState, setSaveState] = useState<ZoneSaveState>({ loading: false });
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [selectedZoneIds, setSelectedZoneIds] = useState<Set<string>>(() => new Set());
-  const [filters, setFilters] = useState<ZoneFilters>({
-    cameraId: '',
-    status: 'all',
-    zoneType: 'all',
-    locationType: 'all',
-    payMode: 'all',
-    accessibility: 'all',
-    privacy: 'all',
-    maxPay: ''
-  });
+  const canEdit = useSessionStore(state => state.hasPermission('zones.update'));
+  const canDelete = useSessionStore(state => state.hasPermission('zones.delete'));
+  const canViewCameras = useSessionStore(state => canAccessRoute('cameras', state));
+  const canViewAnalytics = useSessionStore(state => canAccessRoute('analytics', state));
+  const [selectedZone, setSelectedZone] = useState<ParkingZone>();
+  const [camera, setCamera] = useState<Camera>();
+  const [editor, setEditor] = useState<ZoneEditorState>();
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [loadError, setLoadError] = useState<{ message: string; retryable: boolean }>();
+  const [retry, setRetry] = useState(0);
+  const saving = useRef(false);
+  const cameraId = selectedZone?.camera_id;
+  useShellPageInfo({ detail: `Зона #${zoneId}` });
 
-  const visibleZones = useMemo(
-    () => zones.filter(zone => matchesClientFilters(zone, filters)),
-    [zones, filters]
-  );
-  const visibleZoneIds = useMemo(
-    () => visibleZones.map(zone => String(zone.id)),
-    [visibleZones]
-  );
-
-  const selectedZone = useMemo(
-    () => visibleZones.find(zone => String(zone.id) === selectedZoneId),
-    [visibleZones, selectedZoneId]
-  );
-
-  const activeCount = useMemo(
-    () => visibleZones.filter(zone => zone.is_active !== false).length,
-    [visibleZones]
-  );
-
-  const hasEditorChanges = useMemo(() => {
-    if (!selectedZone || !editor) return false;
-    return JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(zoneToEditor(selectedZone)));
-  }, [selectedZone, editor]);
-
-  async function load() {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    setError(undefined);
-    try {
-      const nextZones = await api.listZones({
-        camera_id: filters.cameraId ? Number(filters.cameraId) : undefined,
-        partner_id: currentPartnerId,
-        is_active: filters.status === 'all' ? undefined : filters.status === 'active',
-        max_pay: filters.maxPay ? Number(filters.maxPay) : undefined
-      });
-      setZones(nextZones);
-      setSelectedZoneId(current =>
-        current && nextZones.some(zone => String(zone.id) === current)
-          ? current
-          : store.activeZoneId && nextZones.some(zone => String(zone.id) === String(store.activeZoneId))
-            ? String(store.activeZoneId)
-            : nextZones[0]
-              ? String(nextZones[0].id)
-              : undefined
-      );
-    } catch (err: any) {
-      setError(String(err?.message || err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, [currentPartnerId]);
-
-  useEffect(() => {
-    if (!selectedZone) {
-      setEditor(null);
-      setSaveState({ loading: false });
-      return;
-    }
-    setEditor(zoneToEditor(selectedZone));
-    setSaveState({ loading: false });
-  }, [selectedZone?.id]);
-
-  useEffect(() => {
-    setSelectedZoneId(current =>
-      current && visibleZones.some(zone => String(zone.id) === current)
-        ? current
-        : visibleZones[0]
-          ? String(visibleZones[0].id)
-          : undefined
-    );
-  }, [visibleZones]);
-
-  useEffect(() => {
-    setSelectedZoneIds(prev => {
-      const visible = new Set(visibleZoneIds);
-      const next = new Set([...prev].filter(id => visible.has(id)));
-      return next.size === prev.size ? prev : next;
+    setLoadError(undefined);
+    zonesApi.get(zoneId, controller.signal).then(zone => {
+      if (controller.signal.aborted) return;
+      if (currentPartnerId !== undefined && zone.partner_id !== currentPartnerId) {
+        setLoadError({ message: 'Зона недоступна в выбранной организации.', retryable: false });
+        return;
+      }
+      setSelectedZone(zone);
+      setEditor(zoneToEditor(zone));
+    }).catch(err => {
+      if (controller.signal.aborted) return;
+      const status = err instanceof ApiRequestError ? err.status : undefined;
+      if (status === 403) setLoadError({ message: 'Недостаточно прав для просмотра зоны.', retryable: false });
+      else if (status === 404) setLoadError({ message: 'Зона не найдена.', retryable: false });
+      else setLoadError({ message: 'Не удалось загрузить зону.', retryable: true });
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
     });
-  }, [visibleZoneIds]);
+    return () => controller.abort();
+  }, [zoneId, currentPartnerId, retry]);
 
   useEffect(() => {
-    if (selectedZoneId && String(activeZoneId) !== selectedZoneId) {
-      selectZone(selectedZoneId);
-    }
-  }, [activeZoneId, selectedZoneId, selectZone]);
+    if (!cameraId || !canViewCameras) return;
+    const controller = new AbortController();
+    camerasApi.get(cameraId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setCamera(result);
+    }).catch(() => {
+      // The camera ID still identifies the linked object if its name is unavailable.
+    });
+    return () => controller.abort();
+  }, [cameraId, canViewCameras]);
 
-  async function prepareZoneWorkspace(zone: ParkingZone) {
-    store.setLabelerReturnRoute('zones');
-    store.setCamera(String(zone.camera_id));
-    store.selectZone(zone.id);
-    await Promise.all([
-      store.loadCameraMeta(zone.camera_id),
-      store.loadZones()
-    ]);
-  }
+  const hasEditorChanges = Boolean(selectedZone && editor &&
+    JSON.stringify(normalizeEditor(editor)) !== JSON.stringify(normalizeEditor(zoneToEditor(selectedZone))));
+  usePendingChanges(hasEditorChanges);
 
-  async function openZoneImageGeometry(zone: ParkingZone) {
-    setError(undefined);
-    try {
-      await prepareZoneWorkspace(zone);
-      store.setTool('editZone');
-      store.setViewMode('labeler');
-      navigate('labeler');
-    } catch (err: any) {
-      setError(`Не удалось открыть геометрию зоны: ${String(err?.message || err)}`);
-    }
-  }
-
-  async function openZoneMapGeometry(zone: ParkingZone) {
-    setError(undefined);
-    try {
-      await prepareZoneWorkspace(zone);
-      store.setTool('select');
-      navigate('labeler');
-      window.setTimeout(() => {
-        store.setViewMode('zoneMapSelector');
-      }, 0);
-    } catch (err: any) {
-      setError(`Не удалось открыть карту зоны: ${String(err?.message || err)}`);
-    }
+  async function followLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const href = event.currentTarget.hash;
+    if (!saving.current && await confirmPendingChanges()) setConfirmedHash(href);
   }
 
   async function onSaveZone() {
-    if (!selectedZone || !editor) return;
-
-    const capacity = parseInt(editor.capacity, 10);
-    const pay = parseInt(editor.pay, 10);
-
-    if (!Number.isFinite(capacity) || capacity < 1) {
-      setSaveState({ loading: false, error: 'Вместимость зоны должна быть не меньше 1.' });
+    if (!selectedZone || !editor || saving.current || !canEdit) return;
+    const previous = normalizeEditor(zoneToEditor(selectedZone));
+    const draft = normalizeEditor(editor);
+    const capacity = Number(editor.capacity);
+    const pay = Number(editor.pay);
+    if (draft.capacity !== previous.capacity && (!draft.capacity || !Number.isSafeInteger(capacity) || capacity < 1)) {
+      setError('Вместимость зоны должна быть целым числом не меньше 1.');
       return;
     }
-
-    if (!Number.isFinite(pay) || pay < 0) {
-      setSaveState({ loading: false, error: 'Цена зоны должна быть неотрицательной.' });
+    if (draft.pay !== previous.pay && (!draft.pay || !Number.isSafeInteger(pay) || pay < 0)) {
+      setError('Цена зоны должна быть целым неотрицательным числом.');
       return;
     }
-
-    setSaveState({ loading: true });
+    saving.current = true;
+    setBusy(true);
+    setError(undefined);
     try {
-      const updated = await api.updateZone(selectedZone.id, {
-        ...selectedZone,
-        zone_type: editor.zoneType,
-        capacity,
-        pay,
-        partner_id: selectedZone.partner_id ?? null,
-        location_type: parseZoneLocationType(editor.locationType),
-        is_active: editor.isActive,
-        is_private: editor.isPrivate,
-        is_accessible: editor.isAccessible
+      const updated = await zonesApi.update(selectedZone.id, {
+        zone_type: draft.zoneType !== previous.zoneType ? draft.zoneType : undefined,
+        capacity: draft.capacity !== previous.capacity ? capacity : undefined,
+        pay: draft.pay !== previous.pay ? pay : undefined,
+        location_type: draft.locationType !== previous.locationType ? parseZoneLocationType(draft.locationType) : undefined,
+        is_active: draft.isActive !== previous.isActive ? draft.isActive : undefined,
+        is_private: draft.isPrivate !== previous.isPrivate ? draft.isPrivate : undefined,
+        is_accessible: draft.isAccessible !== previous.isAccessible ? draft.isAccessible : undefined
       });
-
-      setZones(prev => prev.map(zone => String(zone.id) === String(updated.id) ? updated : zone));
+      setSelectedZone(updated);
       setEditor(zoneToEditor(updated));
-      setSaveState({ loading: false });
       notifySuccess('Настройки зоны сохранены.');
-    } catch (err: any) {
-      setSaveState({ loading: false, error: `Ошибка сохранения зоны: ${String(err?.message || err)}` });
+    } catch (err) {
+      setError(String(err instanceof Error ? err.message : err));
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   }
 
   async function onDeleteZone() {
-    if (!selectedZone) return;
-    const shouldDelete = await confirmAction({
+    if (!selectedZone || saving.current || !canDelete) return;
+    if (!await confirmAction({
       title: 'Удалить зону?',
       message: `Зона #${selectedZone.id} будет удалена. Это действие нельзя отменить.`,
       confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
       tone: 'danger'
-    });
-    if (!shouldDelete) {
-      return;
-    }
-
-    setDeleteLoading(true);
-    setError(undefined);
+    })) return;
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
     try {
-      await api.deleteZone(selectedZone.id);
-      const removedId = String(selectedZone.id);
-      const nextZones = zones.filter(zone => String(zone.id) !== removedId);
-      setZones(nextZones);
-      setSelectedZoneId(nextZones[0] ? String(nextZones[0].id) : undefined);
-      setSaveState({ loading: false });
-      notifySuccess(`Зона #${removedId} удалена.`);
-    } catch (err: any) {
-      setError(`Ошибка удаления зоны: ${String(err?.message || err)}`);
+      await zonesApi.delete(selectedZone.id);
+      notifySuccess(`Зона #${selectedZone.id} удалена.`);
+      setConfirmedHash(registryHref);
+    } catch (err) {
+      setError(String(err instanceof Error ? err.message : err));
     } finally {
-      setDeleteLoading(false);
+      saving.current = false;
+      setBusy(false);
     }
   }
 
-  function toggleSelectedZone(zoneId: string, checked: boolean) {
-    setSelectedZoneIds(prev => {
-      const next = new Set(prev);
-      if (checked) {
-        next.add(zoneId);
-      } else {
-        next.delete(zoneId);
-      }
-      return next;
-    });
-  }
-
-  async function onBulkSetZonesActive(isActive: boolean) {
-    if (!selectedZoneIds.size) return;
-
-    setError(undefined);
-    setSaveState({ loading: true });
-    try {
-      const selected = zones.filter(zone => selectedZoneIds.has(String(zone.id)));
-      const updatedZones = await Promise.all(
-        selected.map(zone => api.updateZone(zone.id, { ...zone, is_active: isActive }))
-      );
-
-      setZones(prev =>
-        prev.map(zone => updatedZones.find(updated => String(updated.id) === String(zone.id)) ?? zone)
-      );
-      setSelectedZoneIds(new Set());
-      notifySuccess(`Зоны ${isActive ? 'активированы' : 'деактивированы'}.`);
-    } catch (err: any) {
-      setError(`Ошибка массового обновления зон: ${String(err?.message || err)}`);
-    } finally {
-      setSaveState({ loading: false });
-    }
-  }
-
-  async function onBulkDeleteZones() {
-    if (!selectedZoneIds.size) return;
-
-    const shouldDelete = await confirmAction({
-      title: 'Удалить выбранные зоны?',
-      message: `Будет удалено зон: ${selectedZoneIds.size}. Это действие нельзя отменить.`,
-      confirmLabel: 'Удалить',
-      cancelLabel: 'Отмена',
-      tone: 'danger'
-    });
-    if (!shouldDelete) return;
-
-    setDeleteLoading(true);
-    setError(undefined);
-    try {
-      const ids = new Set(selectedZoneIds);
-      await Promise.all([...ids].map(zoneId => api.deleteZone(zoneId)));
-      setZones(prev => prev.filter(zone => !ids.has(String(zone.id))));
-      setSelectedZoneIds(new Set());
-      notifySuccess('Выбранные зоны удалены.');
-    } catch (err: any) {
-      setError(`Ошибка массового удаления зон: ${String(err?.message || err)}`);
-    } finally {
-      setDeleteLoading(false);
-    }
-  }
-
+  const cameraName = camera?.title?.trim() || (cameraId ? `Камера #${cameraId}` : '—');
+  const linkToEditor = (mode: 'frame' | 'map', label: string) => canEdit && <a href={routeHref('labeler', {
+    zoneId, geometry: mode, ...(registryHref !== routeHref('zones') && { from: registryHref })
+  })} onClick={followLink}>{label}</a>;
   return (
     <section className="page-stack">
-      <div className="page-heading">
-        <div>
-          <h1>Зоны</h1>
-          <p>
-            Парковочные зоны, фильтры мониторинга и геометрия разметки
-            {currentPartnerId !== undefined ? ` · партнёр #${currentPartnerId}` : ''}
-          </p>
-        </div>
-        <Button onClick={load} disabled={loading}>{loading ? 'Загрузка...' : 'Обновить'}</Button>
-      </div>
-
-      <div className="metric-grid">
-        <div className="metric-card">
-          <div className="metric-label">Всего зон</div>
-          <div className="metric-value">{visibleZones.length}</div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">Активных</div>
-          <div className="metric-value">{activeCount}</div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">С камерами</div>
-          <div className="metric-value">{visibleZones.filter(zone => zone.camera_id > 0).length}</div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">Платных</div>
-          <div className="metric-value">{visibleZones.filter(zone => zone.pay > 0).length}</div>
-        </div>
-      </div>
-
-      <form
-        className="filter-bar"
-        onSubmit={(event) => {
-          event.preventDefault();
-          load();
-        }}
-      >
-        <Field label="Camera ID">
-          <Input
-            value={filters.cameraId}
-            onChange={e => setFilters(prev => ({ ...prev, cameraId: e.target.value }))}
-            placeholder="Все камеры"
-          />
-        </Field>
-        <Field label="Статус">
-          <Select
-            value={filters.status}
-            onChange={e => setFilters(prev => ({ ...prev, status: e.target.value as ZoneFilters['status'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="active">Активные</option>
-            <option value="inactive">Неактивные</option>
-          </Select>
-        </Field>
-        <Field label="Тип зоны">
-          <Select
-            value={filters.zoneType}
-            onChange={e => setFilters(prev => ({ ...prev, zoneType: e.target.value as ZoneFilters['zoneType'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="standard">standard</option>
-            <option value="parallel">parallel</option>
-            <option value="disabled">disabled</option>
-          </Select>
-        </Field>
-        <Field label="Тип расположения">
-          <Select
-            value={filters.locationType}
-            onChange={e => setFilters(prev => ({ ...prev, locationType: e.target.value as ZoneFilters['locationType'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="none">Не задан</option>
-            {ZONE_LOCATION_TYPES.map(locationType => (
-              <option key={locationType} value={locationType}>{ZONE_LOCATION_TYPE_LABELS[locationType]}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Платность">
-          <Select
-            value={filters.payMode}
-            onChange={e => setFilters(prev => ({ ...prev, payMode: e.target.value as ZoneFilters['payMode'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="paid">Платные</option>
-            <option value="free">Бесплатные</option>
-          </Select>
-        </Field>
-        <Field label="Доступность">
-          <Select
-            value={filters.accessibility}
-            onChange={e => setFilters(prev => ({ ...prev, accessibility: e.target.value as ZoneFilters['accessibility'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="accessible">Для инвалидов</option>
-            <option value="regular">Обычные</option>
-          </Select>
-        </Field>
-        <Field label="Тип доступа">
-          <Select
-            value={filters.privacy}
-            onChange={e => setFilters(prev => ({ ...prev, privacy: e.target.value as ZoneFilters['privacy'] }))}
-          >
-            <option value="all">Все</option>
-            <option value="public">Публичные</option>
-            <option value="private">Частные</option>
-          </Select>
-        </Field>
-        <Field label="Макс. цена">
-          <Input
-            type="number"
-            min={0}
-            value={filters.maxPay}
-            onChange={e => setFilters(prev => ({ ...prev, maxPay: e.target.value }))}
-            placeholder="Без ограничения"
-          />
-        </Field>
-        <Button type="submit" variant="ghost" disabled={loading}>Применить</Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => setFilters({
-            cameraId: '',
-            status: 'all',
-            zoneType: 'all',
-            locationType: 'all',
-            payMode: 'all',
-            accessibility: 'all',
-            privacy: 'all',
-            maxPay: ''
-          })}
-        >
-          Сбросить
-        </Button>
-      </form>
-
-      {error && <div className="notice error">{error}</div>}
-
-      <BulkActionBar
-        selectedCount={selectedZoneIds.size}
-        totalCount={visibleZones.length}
-        busy={saveState.loading || deleteLoading}
-        onActivate={() => onBulkSetZonesActive(true)}
-        onDeactivate={() => onBulkSetZonesActive(false)}
-        onDelete={onBulkDeleteZones}
-      />
-
-      <div className="zones-admin-grid">
-        <div className="section-panel">
-          <div className="table-scroll">
-            <div className="table-header zones-admin">
-              <span className="bulk-check-cell">
-                <BulkSelectionCheckbox
-                  selectedCount={selectedZoneIds.size}
-                  totalCount={visibleZoneIds.length}
-                  busy={saveState.loading || deleteLoading}
-                  label="Выбрать все отфильтрованные зоны"
-                  onToggleAll={checked => setSelectedZoneIds(checked ? new Set(visibleZoneIds) : new Set())}
-                />
-              </span>
-              <span>ID</span>
-              <span>Камера</span>
-              <span>Тип</span>
-              <span>Места</span>
-              <span>Свободно</span>
-              <span>Цена</span>
-              <span>Статус</span>
-              <span>Локация</span>
+      <div><a href={registryHref} onClick={followLink}>← К списку зон</a></div>
+      {loading && <DataState tone="loading">Загрузка зоны…</DataState>}
+      {loadError && <DataState tone={loadError.retryable ? 'error' : 'empty'}>{loadError.message}{' '}
+        {loadError.retryable && <Button variant="ghost" onClick={() => setRetry(value => value + 1)}>Повторить</Button>}
+      </DataState>}
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {selectedZone && <div className="section-panel zone-detail-panel">
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <h1 style={{ margin: 0 }}>Зона #{selectedZone.id}</h1>
+                <div className="zone-geometry-actions">
+                  {canViewCameras && cameraId ? <a href={routeHref('cameras', { cameraId: String(cameraId) })} onClick={followLink}>{cameraName}</a> : <span>{cameraName}</span>}
+                  {canViewAnalytics && <a href={analyticsReturnHref(routeQuery().get('fromAnalytics')) ?? routeHref('analytics', { view: 'zone', zoneId })} onClick={followLink}>Аналитика зоны</a>}
+                </div>
+              </div>
+              <StatusPill tone={selectedZone.is_active === false ? 'neutral' : 'success'}>{selectedZone.is_active === false ? 'Отключена' : 'Активна'}</StatusPill>
             </div>
-            <div className="table-list">
-              {visibleZones.map(zone => {
-                const freeCount = zone.free_count ?? (typeof zone.occupied === 'number' ? Math.max(0, zone.capacity - zone.occupied) : undefined);
-                const isSelected = String(zone.id) === selectedZoneId;
-                const isBulkSelected = selectedZoneIds.has(String(zone.id));
-                return (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    key={String(zone.id)}
-                    className={`table-row zones-admin zone-row-button ${isSelected ? 'active' : ''} ${isBulkSelected ? 'bulk-row-selected' : ''}`}
-                    onClick={() => {
-                      setSelectedZoneId(String(zone.id));
-                      selectZone(zone.id);
-                    }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedZoneId(String(zone.id));
-                        selectZone(zone.id);
-                      }
+
+            <div className="details-grid zone-details-grid">
+              <div className="detail-card">
+                <div className="metric-label">Тип</div>
+                <div className="detail-value">{zoneTypes[selectedZone.zone_type] ?? selectedZone.zone_type}</div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Занято</div>
+                <div className="detail-value">{selectedZone.occupied ?? '—'}</div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Вместимость</div>
+                <div className="detail-value">{selectedZone.capacity}</div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Свободно</div>
+                <div className="detail-value">
+                  {selectedZone.free_count ?? (typeof selectedZone.occupied === 'number' ? Math.max(0, selectedZone.capacity - selectedZone.occupied) : '—')}
+                </div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Цена</div>
+                <div className="detail-value">{selectedZone.pay}</div>
+              </div>
+            </div>
+
+            <div className="details-grid zone-meta-grid">
+              <div className="detail-card">
+                <div className="metric-label">Уверенность распознавания</div>
+                <div className="detail-value">
+                  {typeof selectedZone.confidence === 'number'
+                    ? `${selectedZone.confidence.toFixed(2)}${selectedZone.confidence_level ? ` (${selectedZone.confidence_level})` : ''}`
+                    : '—'}
+                </div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Тип расположения</div>
+                <div className="detail-value">{formatZoneLocationType(selectedZone.location_type)}</div>
+              </div>
+              <div className="detail-card">
+                <div className="metric-label">Доступность</div>
+                <div className="detail-value">
+                  {selectedZone.is_private ? 'Частная' : 'Публичная'} / {selectedZone.is_accessible ? 'Инвалидная' : 'Обычная'}
+                </div>
+              </div>
+            </div>
+
+            <div className="zone-geometry-summary">
+              <div className="small">Создано: {formatDate(selectedZone.created_at)}</div>
+              <div className="small">Обновлено: {formatDate(selectedZone.updated_at)}</div>
+              <div className="small">Время наблюдения занятости: {formatDate(selectedZone.occupancy_updated_at)}</div>
+            </div>
+
+            <ZoneGeometryPreviews zone={selectedZone} camera={camera}
+              frameLink={linkToEditor('frame', 'Редактировать контур на кадре')} mapLink={linkToEditor('map', 'Редактировать геометрию на карте')} />
+
+            {canEdit && editor && (
+              <fieldset className="zone-settings-grid zone-detail-fields" disabled={busy}>
+                <Field label="Тип зоны" htmlFor="zone-detail-type">
+                  <Select
+                    id="zone-detail-type"
+                    value={editor.zoneType}
+                    onChange={e => {
+                      setError(undefined);
+                      setEditor(prev => prev ? ({ ...prev, zoneType: e.target.value as ParkingZone['zone_type'] }) : prev);
                     }}
                   >
-                    <span className="bulk-check-cell">
+                    <option value="standard">{zoneTypes.standard}</option>
+                    <option value="parallel">{zoneTypes.parallel}</option>
+                    {selectedZone.zone_type === 'disabled' && <option value="disabled">{zoneTypes.disabled}</option>}
+                  </Select>
+                </Field>
+                <Field label="Вместимость" htmlFor="zone-detail-capacity">
+                  <Input
+                    id="zone-detail-capacity"
+                    type="number"
+                    min={1}
+                    value={editor.capacity}
+                    onChange={e => {
+                      setError(undefined);
+                      setEditor(prev => prev ? ({ ...prev, capacity: e.target.value }) : prev);
+                    }}
+                  />
+                </Field>
+                <Field label="Цена" htmlFor="zone-detail-pay">
+                  <Input
+                    id="zone-detail-pay"
+                    type="number"
+                    min={0}
+                    value={editor.pay}
+                    onChange={e => {
+                      setError(undefined);
+                      setEditor(prev => prev ? ({ ...prev, pay: e.target.value }) : prev);
+                    }}
+                  />
+                </Field>
+                <Field label="Тип расположения" htmlFor="zone-detail-location">
+                  <Select
+                    id="zone-detail-location"
+                    value={editor.locationType}
+                    onChange={e => {
+                      setError(undefined);
+                      setEditor(prev => prev ? ({ ...prev, locationType: e.target.value }) : prev);
+                    }}
+                  >
+                    <option value="">Не задан</option>
+                    {ZONE_LOCATION_TYPES.map(locationType => (
+                      <option key={locationType} value={locationType}>{ZONE_LOCATION_TYPE_LABELS[locationType]}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Флаги">
+                  <div className="zone-flags-grid">
+                    <label className="zone-flag-toggle">
                       <input
                         type="checkbox"
-                        checked={isBulkSelected}
-                        onClick={e => e.stopPropagation()}
-                        onChange={e => toggleSelectedZone(String(zone.id), e.target.checked)}
-                        aria-label={`Выбрать зону ${String(zone.id)}`}
+                        checked={editor.isActive}
+                        onChange={e => {
+                          setError(undefined);
+                          setEditor(prev => prev ? ({ ...prev, isActive: e.target.checked }) : prev);
+                        }}
                       />
-                    </span>
-                    <span>{String(zone.id)}</span>
-                    <span>{zone.camera_id}</span>
-                    <span>{zone.zone_type}</span>
-                    <span>{zone.capacity}</span>
-                    <span>{freeCount ?? '—'}</span>
-                    <span>{zone.pay}</span>
-                    <span className={`status-pill ${zone.is_active === false ? 'paused' : 'active'}`}>
-                      {zone.is_active === false ? 'Неактивна' : 'Активна'}
-                    </span>
-                    <span>{formatZoneLocationType(zone.location_type)}</span>
+                      <span className="small">Активна</span>
+                    </label>
+                    <label className="zone-flag-toggle">
+                      <input
+                        type="checkbox"
+                        checked={editor.isPrivate}
+                        onChange={e => {
+                          setError(undefined);
+                          setEditor(prev => prev ? ({ ...prev, isPrivate: e.target.checked }) : prev);
+                        }}
+                      />
+                      <span className="small">Частная</span>
+                    </label>
+                    <label className="zone-flag-toggle">
+                      <input
+                        type="checkbox"
+                        checked={editor.isAccessible}
+                        onChange={e => {
+                          setError(undefined);
+                          setEditor(prev => prev ? ({ ...prev, isAccessible: e.target.checked }) : prev);
+                        }}
+                      />
+                      <span className="small">Инвалидная</span>
+                    </label>
                   </div>
-                );
-              })}
-              {!loading && visibleZones.length === 0 && (
-                <div className="empty-state">
-                  {zones.length > 0 ? 'Под выбранные фильтры зоны не подошли' : 'Зоны не найдены'}
-                </div>
-              )}
+                </Field>
+              </fieldset>
+            )}
+
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {canEdit && <Button onClick={onSaveZone} disabled={busy || !hasEditorChanges}>
+                {busy ? 'Сохранение…' : 'Сохранить зону'}
+              </Button>}
+              {canDelete && <Button variant="danger" onClick={onDeleteZone} disabled={busy}>Удалить зону</Button>}
             </div>
-          </div>
-        </div>
-
-        <div className="section-panel zone-detail-panel">
-          {selectedZone ? (
-            <>
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <h2 style={{ margin: 0 }}>Зона #{selectedZone.id}</h2>
-                  <div className="small">Камера: {selectedZone.camera_id}</div>
-                </div>
-                <span className={`status-pill ${selectedZone.is_active === false ? 'paused' : 'active'}`}>
-                  {selectedZone.is_active === false ? 'Неактивна' : 'Активна'}
-                </span>
-              </div>
-
-              <div className="details-grid zone-details-grid">
-                <div className="detail-card">
-                  <div className="metric-label">Тип</div>
-                  <div className="detail-value">{selectedZone.zone_type}</div>
-                </div>
-                <div className="detail-card">
-                  <div className="metric-label">Вместимость</div>
-                  <div className="detail-value">{selectedZone.capacity}</div>
-                </div>
-                <div className="detail-card">
-                  <div className="metric-label">Свободно</div>
-                  <div className="detail-value">
-                    {selectedZone.free_count ?? (typeof selectedZone.occupied === 'number' ? Math.max(0, selectedZone.capacity - selectedZone.occupied) : '—')}
-                  </div>
-                </div>
-                <div className="detail-card">
-                  <div className="metric-label">Цена</div>
-                  <div className="detail-value">{selectedZone.pay}</div>
-                </div>
-              </div>
-
-              <div className="details-grid zone-meta-grid">
-                <div className="detail-card">
-                  <div className="metric-label">Confidence</div>
-                  <div className="detail-value">
-                    {typeof selectedZone.confidence === 'number'
-                      ? `${selectedZone.confidence.toFixed(2)}${selectedZone.confidence_level ? ` (${selectedZone.confidence_level})` : ''}`
-                      : '—'}
-                  </div>
-                </div>
-                <div className="detail-card">
-                  <div className="metric-label">Тип расположения</div>
-                  <div className="detail-value">{formatZoneLocationType(selectedZone.location_type)}</div>
-                </div>
-                <div className="detail-card">
-                  <div className="metric-label">Доступность</div>
-                  <div className="detail-value">
-                    {selectedZone.is_private ? 'Частная' : 'Публичная'} / {selectedZone.is_accessible ? 'Инвалидная' : 'Обычная'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="zone-geometry-summary">
-                <div className="small">Вершины на изображении: {polygonSummary(selectedZone).imageVertices}</div>
-                <div className="small">Вершины в geometry: {polygonSummary(selectedZone).geoVertices}</div>
-                <div className="small">Создано: {formatDate(selectedZone.created_at)}</div>
-                <div className="small">Обновлено: {formatDate(selectedZone.updated_at)}</div>
-                <div className="small">Occupancy updated: {formatDate(selectedZone.occupancy_updated_at)}</div>
-              </div>
-
-              <div className="zone-geometry-actions">
-                <Button onClick={() => openZoneImageGeometry(selectedZone)}>
-                  Редактировать полигон
-                </Button>
-                <Button variant="ghost" onClick={() => openZoneMapGeometry(selectedZone)}>
-                  Геометрия на карте
-                </Button>
-              </div>
-
-              {editor && (
-                <div className="zone-settings-grid">
-                  <Field label="Тип зоны">
-                    <Select
-                      value={editor.zoneType}
-                      onChange={e => {
-                        setSaveState(prev => ({ loading: false, error: undefined }));
-                        setEditor(prev => prev ? ({ ...prev, zoneType: e.target.value as ParkingZone['zone_type'] }) : prev);
-                      }}
-                    >
-                      <option value="standard">standard</option>
-                      <option value="parallel">parallel</option>
-                      <option value="disabled">disabled</option>
-                    </Select>
-                  </Field>
-                  <Field label="Вместимость">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={editor.capacity}
-                      onChange={e => {
-                        setSaveState(prev => ({ loading: false, error: undefined }));
-                        setEditor(prev => prev ? ({ ...prev, capacity: e.target.value }) : prev);
-                      }}
-                    />
-                  </Field>
-                  <Field label="Цена">
-                    <Input
-                      type="number"
-                      min={0}
-                      value={editor.pay}
-                      onChange={e => {
-                        setSaveState(prev => ({ loading: false, error: undefined }));
-                        setEditor(prev => prev ? ({ ...prev, pay: e.target.value }) : prev);
-                      }}
-                    />
-                  </Field>
-                  <Field label="Тип расположения">
-                    <Select
-                      value={editor.locationType}
-                      onChange={e => {
-                        setSaveState(prev => ({ loading: false, error: undefined }));
-                        setEditor(prev => prev ? ({ ...prev, locationType: e.target.value }) : prev);
-                      }}
-                    >
-                      <option value="">Не задан</option>
-                      {ZONE_LOCATION_TYPES.map(locationType => (
-                        <option key={locationType} value={locationType}>{ZONE_LOCATION_TYPE_LABELS[locationType]}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Флаги">
-                    <div className="zone-flags-grid">
-                      <label className="zone-flag-toggle">
-                        <input
-                          type="checkbox"
-                          checked={editor.isActive}
-                          onChange={e => {
-                            setSaveState(prev => ({ loading: false, error: undefined }));
-                            setEditor(prev => prev ? ({ ...prev, isActive: e.target.checked }) : prev);
-                          }}
-                        />
-                        <span className="small">Активна</span>
-                      </label>
-                      <label className="zone-flag-toggle">
-                        <input
-                          type="checkbox"
-                          checked={editor.isPrivate}
-                          onChange={e => {
-                            setSaveState(prev => ({ loading: false, error: undefined }));
-                            setEditor(prev => prev ? ({ ...prev, isPrivate: e.target.checked }) : prev);
-                          }}
-                        />
-                        <span className="small">Частная</span>
-                      </label>
-                      <label className="zone-flag-toggle">
-                        <input
-                          type="checkbox"
-                          checked={editor.isAccessible}
-                          onChange={e => {
-                            setSaveState(prev => ({ loading: false, error: undefined }));
-                            setEditor(prev => prev ? ({ ...prev, isAccessible: e.target.checked }) : prev);
-                          }}
-                        />
-                        <span className="small">Инвалидная</span>
-                      </label>
-                    </div>
-                  </Field>
-                </div>
-              )}
-
-              {saveState.error && <div className="notice error">{saveState.error}</div>}
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <Button onClick={onSaveZone} disabled={saveState.loading || !editor || !hasEditorChanges}>
-                  {saveState.loading ? 'Сохранение...' : 'Сохранить зону'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setEditor(zoneToEditor(selectedZone));
-                    setSaveState({ loading: false });
-                  }}
-                  disabled={saveState.loading || !editor || !hasEditorChanges}
-                >
-                  Сбросить
-                </Button>
-                <Button onClick={() => openZoneImageGeometry(selectedZone)}>Открыть в разметке</Button>
-                <Button variant="danger" onClick={onDeleteZone} disabled={deleteLoading}>
-                  {deleteLoading ? 'Удаление...' : 'Удалить зону'}
-                </Button>
-                <Button variant="ghost" onClick={load} disabled={loading}>
-                  {loading ? 'Обновление...' : 'Обновить список'}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className="empty-state">Выберите зону из списка, чтобы увидеть детали.</div>
-          )}
-        </div>
-      </div>
+      </div>}
     </section>
   );
 }

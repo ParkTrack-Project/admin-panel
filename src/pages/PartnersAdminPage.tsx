@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSessionStore } from '@/auth/sessionStore';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
+import { usePendingChanges } from '@/router/pendingChanges';
 import { api, type PartnerMemberResponse, type PartnerResponse, type UserProfileResponse } from '@/api/client';
-import { Button, Field, Input, Select } from '@/components/UiKit';
-import { BulkActionBar, BulkSelectionCheckbox } from '@/components/BulkActionBar';
+import { Button, Field, Input, Select, StatusPill } from '@/components/UiKit';
+import { BulkActionBar } from '@/components/BulkActionBar';
+import { AdminRegistry, readRegistry, useRegistryPreference } from '@/components/AdminRegistry';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
 import { validateOptionalPhone } from '@/utils/phone';
 import { formatAccessScope, formatPartnerRole } from '@/utils/accessLabels';
 import type { AccessScope } from '@/types';
+import { UiIcon } from '@/components/UiIcon';
+import { routeHref } from '@/router/routes';
+import { confirmPendingChanges } from '@/router/pendingChanges';
 
 type AdminPartner = {
   partner_id: number;
@@ -103,24 +108,29 @@ function formatDate(dateStr?: string) {
 }
 
 const scopeOptions: Array<AccessScope | string> = ['none', 'own', 'assigned', 'own_or_assigned', 'partner_all', 'global_all'];
-const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer'];
+const memberRoleOptions = ['partner_owner', 'partner_admin', 'partner_manager', 'partner_analyst', 'partner_viewer', 'partner_parking_viewer'];
 
 export default function PartnersAdminPage() {
   const currentPartnerId = useSessionStore(state => state.currentPartnerId);
+  const sessionUser = useSessionStore(state => state.user);
+  const isAdmin = useSessionStore(state => state.isAdmin());
   const canViewUsers = useSessionStore(state => state.hasPermission('admin.users.view'));
   const canManagePartners = useSessionStore(state => state.hasPermission('admin.partners.manage'));
-  const canViewMembers = useSessionStore(state => state.hasPermission('partner_members.view'));
-  const canInviteMembers = useSessionStore(state => state.hasPermission('partner_members.invite'));
-  const canUpdateMembers = useSessionStore(state => state.hasPermission('partner_members.update'));
-  const canDisableMembers = useSessionStore(state => state.hasPermission('partner_members.disable'));
   const notifySuccess = useFeedbackStore(state => state.success);
   const confirmAction = useFeedbackStore(state => state.confirm);
-  const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [query, setQuery] = useRegistryPreference<string>('partners', 'search', '');
+  const [statusFilter, setStatusFilter] = useRegistryPreference<string>('partners', 'status', 'all');
   const [loading, setLoading] = useState(false);
+  const listRead = useRef<AbortController>();
+  useEffect(() => () => listRead.current?.abort(), []);
   const [error, setError] = useState<string | undefined>();
   const [partners, setPartners] = useState<AdminPartner[]>([]);
   const [selectedPartnerId, setSelectedPartnerId] = useState<number | undefined>(currentPartnerId);
+  const memberTarget = useRef(selectedPartnerId);
+  memberTarget.current = selectedPartnerId;
+  const canViewMembers = (isAdmin || currentPartnerId === selectedPartnerId)
+    && hasPartnerMemberGrant(sessionUser, selectedPartnerId, 'partner_members.view');
+  const canManageMembers = isAdmin && selectedPartnerId !== undefined;
   const [selectedPartner, setSelectedPartner] = useState<AdminPartner | undefined>();
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | undefined>();
@@ -139,10 +149,14 @@ export default function PartnersAdminPage() {
   });
   const [bulkLoading, setBulkLoading] = useState(false);
   const [selectedPartnerIds, setSelectedPartnerIds] = useState<Set<number>>(() => new Set());
-  const [members, setMembers] = useState<PartnerMemberResponse[]>([]);
+  const [memberRows, setMembers] = useState<PartnerMemberResponse[]>([]);
+  const [membersFor, setMembersFor] = useState<number>();
+  const members = canViewMembers && membersFor === selectedPartnerId ? memberRows : [];
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | undefined>();
   const [selectedMemberUserId, setSelectedMemberUserId] = useState<number | undefined>();
+  const [selectedMembers, setSelectedMembers] = useState<Set<number>>(() => new Set());
+  const [membersBulkBusy, setMembersBulkBusy] = useState(false);
   const [memberEditor, setMemberEditor] = useState<MemberEditorState | null>(null);
   const [memberSaveLoading, setMemberSaveLoading] = useState(false);
   const [memberSaveError, setMemberSaveError] = useState<string | undefined>();
@@ -181,18 +195,18 @@ export default function PartnersAdminPage() {
     if (!selectedMember || !memberEditor) return false;
     return JSON.stringify(normalizeMemberEditor(memberEditor)) !== JSON.stringify(normalizeMemberEditor(memberToEditor(selectedMember)));
   }, [selectedMember, memberEditor]);
+  usePendingChanges(hasPartnerChanges || hasMemberChanges);
 
   async function loadPartners() {
+    listRead.current?.abort();
+    const controller = new AbortController();
+    listRead.current = controller;
     setLoading(true);
     setError(undefined);
     try {
-      const response = await api.partners.list({
-        q: query.trim() || undefined,
-        is_active: statusFilter === 'all' ? undefined : statusFilter === 'active',
-        top: 100,
-        offset: 0
-      });
-      const mapped = response.items.map(mapPartner);
+      const records = await readRegistry(offset => api.partners.list({ top: 100, offset }, controller.signal));
+      if (controller.signal.aborted) return;
+      const mapped = records.map(mapPartner);
       setPartners(mapped);
       setSelectedPartnerId(current => (
         current && mapped.some(partner => partner.partner_id === current)
@@ -200,9 +214,9 @@ export default function PartnersAdminPage() {
           : mapped[0]?.partner_id
       ));
     } catch (err: any) {
-      setError(String(err?.message || err));
+      if (!controller.signal.aborted) setError(String(err?.message || err));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }
 
@@ -284,22 +298,27 @@ export default function PartnersAdminPage() {
     let cancelled = false;
 
     async function loadMembers() {
+      setMembersFor(undefined);
+      setSelectedMembers(new Set());
+      setSelectedMemberUserId(undefined);
+      setMemberEditor(null);
       if (!selectedPartnerId || !canViewMembers) {
         setMembers([]);
-        setSelectedMemberUserId(undefined);
+        setMembersLoading(false);
         return;
       }
 
       setMembersLoading(true);
       setMembersError(undefined);
       try {
-        const response = await api.partners.listMembers(selectedPartnerId);
+        const items = await readRegistry(offset => api.partners.listMembers(selectedPartnerId, { top: 100, offset }));
         if (cancelled) return;
-        setMembers(response.items);
+        setMembers(items);
+        setMembersFor(selectedPartnerId);
         setSelectedMemberUserId(current => (
-          current && response.items.some(member => member.user_id === current)
+          current && items.some(member => member.user_id === current)
             ? current
-            : response.items[0]?.user_id
+            : items[0]?.user_id
         ));
       } catch (err: any) {
         if (!cancelled) {
@@ -328,6 +347,7 @@ export default function PartnersAdminPage() {
   }, [selectedMemberUserId, selectedMember?.partner_membership_id]);
 
   async function onSavePartner() {
+    if (saveLoading || !canManagePartners) return;
     if (!selectedPartner || !editor) return;
     const legalName = editor.legalName.trim();
     const slug = editor.slug.trim();
@@ -335,7 +355,7 @@ export default function PartnersAdminPage() {
     const contactPhone = editor.contactPhone.trim();
 
     if (!legalName || !slug || !contactEmail || !contactPhone) {
-      setSaveError('Заполните все обязательные поля партнёра.');
+      setSaveError('Заполните все обязательные поля организации.');
       return;
     }
 
@@ -358,7 +378,7 @@ export default function PartnersAdminPage() {
       setSelectedPartner(mapped);
       setEditor(partnerToEditor(mapped));
       setPartners(prev => prev.map(partner => partner.partner_id === mapped.partner_id ? mapped : partner));
-      notifySuccess('Партнёр сохранён.');
+      notifySuccess('Организация сохранена.');
     } catch (err: any) {
       setSaveError(String(err?.message || err));
     } finally {
@@ -367,6 +387,7 @@ export default function PartnersAdminPage() {
   }
 
   async function onCreatePartner() {
+    if (createLoading || !canManagePartners) return;
     const legalName = createForm.legalName.trim();
     const slug = createForm.slug.trim();
     const contactEmail = createForm.contactEmail.trim();
@@ -402,7 +423,7 @@ export default function PartnersAdminPage() {
         contactPhone: '',
         isActive: true
       });
-      notifySuccess('Партнёр создан.');
+      notifySuccess('Организация создана.');
     } catch (err: any) {
       setCreateError(String(err?.message || err));
     } finally {
@@ -411,10 +432,11 @@ export default function PartnersAdminPage() {
   }
 
   async function onDeletePartner() {
+    if (saveLoading || !canManagePartners) return;
     if (!selectedPartner) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить партнёра?',
+      title: 'Удалить организацию?',
       message: `Организация "${selectedPartner.name}" будет удалена без возможности восстановления.`,
       confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
@@ -425,7 +447,7 @@ export default function PartnersAdminPage() {
 
     try {
       await api.partners.remove(selectedPartner.partner_id);
-      notifySuccess('Партнёр удалён.');
+      notifySuccess('Организация удалена.');
       await loadPartners();
     } catch (err: any) {
       setSaveError(String(err?.message || err));
@@ -445,39 +467,44 @@ export default function PartnersAdminPage() {
   }
 
   async function onBulkSetPartnersActive(isActive: boolean) {
+    if (bulkLoading) return;
     if (!selectedPartnerIds.size || !canManagePartners) return;
 
     setBulkLoading(true);
     setError(undefined);
     try {
       const ids = [...selectedPartnerIds];
-      const updated = (await Promise.all(
+      const results = await Promise.allSettled(
         ids.map(partnerId => api.partners.update(partnerId, { is_active: isActive }))
-      )).map(mapPartner);
+      );
+      const updated = results.flatMap(result => result.status === 'fulfilled' ? [mapPartner(result.value)] : []);
+      const failed = ids.filter((_, index) => results[index].status === 'rejected');
 
       setPartners(prev => prev.map(partner => updated.find(item => item.partner_id === partner.partner_id) ?? partner));
       if (selectedPartner && selectedPartnerIds.has(selectedPartner.partner_id)) {
         const nextSelected = updated.find(partner => partner.partner_id === selectedPartner.partner_id);
         if (nextSelected) {
           setSelectedPartner(nextSelected);
-          setEditor(partnerToEditor(nextSelected));
+          setEditor(previous => previous ? { ...previous, isActive: nextSelected.is_active } : previous);
         }
       }
-      setSelectedPartnerIds(new Set());
-      notifySuccess(`Партнёры ${isActive ? 'активированы' : 'деактивированы'}.`);
+      setSelectedPartnerIds(new Set(failed));
+      if (failed.length) setError(`Не удалось обновить записи: ${failed.join(', ')}.`);
+      if (updated.length && !failed.length) notifySuccess(`Организации ${isActive ? 'активированы' : 'деактивированы'}.`);
     } catch (err: any) {
-      setError(`Ошибка массового обновления партнёров: ${String(err?.message || err)}`);
+      setError(`Ошибка массового обновления организаций: ${String(err?.message || err)}`);
     } finally {
       setBulkLoading(false);
     }
   }
 
   async function onBulkDeletePartners() {
+    if (bulkLoading) return;
     if (!selectedPartnerIds.size || !canManagePartners) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить выбранных партнёров?',
-      message: `Будет удалено партнёров: ${selectedPartnerIds.size}. Это действие нельзя отменить.`,
+      title: 'Удалить выбранные организации?',
+      message: `Будет удалено организаций: ${selectedPartnerIds.size}. Это действие нельзя отменить.`,
       confirmLabel: 'Удалить',
       cancelLabel: 'Отмена',
       tone: 'danger'
@@ -487,20 +514,24 @@ export default function PartnersAdminPage() {
     setBulkLoading(true);
     setError(undefined);
     try {
-      const ids = new Set(selectedPartnerIds);
-      await Promise.all([...ids].map(partnerId => api.partners.remove(partnerId)));
+      const requested = [...selectedPartnerIds];
+      const results = await Promise.allSettled(requested.map(id => api.partners.remove(id)));
+      const ids = new Set(requested.filter((_, index) => results[index].status === 'fulfilled'));
+      const failed = requested.filter(id => !ids.has(id));
       setPartners(prev => prev.filter(partner => !ids.has(partner.partner_id)));
-      setSelectedPartnerIds(new Set());
-      notifySuccess('Выбранные партнёры удалены.');
+      setSelectedPartnerIds(new Set(failed));
+      if (failed.length) setError(`Не удалось удалить записи: ${failed.join(', ')}.`);
+      if (ids.size && !failed.length) notifySuccess('Выбранные организации удалены.');
     } catch (err: any) {
-      setError(`Ошибка массового удаления партнёров: ${String(err?.message || err)}`);
+      setError(`Ошибка массового удаления организаций: ${String(err?.message || err)}`);
     } finally {
       setBulkLoading(false);
     }
   }
 
   async function onInviteMember() {
-    if (!selectedPartnerId) return;
+    if (inviteLoading) return;
+    if (!selectedPartnerId || !canManageMembers) return;
 
     const userId = parseInt(inviteForm.userId, 10);
     if (!Number.isFinite(userId) || userId < 1) {
@@ -518,6 +549,8 @@ export default function PartnersAdminPage() {
         write_scope: inviteForm.writeScope,
         delete_scope: inviteForm.deleteScope
       });
+      notifySuccess('Сотрудник добавлен в организацию.');
+      if (memberTarget.current !== selectedPartnerId) return;
       setInviteForm({
         userId: '',
         userRole: 'partner_viewer',
@@ -525,19 +558,21 @@ export default function PartnersAdminPage() {
         writeScope: 'own',
         deleteScope: 'own'
       });
-      notifySuccess('Сотрудник добавлен к партнёру.');
-      const response = await api.partners.listMembers(selectedPartnerId);
-      setMembers(response.items);
-      setSelectedMemberUserId(response.items.at(-1)?.user_id);
+      const items = await readRegistry(offset => api.partners.listMembers(selectedPartnerId, { top: 100, offset }));
+      if (memberTarget.current !== selectedPartnerId) return;
+      setMembers(items);
+      setMembersFor(selectedPartnerId);
+      setSelectedMemberUserId(items.at(-1)?.user_id);
     } catch (err: any) {
-      setInviteError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setInviteError(String(err?.message || err));
     } finally {
       setInviteLoading(false);
     }
   }
 
   async function onSaveMember() {
-    if (!selectedPartnerId || !selectedMember || !memberEditor) return;
+    if (memberSaveLoading) return;
+    if (!selectedPartnerId || !selectedMember || !memberEditor || !canManageMembers) return;
 
     setMemberSaveLoading(true);
     setMemberSaveError(undefined);
@@ -548,50 +583,71 @@ export default function PartnersAdminPage() {
         write_scope: memberEditor.writeScope,
         delete_scope: memberEditor.deleteScope
       });
+      notifySuccess('Доступ сотрудника обновлён.');
+      if (memberTarget.current !== selectedPartnerId) return;
       setMembers(prev => prev.map(member => member.user_id === updated.user_id ? updated : member));
       setMemberEditor(memberToEditor(updated));
-      notifySuccess('Доступ сотрудника обновлён.');
     } catch (err: any) {
-      setMemberSaveError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setMemberSaveError(String(err?.message || err));
     } finally {
       setMemberSaveLoading(false);
     }
   }
 
   async function onRemoveMember() {
-    if (!selectedPartnerId || !selectedMember) return;
+    if (!selectedPartnerId || !selectedMember || !canManageMembers) return;
 
     const confirmed = await confirmAction({
-      title: 'Удалить сотрудника из партнёра?',
+      title: 'Удалить сотрудника из организации?',
       message: `${selectedMember.email} будет отключён от организации.`,
       confirmLabel: 'Отключить',
       cancelLabel: 'Отмена',
       tone: 'danger'
     });
 
-    if (!confirmed) return;
+    if (!confirmed || memberTarget.current !== selectedPartnerId) return;
 
     try {
       await api.partners.removeMember(selectedPartnerId, selectedMember.user_id);
-      notifySuccess('Сотрудник отключён от партнёра.');
-      const next = members.filter(member => member.user_id !== selectedMember.user_id);
-      setMembers(next);
-      setSelectedMemberUserId(next[0]?.user_id);
+      notifySuccess('Сотрудник отключён от организации.');
+      if (memberTarget.current !== selectedPartnerId) return;
+      setMembers(current => current.filter(member => member.user_id !== selectedMember.user_id));
+      setSelectedMembers(previous => new Set([...previous].filter(id => id !== selectedMember.user_id)));
+      setSelectedMemberUserId(undefined);
     } catch (err: any) {
-      setMemberSaveError(String(err?.message || err));
+      if (memberTarget.current === selectedPartnerId) setMemberSaveError(String(err?.message || err));
     }
+  }
+
+  async function removeSelectedMembers() {
+    if (membersBulkBusy || !selectedPartnerId || !canManageMembers || !selectedMembers.size) return;
+    if (!await confirmPendingChanges()) return;
+    setMembersBulkBusy(true);
+    try {
+      const ids = [...selectedMembers];
+      if (!await confirmAction({ title: 'Отключить сотрудников от организации?', message: `Выбрано сотрудников: ${ids.length}.`,
+        confirmLabel: 'Отключить', cancelLabel: 'Отмена', tone: 'danger' }) || memberTarget.current !== selectedPartnerId) return;
+      const results = await Promise.allSettled(ids.map(id => api.partners.removeMember(selectedPartnerId, id)));
+      if (memberTarget.current !== selectedPartnerId) return;
+      const removed = new Set(ids.filter((_, index) => results[index].status === 'fulfilled'));
+      setMembers(previous => previous.filter(member => !removed.has(member.user_id)));
+      setSelectedMembers(new Set(ids.filter(id => !removed.has(id))));
+      if (selectedMemberUserId && removed.has(selectedMemberUserId)) setSelectedMemberUserId(undefined);
+      setMembersError(removed.size !== ids.length ? 'Часть сотрудников не удалось отключить.' : undefined);
+      if (removed.size) notifySuccess(`Отключено сотрудников: ${removed.size}.`);
+    } finally { setMembersBulkBusy(false); }
   }
 
   return (
     <section className="page-stack">
       <div className="page-heading">
         <div>
-          <h1>Партнёры</h1>
-          <p>Реальный список партнёрских организаций, редактирование карточки и работа с сотрудниками.</p>
+          <h1>Организации</h1>
+          <p>Карточки организаций и управление сотрудниками.</p>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <Button variant="ghost" onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
-            {showCreate ? 'Скрыть форму' : 'Создать партнёра'}
+          <Button variant={showCreate ? 'outline' : 'primary'} onClick={() => setShowCreate(value => !value)} disabled={!canManagePartners}>
+            <UiIcon name={showCreate ? 'x' : 'plus'} /> {showCreate ? 'Скрыть форму' : 'Создать организацию'}
           </Button>
           <Button variant="ghost" onClick={loadPartners} disabled={loading}>
             {loading ? 'Загрузка...' : 'Обновить'}
@@ -601,7 +657,7 @@ export default function PartnersAdminPage() {
 
       <div className="metric-grid">
         <div className="metric-card">
-          <div className="metric-label">Партнёров</div>
+          <div className="metric-label">Организаций</div>
           <div className="metric-value">{partners.length}</div>
         </div>
         <div className="metric-card">
@@ -616,7 +672,7 @@ export default function PartnersAdminPage() {
 
       <div className="filter-bar">
         <Field label="Поиск">
-          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="name или slug" />
+          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Название или код" />
         </Field>
         <Field label="Статус">
           <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
@@ -630,7 +686,7 @@ export default function PartnersAdminPage() {
         </Button>
       </div>
 
-      <BulkActionBar
+      {selectedPartnerIds.size > 0 && <BulkActionBar
         selectedCount={selectedPartnerIds.size}
         totalCount={filteredPartners.length}
         busy={bulkLoading}
@@ -638,94 +694,56 @@ export default function PartnersAdminPage() {
         onActivate={() => onBulkSetPartnersActive(true)}
         onDeactivate={() => onBulkSetPartnersActive(false)}
         onDelete={onBulkDeletePartners}
-      />
+      />}
 
-      {error && <div className="notice error">{error}</div>}
+      {error && <div className="notice error" role="alert">{error}</div>}
 
       {showCreate && (
         <div className="section-panel profile-form-panel">
-          <h2>Новый партнёр</h2>
+          <h2>Новая организация</h2>
           <div className="profile-form-grid">
-            <Field label="Название">
-              <Input value={createForm.legalName} onChange={e => setCreateForm(prev => ({ ...prev, legalName: e.target.value }))} />
+            <Field label="Название" htmlFor="create-partner-name" error={createError && !createForm.legalName.trim() ? 'Укажите название.' : undefined}>
+              <Input id="create-partner-name" value={createForm.legalName} onChange={e => setCreateForm(prev => ({ ...prev, legalName: e.target.value }))} />
             </Field>
-            <Field label="Slug">
-              <Input value={createForm.slug} onChange={e => setCreateForm(prev => ({ ...prev, slug: e.target.value }))} />
+            <Field label="Код организации" htmlFor="create-partner-slug" error={createError && !createForm.slug.trim() ? 'Укажите код организации.' : undefined}>
+              <Input id="create-partner-slug" value={createForm.slug} onChange={e => setCreateForm(prev => ({ ...prev, slug: e.target.value }))} />
             </Field>
-            <Field label="Contact email">
-              <Input value={createForm.contactEmail} onChange={e => setCreateForm(prev => ({ ...prev, contactEmail: e.target.value }))} />
+            <Field label="Контактный email" htmlFor="create-partner-email">
+              <Input id="create-partner-email" value={createForm.contactEmail} onChange={e => setCreateForm(prev => ({ ...prev, contactEmail: e.target.value }))} />
             </Field>
-            <Field label="Contact phone">
-              <Input value={createForm.contactPhone} onChange={e => setCreateForm(prev => ({ ...prev, contactPhone: e.target.value }))} />
+            <Field label="Контактный телефон" htmlFor="create-partner-phone" error={createError ? validateOptionalPhone(createForm.contactPhone) || undefined : undefined}>
+              <Input id="create-partner-phone" value={createForm.contactPhone} onChange={e => setCreateForm(prev => ({ ...prev, contactPhone: e.target.value }))} />
             </Field>
           </div>
-          {createError && <div className="notice error">{createError}</div>}
+          {createError && <div className="notice error" role="alert">{createError}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button onClick={onCreatePartner} disabled={createLoading || !canManagePartners}>
-              {createLoading ? 'Создание...' : 'Создать партнёра'}
+              {createLoading ? 'Создание...' : 'Создать организацию'}
             </Button>
           </div>
         </div>
       )}
 
       <div className="contract-grid">
-        <div className="section-panel">
-          <div className="table-scroll">
-            <div className="table-header partners-contract">
-              <span className="bulk-check-cell">
-                <BulkSelectionCheckbox
-                  selectedCount={selectedPartnerIds.size}
-                  totalCount={filteredPartnerIds.length}
-                  busy={bulkLoading}
-                  label="Выбрать всех отфильтрованных партнёров"
-                  onToggleAll={checked => setSelectedPartnerIds(checked ? new Set(filteredPartnerIds) : new Set())}
-                />
-              </span>
-              <span>ID</span>
-              <span>Name</span>
-              <span>Slug</span>
-              <span>Статус</span>
-            </div>
-            <div className="table-list">
-              {filteredPartners.map(partner => (
-                <div
-                  key={partner.partner_id}
-                  role="button"
-                  tabIndex={0}
-                  className={`table-row partners-contract contract-row-button ${selectedPartner?.partner_id === partner.partner_id ? 'active' : ''} ${selectedPartnerIds.has(partner.partner_id) ? 'bulk-row-selected' : ''}`}
-                  onClick={() => setSelectedPartnerId(partner.partner_id)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedPartnerId(partner.partner_id);
-                    }
-                  }}
-                >
-                  <span className="bulk-check-cell">
-                    <input
-                      type="checkbox"
-                      checked={selectedPartnerIds.has(partner.partner_id)}
-                      onClick={e => e.stopPropagation()}
-                      onChange={e => toggleSelectedPartner(partner.partner_id, e.target.checked)}
-                      aria-label={`Выбрать партнёра ${partner.name}`}
-                    />
-                  </span>
-                  <span>{partner.partner_id}</span>
-                  <span>{partner.name}</span>
-                  <span>{partner.slug}</span>
-                  <span className={`status-pill ${partner.is_active ? 'active' : 'paused'}`}>
-                    {partner.is_active ? 'Активен' : 'Неактивен'}
-                  </span>
-                </div>
-              ))}
-              {!loading && !filteredPartners.length && <div className="empty-state">Партнёры не найдены.</div>}
-            </div>
-          </div>
-        </div>
+        <AdminRegistry<AdminPartner> registry="partners" label="Организации" rows={filteredPartners} identify={row => row.partner_id}
+          active={selectedPartnerId} open={setSelectedPartnerId} loading={loading} busy={bulkLoading}
+          filterKey={JSON.stringify([query, statusFilter])}
+          selection={canManagePartners ? {
+            ids: selectedPartnerIds, onToggle: toggleSelectedPartner,
+            onSelectAll: checked => setSelectedPartnerIds(checked ? new Set(filteredPartnerIds) : new Set())
+          } : undefined}
+          empty={error ? 'Реестр недоступен.' : partners.length ? 'По выбранным условиям ничего не найдено.' : 'Организаций пока нет.'}
+          columns={[
+            { key: 'name', label: 'Организация', value: partner => partner.name, sort: partner => partner.name },
+            { key: 'email', label: 'Контактный email', value: partner => partner.contact_email || '—', sort: partner => partner.contact_email ?? '' },
+            { key: 'slug', label: 'Код организации', value: partner => partner.slug, sort: partner => partner.slug },
+            { key: 'status', label: 'Состояние', value: row => <StatusPill tone={row.is_active ? 'success' : 'neutral'}>
+              {row.is_active ? 'Активный' : 'Отключён'}</StatusPill>, sort: row => Number(row.is_active) }
+          ]} />
 
         <div className="section-panel contract-detail-panel">
-          {detailLoading && <div className="empty-state">Загрузка партнёра...</div>}
-          {!detailLoading && detailError && <div className="notice error">{detailError}</div>}
+          {detailLoading && <div className="empty-state" role="status">Загрузка организации...</div>}
+          {!detailLoading && detailError && <div className="notice error" role="alert">{detailError}</div>}
           {!detailLoading && !detailError && selectedPartner && editor && (
             <>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -758,8 +776,8 @@ export default function PartnersAdminPage() {
               </div>
 
               <div className="profile-form-grid">
-                <Field label="Название">
-                  <Input
+                <Field label="Название" htmlFor="edit-partner-name" error={saveError && !editor.legalName.trim() ? 'Укажите название.' : undefined}>
+                  <Input id="edit-partner-name"
                     disabled={!canManagePartners}
                     value={editor.legalName}
                     onChange={e => {
@@ -768,11 +786,11 @@ export default function PartnersAdminPage() {
                     }}
                   />
                 </Field>
-                <Field label="Slug">
-                  <Input value={editor.slug} disabled />
+                <Field label="Код организации" htmlFor="edit-partner-slug">
+                  <Input id="edit-partner-slug" value={editor.slug} disabled />
                 </Field>
-                <Field label="Contact email">
-                  <Input
+                <Field label="Контактный email" htmlFor="edit-partner-email" error={saveError && !editor.contactEmail.trim() ? 'Укажите email.' : undefined}>
+                  <Input id="edit-partner-email"
                     disabled={!canManagePartners}
                     value={editor.contactEmail}
                     onChange={e => {
@@ -781,8 +799,8 @@ export default function PartnersAdminPage() {
                     }}
                   />
                 </Field>
-                <Field label="Contact phone">
-                  <Input
+                <Field label="Контактный телефон" htmlFor="edit-partner-phone" error={saveError ? (!editor.contactPhone.trim() ? 'Укажите телефон.' : validateOptionalPhone(editor.contactPhone) || undefined) : undefined}>
+                  <Input id="edit-partner-phone"
                     disabled={!canManagePartners}
                     value={editor.contactPhone}
                     onChange={e => {
@@ -807,7 +825,7 @@ export default function PartnersAdminPage() {
                 </Field>
               </div>
 
-              {saveError && <div className="notice error">{saveError}</div>}
+              {saveError && <div className="notice error" role="alert">{saveError}</div>}
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
                 <Button
@@ -821,46 +839,42 @@ export default function PartnersAdminPage() {
                   Сбросить
                 </Button>
                 <Button onClick={onSavePartner} disabled={saveLoading || !hasPartnerChanges || !canManagePartners}>
-                  {saveLoading ? 'Сохранение...' : 'Сохранить партнёра'}
+                  {saveLoading ? 'Сохранение...' : 'Сохранить организацию'}
                 </Button>
                 <Button variant="danger" onClick={onDeletePartner} disabled={saveLoading || !canManagePartners}>
-                  Удалить партнёра
+                  Удалить организацию
                 </Button>
               </div>
 
               <div className="contract-memberships">
-                <h3>Сотрудники и доступы</h3>
-                {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников партнёра.</div>}
-                {membersError && <div className="notice warning">{membersError}</div>}
-                {membersLoading && <div className="empty-state">Загрузка сотрудников...</div>}
-                {!membersLoading && canViewMembers && (
-                  <div className="table-scroll">
-                    <div className="table-header memberships-contract">
-                      <span>Сотрудник</span>
-                      <span>Роль</span>
-                      <span>Чтение</span>
-                      <span>Изменение</span>
-                      <span>Удаление</span>
-                    </div>
-                    <div className="table-list">
-                      {members.map(member => (
-                        <button
-                          type="button"
-                          key={member.partner_membership_id}
-                          className={`table-row memberships-contract contract-row-button ${selectedMember?.partner_membership_id === member.partner_membership_id ? 'active' : ''}`}
-                          onClick={() => setSelectedMemberUserId(member.user_id)}
-                        >
-                          <span>{member.email}</span>
-                          <span>{formatPartnerRole(member.user_role)}</span>
-                          <span>{formatAccessScope(member.read_scope)}</span>
-                          <span>{formatAccessScope(member.write_scope)}</span>
-                          <span>{formatAccessScope(member.delete_scope)}</span>
-                        </button>
-                      ))}
-                      {!members.length && <div className="empty-state">У партнёра пока нет сотрудников.</div>}
-                    </div>
-                  </div>
-                )}
+                <h3>Сотрудники организации</h3>
+                {!canViewMembers && <div className="notice warning">Недостаточно прав для просмотра сотрудников организации.</div>}
+                {membersError && <div className="notice warning" role="status">{membersError}</div>}
+                {membersLoading && <div className="empty-state" role="status">Загрузка сотрудников...</div>}
+                {canViewMembers && <>
+                  {canManageMembers && selectedMembers.size > 0 && <div className="row">
+                    <span>Выбрано: {selectedMembers.size}</span>
+                    <Button variant="danger" disabled={membersBulkBusy} onClick={() => void removeSelectedMembers()}>Отключить выбранных</Button>
+                    <Button variant="ghost" onClick={() => setSelectedMembers(new Set())}>Снять выделение</Button>
+                  </div>}
+                  <AdminRegistry<PartnerMemberResponse> registry="organization-members" label="Сотрудники организации" rows={members} identify={member => member.user_id}
+                    active={selectedMemberUserId} open={async id => { if (await confirmPendingChanges()) setSelectedMemberUserId(id); }} loading={membersLoading} busy={membersBulkBusy}
+                    filterKey={String(selectedPartnerId)} empty="У организации пока нет сотрудников."
+                    selection={canManageMembers ? {
+                      ids: selectedMembers,
+                      onToggle: (id, checked) => setSelectedMembers(previous => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; }),
+                      onSelectAll: checked => setSelectedMembers(checked ? new Set(members.map(member => member.user_id)) : new Set())
+                    } : undefined}
+                    columns={[
+                      { key: 'name', label: 'Сотрудник', value: member => member.full_name || member.email, sort: member => member.full_name || member.email },
+                      { key: 'email', label: 'Email', value: member => member.email },
+                      { key: 'role', label: 'Роль', value: member => formatPartnerRole(member.user_role) },
+                      { key: 'read', label: 'Чтение', value: member => formatAccessScope(member.read_scope) },
+                      { key: 'write', label: 'Изменение', value: member => formatAccessScope(member.write_scope) },
+                      { key: 'delete', label: 'Удаление', value: member => formatAccessScope(member.delete_scope) },
+                      { key: 'profile', label: 'Профиль', value: member => <a href={routeHref('users', { userId: String(member.user_id) })} title="Открыть профиль" aria-label={`Открыть профиль ${member.full_name || member.email}`}><UiIcon name="chevron-right" /></a> }
+                    ]} />
+                </>}
               </div>
 
               {selectedMember && memberEditor && (
@@ -868,9 +882,9 @@ export default function PartnersAdminPage() {
                   <h2>Доступ сотрудника</h2>
                   <div className="small">{selectedMember.email}</div>
                   <div className="profile-form-grid">
-                    <Field label="Роль">
+                    <Field label="Роль в организации">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.userRole}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -882,7 +896,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на чтение">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.readScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -894,7 +908,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на изменение">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.writeScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -906,7 +920,7 @@ export default function PartnersAdminPage() {
                     </Field>
                     <Field label="Доступ на удаление">
                       <Select
-                        disabled={!canUpdateMembers}
+                        disabled={!canManageMembers}
                         value={memberEditor.deleteScope}
                         onChange={e => {
                           setMemberSaveError(undefined);
@@ -917,7 +931,7 @@ export default function PartnersAdminPage() {
                       </Select>
                     </Field>
                   </div>
-                  {memberSaveError && <div className="notice error">{memberSaveError}</div>}
+                  {memberSaveError && <div className="notice error" role="alert">{memberSaveError}</div>}
                   <div className="row" style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
                     <Button
                       variant="ghost"
@@ -925,14 +939,14 @@ export default function PartnersAdminPage() {
                         setMemberSaveError(undefined);
                         setMemberEditor(memberToEditor(selectedMember));
                       }}
-                      disabled={memberSaveLoading || !hasMemberChanges || !canUpdateMembers}
+                      disabled={memberSaveLoading || !hasMemberChanges || !canManageMembers}
                     >
                       Сбросить
                     </Button>
-                    <Button onClick={onSaveMember} disabled={memberSaveLoading || !hasMemberChanges || !canUpdateMembers}>
+                    <Button onClick={onSaveMember} disabled={memberSaveLoading || !hasMemberChanges || !canManageMembers}>
                       {memberSaveLoading ? 'Сохранение...' : 'Сохранить доступ'}
                     </Button>
-                    <Button variant="danger" onClick={onRemoveMember} disabled={memberSaveLoading || !canDisableMembers}>
+                    <Button variant="danger" onClick={onRemoveMember} disabled={memberSaveLoading || !canManageMembers}>
                       Отключить сотрудника
                     </Button>
                   </div>
@@ -941,13 +955,13 @@ export default function PartnersAdminPage() {
 
               <div className="section-panel profile-form-panel" style={{ padding: 12 }}>
                 <h2>Добавить сотрудника</h2>
-                {!canInviteMembers && <div className="notice warning">Недостаточно прав для добавления сотрудников.</div>}
-                {canInviteMembers && !canViewUsers && <div className="notice warning">Нет доступа к списку пользователей, поэтому выбрать сотрудника нельзя.</div>}
+                {!canManageMembers && <div className="notice warning">Недостаточно прав для добавления сотрудников.</div>}
+                {canManageMembers && !canViewUsers && <div className="notice warning">Нет доступа к списку пользователей, поэтому выбрать сотрудника нельзя.</div>}
                 <div className="profile-form-grid">
                   <Field label="Пользователь">
                     <Select
                       value={inviteForm.userId}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => {
                         setInviteError(undefined);
                         setInviteForm(prev => ({ ...prev, userId: e.target.value }));
@@ -961,10 +975,10 @@ export default function PartnersAdminPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Роль">
+                  <Field label="Роль в организации">
                     <Select
                       value={inviteForm.userRole}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, userRole: e.target.value }))}
                     >
                       {memberRoleOptions.map(role => <option key={role} value={role}>{formatPartnerRole(role)}</option>)}
@@ -973,7 +987,7 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на чтение">
                     <Select
                       value={inviteForm.readScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, readScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
@@ -982,7 +996,7 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на изменение">
                     <Select
                       value={inviteForm.writeScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, writeScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
@@ -991,16 +1005,16 @@ export default function PartnersAdminPage() {
                   <Field label="Доступ на удаление">
                     <Select
                       value={inviteForm.deleteScope}
-                      disabled={!canInviteMembers || !canViewUsers}
+                      disabled={!canManageMembers || !canViewUsers}
                       onChange={e => setInviteForm(prev => ({ ...prev, deleteScope: e.target.value }))}
                     >
                       {scopeOptions.map(scope => <option key={scope} value={scope}>{formatAccessScope(scope)}</option>)}
                     </Select>
                   </Field>
                 </div>
-                {inviteError && <div className="notice error">{inviteError}</div>}
+                {inviteError && <div className="notice error" role="alert">{inviteError}</div>}
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
-                  <Button onClick={onInviteMember} disabled={inviteLoading || !canInviteMembers || !canViewUsers}>
+                  <Button onClick={onInviteMember} disabled={inviteLoading || !canManageMembers || !canViewUsers}>
                     {inviteLoading ? 'Добавление...' : 'Добавить сотрудника'}
                   </Button>
                 </div>
@@ -1008,7 +1022,7 @@ export default function PartnersAdminPage() {
             </>
           )}
           {!detailLoading && !detailError && !selectedPartner && (
-            <div className="empty-state">Выберите партнёра из списка, чтобы открыть карточку.</div>
+            <div className="empty-state">Выберите организацию из списка, чтобы открыть карточку.</div>
           )}
         </div>
       </div>

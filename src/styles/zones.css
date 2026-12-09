@@ -1,0 +1,109 @@
+.zones-registry .page-heading a { white-space: nowrap; }
+.zone-toolbar { justify-content: flex-start; }
+.zone-toolbar .registry-search { width: min(100%, 240px); }
+.zone-filters > .select { max-width: min(100%, 146px); }
+.zone-table-options > .select { max-width: min(100%, 160px); }
+.zone-filters, .zone-table-options, .zone-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.zone-table-options { margin-inline-start: auto; }
+.zone-columns { position: relative; }
+.zone-columns summary { list-style: none; cursor: pointer; }
+.zone-columns summary::-webkit-details-marker { display: none; }
+.zone-column-menu {
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  display: grid;
+  gap: var(--space-2);
+  min-width: 155px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.zone-column-menu label, .zone-pagination label { display: flex; align-items: center; gap: var(--space-2); }
+.zone-extra-menu { width: min(260px, calc(100vw - 32px)); max-width: 100vw; inset-inline: 0 auto; }
+.zone-extra-menu label { display: grid; gap: var(--space-1); min-width: 0; }
+.zone-extra-menu .select { width: 100%; min-width: 0; }
+@media (max-width: 1100px) {
+  .zone-extra-filters[open] { flex: 1 1 100%; }
+  .zone-extra-menu { position: static; width: 100%; margin-top: var(--space-2); box-shadow: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+}
+.zone-table { min-width: 640px; }
+.zone-table tbody tr:has(.zone-open) { cursor: pointer; }
+.zone-table th, .zone-table td { height: 52px; padding-block: var(--space-1); }
+.zone-table .zone-check, .zone-table .zone-open-column { width: 48px; text-align: center; }
+.zone-check input, .zone-column-menu input { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--accent); }
+.zone-table thead .zone-selection-header th { background: var(--sidebar-bg); color: var(--sidebar-text); }
+[data-theme='dark'] .zone-table thead .zone-selection-header th { background: var(--sidebar-active); }
+.zone-bulk-actions .button { border-color: var(--sidebar-border); color: var(--sidebar-text); }
+.zone-bulk-actions .button:hover:not(:disabled) { background: var(--sidebar-border); }
+.zone-open { min-width: 34px; justify-content: center; }
+.zone-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.zones-registry .button:has(.ui-icon) { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; }
+.zone-pagination { flex-wrap: wrap; }
+.zone-pagination .input { width: 64px; }
+.zone-pagination .ui-icon { width: 20px; height: 20px; }
+.zone-page-number { display: inline-flex; align-items: center; gap: var(--space-2); }
+.zone-detail-panel { overflow-wrap: anywhere; }
+.zone-detail-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.zone-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); }
+.zone-preview { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.zone-preview h3 { margin: 0; }
+.zone-preview a { justify-self: start; }
+.zone-preview-frame, .zone-preview-map { position: relative; }
+.zone-preview-frame img { display: block; width: 100%; height: auto; }
+.zone-preview-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zone-preview-frame polygon { fill: #11a66b60; stroke: #c4ffdd; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.zone-readonly-map, .zone-preview-placeholder { min-height: 180px; height: 240px; }
+.zone-preview-placeholder { display: grid; place-items: center; background: var(--surface-muted, var(--panel)); }
+.zone-preview-map .zone-preview-placeholder { position: absolute; inset: 0; }
+.zone-schematic { height: 80%; width: 80%; }
+.zone-schematic path { fill: #11a66b60; stroke: var(--link); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+.zone-create-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+.zone-create-tabs button {
+  min-height: 40px;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.zone-create-tabs button[aria-selected='true'] { border-color: var(--link); color: var(--link); font-weight: 650; }
+.zone-create-panel { display: grid; gap: var(--space-4); }
+.zone-create-fields { display: grid; min-width: 0; gap: var(--space-3); padding: 0; margin: 0; border: 0; }
+.zone-create-fields > .button { justify-self: start; }
+.zone-create-properties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.zone-create-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.zone-create-footer .small { margin-inline-end: auto; }
+.zone-create-frame { position: relative; width: min(100%, 880px); line-height: 0; cursor: crosshair; }
+.zone-create-frame img { display: block; width: 100%; border-radius: var(--radius-control); }
+.zone-create-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zone-create-frame polyline { fill: #12634242; stroke: #c4ffdd; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.zone-frame-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.zone-frame-point[data-selected="true"] { width: 26px; height: 26px; border: 2px solid var(--accent);
+  background: var(--panel); color: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+.zone-create .geometry-vertex-fields { width: min(100%, 440px); }
+.zone-create-map { min-height: 300px; height: min(52vh, 560px); overflow: hidden; border-radius: var(--radius-control); }
+.zone-create-map .yandex-map-host { height: 100%; }

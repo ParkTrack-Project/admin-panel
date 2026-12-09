@@ -1,332 +1,261 @@
-import { useEffect, useMemo, useState } from 'react';
-import { api } from '@/api/client';
-import { Button } from '@/components/UiKit';
-import { navigate } from '@/router/routes';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, type Camera } from '@/api/client';
+import type { AnalyticsDetectorHealthItem } from '@/api/analytics';
+import { listAllZones } from '@/api/zones';
 import { useSessionStore } from '@/auth/sessionStore';
-import type { Camera } from '@/api/client';
+import { UiIcon } from '@/components/UiIcon';
+import { Button, DataState, StatusPill } from '@/components/UiKit';
+import { freshnessLimit, overviewIssues, overviewOccupancy, type IssueSeverity, type OverviewIssue } from '@/dashboard/overview';
+import { canAccessRoute } from '@/router/appNavigation';
+import { routeHref } from '@/router/routes';
 import type { ParkingZone } from '@/types';
 
-type DashboardState = {
-  loading: boolean;
-  cameras: Camera[];
-  zones: ParkingZone[];
-  error?: string;
+type OverviewData = {
+  cameras: Camera[] | undefined;
+  zones: ParkingZone[] | undefined;
+  health: AnalyticsDetectorHealthItem[];
+  unavailable: string[];
+  loadedAt?: number;
 };
 
-function formatDate(dateStr?: string) {
-  if (!dateStr) return '—';
-  try {
-    return new Date(dateStr).toLocaleString('ru-RU');
-  } catch {
-    return dateStr;
-  }
-}
-
-function formatConfidence(value?: number) {
-  if (typeof value !== 'number') return '—';
-  return `${(value * 100).toFixed(0)}%`;
-}
-
-function getRejectedStatus(result: PromiseSettledResult<unknown>) {
-  if (result.status !== 'rejected') return undefined;
-  const reason = result.reason as { status?: unknown } | undefined;
-  return typeof reason?.status === 'number' ? reason.status : undefined;
-}
-
-function formatDashboardLoadError(results: Array<{
-  label: string;
-  result: PromiseSettledResult<unknown>;
-  ignoreStatuses?: number[];
-}>) {
-  const failed = results
-    .filter(({ result, ignoreStatuses }) => {
-      if (result.status !== 'rejected') return false;
-      const status = getRejectedStatus(result);
-      return !status || !ignoreStatuses?.includes(status);
-    })
-    .map(result => result.label);
-
-  if (!failed.length) return undefined;
-  return `Не удалось обновить: ${failed.join(', ')}. Остальные данные загружены.`;
-}
+const initialData: OverviewData = { cameras: undefined, zones: undefined, health: [], unavailable: [] };
+const maxAge = freshnessLimit(import.meta.env.VITE_ANALYTICS_STALE_MINUTES);
+const number = new Intl.NumberFormat('ru-RU');
+const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
 export default function DashboardPage() {
-  const currentPartnerId = useSessionStore(state => state.currentPartnerId);
-  const [state, setState] = useState<DashboardState>({
-    loading: false,
-    cameras: [],
-    zones: []
-  });
+  const partnerId = useSessionStore(state => state.currentPartnerId);
+  const canOpenCameras = useSessionStore(state => canAccessRoute('cameras', state));
+  const canOpenZones = useSessionStore(state => canAccessRoute('zones', state));
+  const canReview = useSessionStore(state => state.hasPermission('analytics.view'));
+  const canOpenAnalytics = useSessionStore(state => canAccessRoute('analytics', state));
+  const canCreate = useSessionStore(state => state.hasPermission('cameras.create'));
+  const canCreateZone = useSessionStore(state => state.hasPermission('zones.create'));
+  const canEditZones = useSessionStore(state => state.hasPermission('zones.update'));
+  const [data, setData] = useState(initialData);
+  const [loading, setLoading] = useState(true);
+  const [requestNumber, setRequestNumber] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const [severity, setSeverity] = useState<IssueSeverity | 'all'>('all');
+  const attentionHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-    async function load() {
-      setState(prev => ({ ...prev, loading: true, error: undefined }));
-      try {
-        const [cameras, zones] = await Promise.allSettled([
-          api.listCameras({ partner_id: currentPartnerId }),
-          api.listZones({ partner_id: currentPartnerId })
-        ]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    const requestedAt = Date.now();
+    const filters = { partner_id: partnerId };
+    void Promise.allSettled([
+      canOpenCameras ? api.listCameras(filters, signal) : Promise.resolve(undefined),
+      canOpenZones ? listAllZones(filters, signal) : Promise.resolve(undefined),
+      canOpenZones && canReview ? api.analytics.detectorHealth({
+        ...filters,
+        from: new Date(requestedAt - 60 * 60_000).toISOString(),
+        to: new Date(requestedAt).toISOString()
+      }, signal) : Promise.resolve(undefined)
+    ]).then(([cameras, zones, health]) => {
+      if (signal.aborted) return;
+      const loadedAt = Date.now();
+      const unavailable: string[] = [];
+      if (cameras.status === 'rejected') unavailable.push('реестр камер');
+      if (zones.status === 'rejected') unavailable.push('реестр зон');
+      if (health.status === 'rejected') unavailable.push('диагностика распознавания');
+      setData(previous => ({
+        cameras: cameras.status === 'fulfilled' ? cameras.value : previous.cameras,
+        zones: zones.status === 'fulfilled' ? zones.value : previous.zones,
+        health: health.status === 'fulfilled' ? health.value?.items ?? [] : [],
+        unavailable,
+        loadedAt: unavailable.length ? previous.loadedAt : loadedAt
+      }));
+      setNow(loadedAt);
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [partnerId, canOpenCameras, canOpenZones, canReview, requestNumber]);
 
-        if (cancelled) return;
-
-        setState({
-          loading: false,
-          cameras: cameras.status === 'fulfilled' ? cameras.value : [],
-          zones: zones.status === 'fulfilled' ? zones.value : [],
-          error: formatDashboardLoadError([
-            { label: 'камеры', result: cameras, ignoreStatuses: [401, 403] },
-            { label: 'зоны', result: zones }
-          ])
-        });
-      } catch (error: any) {
-        if (!cancelled) {
-          setState({
-            loading: false,
-            cameras: [],
-            zones: [],
-            error: String(error?.message || error)
-          });
-        }
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentPartnerId]);
-
-  const metrics = useMemo(() => {
-    const activeCameras = state.cameras.filter(camera => camera.is_active !== false);
-    const inactiveCameras = state.cameras.length - activeCameras.length;
-    const paidZones = state.zones.filter(zone => zone.pay > 0);
-    const activeZones = state.zones.filter(zone => zone.is_active !== false);
-    const freePlaces = state.zones.reduce((sum, zone) => {
-      if (typeof zone.free_count === 'number') return sum + zone.free_count;
-      if (typeof zone.occupied === 'number') return sum + Math.max(0, zone.capacity - zone.occupied);
-      return sum;
-    }, 0);
-    const avgConfidenceZones = state.zones.filter(zone => typeof zone.confidence === 'number');
-    const avgConfidence = avgConfidenceZones.length
-      ? avgConfidenceZones.reduce((sum, zone) => sum + (zone.confidence ?? 0), 0) / avgConfidenceZones.length
-      : undefined;
-
-    return {
-      activeCameras: activeCameras.length,
-      inactiveCameras,
-      paidZones: paidZones.length,
-      activeZones: activeZones.length,
-      freePlaces,
-      avgConfidence
-    };
-  }, [state.cameras, state.zones]);
-
-  const staleCameras = useMemo(
-    () =>
-      [...state.cameras]
-        .sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')))
-        .slice(0, 5),
-    [state.cameras]
+  const occupancy = useMemo(() => overviewOccupancy(data.zones ?? [], now, maxAge), [data.zones, now]);
+  const issues = useMemo(
+    () => overviewIssues(data.cameras ?? [], data.zones ?? [], data.health, now, maxAge),
+    [data.cameras, data.zones, data.health, now]
   );
-
-  const zoneWatchlist = useMemo(
-    () =>
-      [...state.zones]
-        .sort((a, b) => {
-          const aFree = typeof a.free_count === 'number' ? a.free_count : (typeof a.occupied === 'number' ? Math.max(0, a.capacity - a.occupied) : Number.MAX_SAFE_INTEGER);
-          const bFree = typeof b.free_count === 'number' ? b.free_count : (typeof b.occupied === 'number' ? Math.max(0, b.capacity - b.occupied) : Number.MAX_SAFE_INTEGER);
-          return aFree - bFree;
-        })
-        .slice(0, 5),
-    [state.zones]
-  );
-
-  const camerasWithoutMap = useMemo(
-    () => state.cameras.filter(camera => camera.latitude === null || camera.latitude === undefined || camera.longitude === null || camera.longitude === undefined).slice(0, 4),
-    [state.cameras]
-  );
-
-  const zonesWithoutGeometry = useMemo(
-    () =>
-      state.zones
-        .filter(zone => {
-          const hasImageGeometry = (zone.image_polygon ?? zone.image_quad)?.length === 4;
-          const hasMapGeometry = Boolean(zone.geometry?.coordinates?.[0]?.length) || zone.points.some(point => point.latitude !== null && point.longitude !== null);
-          return !hasImageGeometry || !hasMapGeometry;
-        })
-        .slice(0, 4),
-    [state.zones]
-  );
+  const critical = issues.filter(issue => issue.severity === 'critical').length;
+  const affected = new Set(issues.map(issue => issue.entity + '-' + issue.objectId)).size;
+  const disabledCameras = data.cameras?.filter(camera => camera.is_active === false).length;
+  const disabledZones = data.zones?.filter(zone => zone.is_active === false).length;
+  const groups = new Map<string, typeof issues>();
+  for (const issue of issues) {
+    if (severity !== 'all' && severity !== issue.severity) continue;
+    const items = groups.get(issue.kind) ?? [];
+    items.push(issue);
+    groups.set(issue.kind, items);
+  }
+  const zoneToMark = canEditZones && issues.find(issue => issue.id.startsWith('zone-geometry-'));
+  const reviewCameraId = canReview && issues.find(issue => issue.id.startsWith('zone-health-'))?.cameraId;
+  const haveResults = data.cameras !== undefined || data.zones !== undefined;
 
   return (
-    <section className="page-stack">
+    <section className="page-stack dashboard-page">
       <div className="page-heading">
         <div>
           <h1>Обзор</h1>
-          <p>Операционный контур ParkTrack и быстрый срез по камерам и зонам</p>
+          <p>Парковочная инфраструктура{data.loadedAt && ' · обновлено в ' + time.format(data.loadedAt)}</p>
         </div>
-        <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <Button variant="ghost" onClick={() => navigate('zones')}>К зонам</Button>
-          <Button onClick={() => navigate('cameras')}>К камерам</Button>
+        <div className="dashboard-heading-actions">
+          <Button type="button" variant="outline" className="icon-button" aria-label={loading && haveResults ? 'Обновление…' : 'Обновить'}
+            title="Обновить показатели" disabled={loading} onClick={() => setRequestNumber(sequence => sequence + 1)}><UiIcon name="refresh" /></Button>
+          {canOpenCameras && <a className="button outline dashboard-heading-link" href={routeHref('cameras')}>Все камеры</a>}
+          {canOpenAnalytics && <a className="button primary dashboard-heading-link" href={routeHref('analytics')}>Аналитика</a>}
         </div>
       </div>
 
-      {state.error && <div className="notice warning">{state.error}</div>}
+      {data.unavailable.length > 0 && (
+        <div className="notice warning" role="status">Недоступны данные: {data.unavailable.join(', ')}.</div>
+      )}
 
-      <div className="metric-grid dashboard-metric-grid">
-        <MetricCard label="Камеры" value={state.cameras.length} hint={`${metrics.activeCameras} активных · ${metrics.inactiveCameras} неактивных`} />
-        <MetricCard label="Зоны" value={state.zones.length} hint={`${metrics.activeZones} активных · ${metrics.paidZones} платных`} />
-        <MetricCard label="Свободные места" value={metrics.freePlaces} />
-        <MetricCard label="Средняя уверенность" value={formatConfidence(metrics.avgConfidence)} />
+      <div className="metric-grid dashboard-metric-grid" aria-busy={loading}>
+        {canOpenCameras && <MetricCard label="Камеры" value={data.cameras?.length}
+          detail={data.cameras && number.format(data.cameras.length - (disabledCameras ?? 0)) + ' включены'}
+          href={data.cameras && routeHref('cameras')} />}
+        {canOpenZones && <>
+          <MetricCard label="Парковочные зоны" value={data.zones?.length}
+            detail={data.zones && number.format(data.zones.length - (disabledZones ?? 0)) + ' активны'}
+            href={data.zones && routeHref('zones')} />
+          <MetricCard label="Свободные места" value={occupancy.observedZones ? occupancy.free : undefined}
+            detail={occupancy.observedZones
+              ? 'Из ' + number.format(occupancy.capacity) + ' мест со свежими данными'
+              : (data.zones && 'Свежих наблюдений нет')}
+            href={occupancy.observedZones ? routeHref('zones', { attention: 'fresh' }) : undefined} />
+        </>}
+        <MetricCard label="Требуют внимания" value={haveResults ? affected : undefined}
+          detail={haveResults ? number.format(critical) + ' критичных сигналов' : undefined}
+          onClick={haveResults ? () => attentionHeading.current?.focus() : undefined} />
       </div>
 
-      <div className="details-grid dashboard-primary-grid">
-        <div className="section-panel dashboard-watchlist-panel">
+      <div className="dashboard-overview-grid">
+        <section className="section-panel">
           <div className="dashboard-panel-heading">
-            <h2>Зоны внимания</h2>
-            <Button variant="ghost" onClick={() => navigate('zones')}>Все зоны</Button>
+            <h2 ref={attentionHeading} tabIndex={-1}>Требуют внимания</h2>
           </div>
-          <div className="dashboard-list dashboard-watchlist">
-            {zoneWatchlist.map(zone => {
-              const freeCount = typeof zone.free_count === 'number'
-                ? zone.free_count
-                : typeof zone.occupied === 'number'
-                  ? Math.max(0, zone.capacity - zone.occupied)
-                  : '—';
+          <div className="dashboard-severity" role="group" aria-label="Критичность">
+            {([
+              ['all', 'Все', issues.length],
+              ['critical', 'Критичные', critical],
+              ['warning', 'Предупреждения', issues.length - critical]
+            ] as const).map(([key, title, count]) => (
+              <button type="button" key={key} aria-pressed={severity === key} onClick={() => setSeverity(key)}>
+                {title} · {count}
+              </button>
+            ))}
+          </div>
+          {loading && !haveResults && <DataState tone="loading">Загружаем состояние инфраструктуры…</DataState>}
+          {!loading && groups.size === 0 && (
+            <DataState tone="empty">
+              {haveResults ? <span className="dashboard-empty-copy"><UiIcon name="circle-check" /><span>
+                <strong>{severity === 'all' ? 'Нет активных сигналов' : 'В этой категории сигналов нет.'}</strong>
+                {severity === 'all' && <small>По доступным камерам и парковочным зонам.</small>}
+              </span></span> : 'Состояние инфраструктуры недоступно.'}
+            </DataState>
+          )}
+          {[...groups].map(([kind, items]) => <IssueGroup key={kind} kind={kind} items={items} />)}
+        </section>
 
-              return (
-                <button
-                  type="button"
-                  key={String(zone.id)}
-                  className="dashboard-list-item"
-                  onClick={() => navigate('zones')}
-                >
-                  <div>
-                    <strong>Зона #{String(zone.id)}</strong>
-                    <div className="small">Камера #{zone.camera_id} · {zone.zone_type}</div>
-                  </div>
-                  <div className="dashboard-item-meta">
-                    <strong>{freeCount} свободно</strong>
-                    <span className="small">Уверенность: {formatConfidence(zone.confidence)}</span>
-                  </div>
-                </button>
-              );
-            })}
-            {!zoneWatchlist.length && <div className="empty-state">Зоны пока не загружены.</div>}
-          </div>
-        </div>
-
-        <div className="section-panel">
-          <h2>Быстрые действия</h2>
-          <div className="dashboard-action-grid">
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('cameras')}>
-              <strong>Проверить камеры</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('zones')}>
-              <strong>Проверить зоны</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('profile')}>
-              <strong>Открыть профиль</strong>
-            </button>
-            <button type="button" className="dashboard-action-card" onClick={() => navigate('users')}>
-              <strong>Управлять пользователями</strong>
-            </button>
-          </div>
-        </div>
+        {(zoneToMark || canReview || (canOpenCameras && canCreate) || (canOpenZones && canCreateZone)) && (
+          <section className="section-panel">
+            <h2>Быстрые действия</h2>
+            <div className="dashboard-action-grid">
+              {zoneToMark && <DashboardAction label="Разметить зону" detail={zoneToMark.title}
+                href={routeHref('zones', { zoneId: zoneToMark.objectId })} />}
+              {canReview && canOpenAnalytics && <DashboardAction label="Проверить распознавания"
+                detail={reviewCameraId ? data.cameras?.find(camera => camera.camera_id === reviewCameraId)?.title ?? 'Камера #' + reviewCameraId : 'История детекций и оценка качества'}
+                href={reviewCameraId ? routeHref('analytics', { view: 'camera', cameraId: String(reviewCameraId), section: 'detections' }) : routeHref('analytics', { tab: 'detections' })} />}
+              {canOpenZones && canCreateZone && <DashboardAction label="Создать парковочную зону"
+                detail="Контур на кадре и геометрия на карте" href={routeHref('zones', { create: '1' })} />}
+              {canOpenCameras && canCreate && <DashboardAction label="Добавить камеру" detail="Подключить источник видеопотока"
+                href={routeHref('cameras', { create: '1' })} />}
+            </div>
+          </section>
+        )}
       </div>
 
-      <div className="details-grid dashboard-summary-grid">
-        <div className="section-panel">
-          <h2>Камеры без координат</h2>
-          <div className="dashboard-list">
-            {camerasWithoutMap.map(camera => (
-              <button
-                type="button"
-                key={camera.camera_id}
-                className="dashboard-list-item"
-                onClick={() => navigate('cameras')}
-              >
-                <div>
-                  <strong>{camera.title}</strong>
-                  <div className="small">#{camera.camera_id}</div>
-                </div>
-                <span className="small">Координаты не заданы</span>
-              </button>
-            ))}
-            {!camerasWithoutMap.length && <div className="empty-state">Все камеры уже привязаны к карте.</div>}
+      {haveResults && (
+        <section className="section-panel dashboard-disabled">
+          <h2>Отключённые объекты</h2>
+          <div className="dashboard-disabled-links">
+            {!!disabledCameras && <a href={routeHref('cameras', { status: 'inactive' })}>Камеры · {number.format(disabledCameras)}</a>}
+            {!!disabledZones && <a href={routeHref('zones', { status: 'inactive' })}>Зоны · {number.format(disabledZones)}</a>}
+            {!!(disabledCameras || disabledZones) && <span>Управляйте активностью объектов в реестрах.</span>}
+            {!disabledCameras && !disabledZones && <span>Среди загруженных объектов отключённых нет.</span>}
           </div>
-        </div>
-
-        <div className="section-panel">
-          <h2>Зоны с неполной геометрией</h2>
-          <div className="dashboard-list">
-            {zonesWithoutGeometry.map(zone => (
-              <button
-                type="button"
-                key={String(zone.id)}
-                className="dashboard-list-item"
-                onClick={() => navigate('zones')}
-              >
-                <div>
-                  <strong>Зона #{String(zone.id)}</strong>
-                  <div className="small">Камера #{zone.camera_id}</div>
-                </div>
-                <div className="dashboard-item-meta">
-                  <span className="small">Кадр: {(zone.image_polygon ?? zone.image_quad)?.length ?? 0}/4</span>
-                  <span className="small">Карта: {zone.points.filter(point => point.latitude !== null && point.longitude !== null).length}/4</span>
-                </div>
-              </button>
-            ))}
-            {!zonesWithoutGeometry.length && <div className="empty-state">У зон есть базовая геометрия на изображении и на карте.</div>}
-          </div>
-        </div>
-
-        <div className="section-panel">
-          <h2>Недавно обновлённые камеры</h2>
-          <div className="dashboard-list">
-            {staleCameras.map(camera => (
-              <button
-                type="button"
-                key={camera.camera_id}
-                className="dashboard-list-item"
-                onClick={() => navigate('cameras')}
-              >
-                <div>
-                  <strong>{camera.title}</strong>
-                  <div className="small">#{camera.camera_id} • {camera.source}</div>
-                </div>
-                <div className="dashboard-item-meta">
-                  <span className={`status-pill ${camera.is_active === false ? 'paused' : 'active'}`}>
-                    {camera.is_active === false ? 'Неактивна' : 'Активна'}
-                  </span>
-                  <span className="small">{formatDate(camera.updated_at)}</span>
-                </div>
-              </button>
-            ))}
-            {!staleCameras.length && <div className="empty-state">Камеры пока не загружены.</div>}
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
     </section>
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  hint
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
-}) {
+function IssueGroup({ kind, items }: { kind: string; items: OverviewIssue[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? items : items.slice(0, 4);
   return (
-    <div className="metric-card">
-      <div className="metric-label">{label}</div>
-      <div className="metric-value">{value}</div>
-      {hint && <div className="small" style={{ marginTop: 8 }}>{hint}</div>}
-    </div>
+    <section className="dashboard-issue-group">
+      <h3>
+        {kind} <span>{items.length}</span>
+        {items[0]?.id.startsWith('camera-coords-') && (
+          <a href={routeHref('cameras', { attention: 'coordinates', status: 'active' })}>В реестр</a>
+        )}
+      </h3>
+      <ul>
+        {visible.map(issue => (
+          <li key={issue.id}>
+            <a className="dashboard-issue" href={routeHref(issue.entity, {
+              [issue.entity === 'cameras' ? 'cameraId' : 'zoneId']: issue.objectId
+            })}>
+              <span>
+                <strong>{issue.title}</strong>
+                {issue.detail && <small>{issue.detail}</small>}
+              </span>
+              <StatusPill tone={issue.severity === 'critical' ? 'error' : 'warning'}>
+                {issue.severity === 'critical' ? 'Критично'
+                  : issue.id.startsWith('zone-geometry-') ? 'Разметка'
+                  : issue.id.startsWith('camera-coords-') ? 'Координаты'
+                  : issue.kind === 'Данные устарели' ? 'Устарело' : 'Внимание'}
+              </StatusPill>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {items.length > 4 && <Button type="button" variant="ghost" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>{expanded ? 'Свернуть' : 'Показать ещё ' + (items.length - 4)}</Button>}
+    </section>
   );
+}
+
+function DashboardAction({ label, detail, href }: { label: string; detail?: string; href: string }) {
+  return (
+    <a className="dashboard-action-card" href={href}>
+      <span><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
+      <UiIcon name="arrow-up-right" />
+    </a>
+  );
+}
+
+function MetricCard({ label, value, detail, href, onClick }: {
+  label: string;
+  value?: number;
+  detail?: string;
+  href?: string;
+  onClick?: () => void;
+}) {
+  const contents = <>
+    <span className="metric-label">{label}</span>
+    <strong className="metric-value">{value === undefined ? '—' : number.format(value)}</strong>
+    {detail && <span className="dashboard-kpi-detail">{detail}</span>}
+  </>;
+  if (href) return <a className="metric-card dashboard-metric-link" href={href}>{contents}</a>;
+  if (onClick) return <button type="button" className="metric-card dashboard-metric-link" onClick={onClick}>{contents}</button>;
+  return <div className="metric-card">{contents}</div>;
 }
