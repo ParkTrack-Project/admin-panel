@@ -685,11 +685,8 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 7,
+        "apiRequests": 4,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 1,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
           "GET /api/v1/partners": 1,
@@ -765,11 +762,8 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 7,
+        "apiRequests": 4,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 1,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
           "GET /api/v1/partners": 1,
@@ -845,12 +839,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
           "GET /api/v1/admin/analytics/cameras/2/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 2,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
           "GET /api/v1/admin/cameras/2/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -927,12 +918,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
           "GET /api/v1/admin/analytics/cameras/2/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 2,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
           "GET /api/v1/admin/cameras/2/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -1009,12 +997,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
           "GET /api/v1/admin/analytics/cameras/2/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 2,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
           "GET /api/v1/admin/cameras/2/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -1081,12 +1066,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/cameras/1/detections": 1,
           "GET /api/v1/admin/analytics/cameras/2/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 2,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
           "GET /api/v1/admin/cameras/2/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -1153,11 +1135,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 10,
+        "apiRequests": 8,
         "apiByRoute": {
           "GET /api/v1/admin/analytics/cameras/1/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 1,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
           "GET /api/v1/admin/cameras/1/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -1225,11 +1205,9 @@
             "gzipBytes": 14545
           }
         },
-        "apiRequests": 10,
+        "apiRequests": 8,
         "apiByRoute": {
           "GET /api/v1/admin/analytics/cameras/1/detections": 1,
-          "GET /api/v1/admin/analytics/detections/1000": 1,
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
           "GET /api/v1/admin/cameras/1/snapshot": 1,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -2351,12 +2329,9 @@
             "gzipBytes": 13666
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
-          "GET /api/v1/admin/analytics/detections/998/snapshot": 2,
           "GET /api/v1/admin/analytics/detections/999/my-feedback": 1,
-          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
           "GET /api/v1/admin/analytics/feedback": 2,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -2422,12 +2397,9 @@
             "gzipBytes": 13666
           }
         },
-        "apiRequests": 11,
+        "apiRequests": 6,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 2,
-          "GET /api/v1/admin/analytics/detections/998/snapshot": 2,
           "GET /api/v1/admin/analytics/detections/999/my-feedback": 1,
-          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
           "GET /api/v1/admin/analytics/feedback": 2,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 1,
@@ -2493,10 +2465,8 @@
             "gzipBytes": 13666
           }
         },
-        "apiRequests": 9,
+        "apiRequests": 7,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
-          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
           "GET /api/v1/admin/analytics/feedback": 3,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 2,
@@ -2562,10 +2532,8 @@
             "gzipBytes": 13666
           }
         },
-        "apiRequests": 9,
+        "apiRequests": 7,
         "apiByRoute": {
-          "GET /api/v1/admin/analytics/detections/1000/snapshot": 1,
-          "GET /api/v1/admin/analytics/detections/999/snapshot": 1,
           "GET /api/v1/admin/analytics/feedback": 3,
           "GET /api/v1/auth/me": 1,
           "GET /api/v1/cameras": 2,

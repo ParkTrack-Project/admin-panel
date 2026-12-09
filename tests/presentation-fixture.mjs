@@ -1,5 +1,3 @@
-// Illustrative, local-only presentation data. Never used by the real API or
-// the regression fixture; all camera frames reuse the repository's sample.
 import { readFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
 

@@ -9,24 +9,35 @@ const source = ts.transpileModule(readFileSync(`${__dirname}/../src/api/detectio
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText;
 
-function setup(detection, fetch, detectionArtifactResponse) {
+function setup(detection, fetch) {
+  const artifacts = {};
+  const artifactSource = ts.transpileModule(readFileSync(`${__dirname}/../src/api/detectionArtifacts.ts`, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  vm.runInNewContext(artifactSource, {
+    exports: artifacts, URL, fetch, require: name => name === './analytics' ? { analyticsApi: { detection } } : require(name)
+  });
   const exports = {};
   vm.runInNewContext(source, {
     exports, URL, Blob, fetch,
-    require: name => name === './analytics' ? { analyticsApi: { detection, detectionArtifactResponse } } : require(name)
+    require: name => name === './detectionArtifacts' ? artifacts : require(name)
   });
   return exports.buildDetectionArchive;
 }
 
-test('modern batch downloads use canonical protected endpoints without contacting storage URLs', async () => {
+test('canonical batch downloads use the exact published URL without API credentials or extra metadata', async () => {
   const calls = [];
   const bytes = new TextEncoder().encode('0 0.5 0.5 0.2 0.2\r\n');
-  const build = setup(async id => detection(id, { canonical_detection_run_id: id, has_labels: true, yolo_labels_url: 'https://storage.example/file.txt' }),
-    () => { throw new Error('Public storage URL should not be fetched'); }, async (id, kind) => {
-      calls.push([id, kind]); return new Response(bytes, { headers: { 'content-type': 'text/plain' } });
-    });
-  const result = await build({ cameraId: 8, detections: [detection(12)], kind: 'labels' });
-  assert.deepEqual(calls, [['12', 'labels']]);
+  const url = 'https://storage.example/file.txt?signature=a%2Fb';
+  const build = setup(() => assert.fail('unexpected metadata request'), async (link, options) => {
+    calls.push(link);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.headers, undefined);
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    return new Response(bytes, { headers: { 'content-type': 'text/plain' } });
+  });
+  const result = await build({ cameraId: 8, detections: [detection(12, { canonical_detection_run_id: 12, has_labels: true, yolo_labels_url: url })], kind: 'labels' });
+  assert.deepEqual(calls, [url]);
   assert.equal(result.includedCount, 1);
   const extracted = unzipSync(new Uint8Array(await result.archive.blob.arrayBuffer()));
   assert.deepEqual(Object.values(extracted)[0], bytes);

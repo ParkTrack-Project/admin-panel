@@ -99,7 +99,7 @@ function FramePreview({ cameraId, camera, points }: { cameraId: number; camera?:
   const width = size?.x || camera?.image_width;
   const height = size?.y || camera?.image_height;
   return <div className="zone-preview-frame">
-    <img src={url} alt="Кадр камеры с контуром парковочной зоны" onLoad={event => {
+    <img src={url} alt="Кадр камеры с контуром парковочной зоны" referrerPolicy="no-referrer" onLoad={event => {
       setSize({ x: event.currentTarget.naturalWidth, y: event.currentTarget.naturalHeight });
     }} onError={() => setError('Не удалось показать кадр камеры.')} />
     {width && height && <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">

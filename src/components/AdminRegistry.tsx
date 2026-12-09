@@ -28,7 +28,6 @@ export function useRegistryPreference<T extends string | number | boolean | stri
   return [value, setValue] as const;
 }
 
-/** Scroll offsets are not render state. Persist once after scrolling stops. */
 export function useRegistryScrollPosition(registry: string) {
   const key = useRegistryPreferenceKey(registry, 'scroll');
   const [initialOffset] = useState(() => {

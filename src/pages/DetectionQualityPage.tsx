@@ -199,7 +199,7 @@ function QualityResults({ feedback }: { feedback: boolean }) {
     </div>}
     {inbox.error && <p role="alert" className="notice error">{inbox.error}</p>}
     <DetectionSelectionActions runs={runs.filter(run => selected.has(canonicalId(run)))} onClear={() => setSelected(new Set())} onRemove={toggle}
-      onComparisonChange={onComparisonChange} />
+      comparisonOpen={comparisonOpen} onComparisonChange={onComparisonChange} />
     {active && runs.some(run => canonicalId(run) === active) ? <Suspense fallback={<DataState tone="loading">Загрузка просмотра…</DataState>}><DetectionResultReview active={active} onChange={id => {
       setActive(id);
       setActiveFeedback(undefined);

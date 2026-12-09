@@ -115,7 +115,6 @@ export default function UsersAdminPage() {
   const organizationOnly = !isAdmin || userScope === 'organization';
   const canManageUsers = useSessionStore(state => state.hasPermission('admin.users.manage'));
   const canViewPartnerMembers = isAdmin || hasPartnerMemberGrant(sessionUser, currentPartnerId, 'partner_members.view');
-  // Scoped membership writes depend on target-organization enforcement in the API.
   const canInvitePartnerMembers = isAdmin;
   const canViewPartners = useSessionStore(state => state.hasPermission('admin.partners.view'));
   const notifySuccess = useFeedbackStore(state => state.success);
@@ -279,7 +278,6 @@ export default function UsersAdminPage() {
       setSelectedUserId(undefined);
       return;
     }
-    // Registry rows open dedicated profile routes; do not preselect a profile.
   }, [filteredUsers, selectedUserId]);
 
   useEffect(() => {

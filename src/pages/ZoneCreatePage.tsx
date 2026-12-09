@@ -212,7 +212,7 @@ export default function ZoneCreatePage() {
         {tab === tabs[0] && camera && <>
           <div className="small">Отметьте четыре угла на кадре по порядку. Можно использовать координаты и перемещение вершин с клавиатуры. На карте используйте тот же порядок.</div>
           {snapshot.url && <div className="zone-create-frame" onClick={addImagePoint}>
-            <img src={snapshot.url} alt="Кадр выбранной камеры" draggable={false}
+            <img src={snapshot.url} alt="Кадр выбранной камеры" referrerPolicy="no-referrer" draggable={false}
               onLoad={event => setFrameSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
               onError={() => setSnapshot({ error: 'Не удалось показать кадр камеры.' })} />
             {frameSize && <svg aria-hidden="true" viewBox={`0 0 ${frameSize.width} ${frameSize.height}`} preserveAspectRatio="none">

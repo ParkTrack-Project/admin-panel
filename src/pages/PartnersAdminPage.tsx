@@ -130,7 +130,6 @@ export default function PartnersAdminPage() {
   memberTarget.current = selectedPartnerId;
   const canViewMembers = (isAdmin || currentPartnerId === selectedPartnerId)
     && hasPartnerMemberGrant(sessionUser, selectedPartnerId, 'partner_members.view');
-  // Scoped membership writes depend on target-organization enforcement in the API.
   const canManageMembers = isAdmin && selectedPartnerId !== undefined;
   const [selectedPartner, setSelectedPartner] = useState<AdminPartner | undefined>();
   const [detailLoading, setDetailLoading] = useState(false);
