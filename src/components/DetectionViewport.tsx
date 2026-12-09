@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { analyticsApi, type DetectionRunDetail } from '@/api/analytics';
-import { ApiRequestError } from '@/api/http';
-import { acquireDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
+import type { DetectionRunDetail, DetectionRunListItem } from '@/api/analytics';
+import { contextReadSignal } from '@/api/http';
+import { artifactFileExtension, detectionArtifactUrl, fetchPublishedArtifact, hasDetectionArtifact, resolveDetectionArtifact, type DetectionArtifactKind } from '@/api/detectionArtifacts';
+import { loadDetectionPreview, hasDetectionPreview, type PreviewVariant } from '@/api/detectionPreviews';
 import { Button, StatusPill } from './UiKit';
 import { UiIcon } from './UiIcon';
 import { closeDisclosureOnEscape } from '@/utils/focus';
@@ -20,32 +21,51 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
   async function download(kind: typeof variants[number][0] | 'zip') {
     if (downloadingRef.current) return;
     const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, contextReadSignal()]);
     downloadRequest.current = controller;
     downloadingRef.current = true;
     setDownloading(true);
     setError(undefined);
     try {
+      let source: DetectionRunListItem = detail;
+      async function readArtifact(part: DetectionArtifactKind, budget?: number) {
+        let url = detectionArtifactUrl(detail, part);
+        if (!url) {
+          const resolved = await resolveDetectionArtifact(source, part, signal);
+          source = resolved.detail;
+          url = resolved.url;
+        }
+        if (!url) throw new Error('Файл недоступен для этого распознавания.');
+        const response = await fetchPublishedArtifact(url, signal);
+        if (!response.ok) throw new Error(`Хранилище вернуло HTTP ${response.status}.`);
+        if (budget !== undefined && Number(response.headers.get('content-length')) > budget) {
+          await response.body?.cancel();
+          throw new Error('Архив превышает 64 МиБ.');
+        }
+        const blob = await response.blob();
+        const extension = artifactFileExtension(part, blob.type, url);
+        if (!extension || (part !== 'labels' && !blob.size)) throw new Error('Хранилище вернуло файл неожиданного типа или пустое изображение.');
+        return { blob, extension, headers: response.headers };
+      }
       let blob: Blob, filename: string;
       if (kind === 'zip') {
         const files: Record<string, Uint8Array> = {};
         let size = 0;
         for (const [part] of variants) {
-          const response = await analyticsApi.detectionArtifact(id, part, controller.signal);
+          const response = await readArtifact(part, 64 * 1024 * 1024 - size);
           size += response.blob.size;
           if (size > 64 * 1024 * 1024) throw new Error('Архив превышает 64 МиБ.');
-          const ext = part === 'labels' ? 'txt' : response.blob.type === 'image/png' ? 'png' : response.blob.type === 'image/webp' ? 'webp' : 'jpg';
-          files[`${part}.${ext}`] = new Uint8Array(await response.blob.arrayBuffer());
+          files[`${part}.${response.extension}`] = new Uint8Array(await response.blob.arrayBuffer());
         }
         const { zipSync } = await import('fflate');
         blob = new Blob([zipSync(files)], { type: 'application/zip' });
         filename = `detection-${id}.zip`;
       } else {
-        const response = await analyticsApi.detectionArtifact(id, kind, controller.signal);
+        const response = await readArtifact(kind);
         blob = response.blob;
-        const extension = ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' } as Record<string, string>)[blob.type] ?? 'jpg';
-        filename = response.headers.get('content-disposition')?.match(/filename="([^"/\\]+)"/i)?.[1] ?? `detection-${id}-${kind}.${kind === 'labels' ? 'txt' : extension}`;
+        filename = response.headers.get('content-disposition')?.match(/filename="([^"/\\]+)"/i)?.[1] ?? `detection-${id}-${kind}.${response.extension}`;
       }
-      controller.signal.throwIfAborted();
+      signal.throwIfAborted();
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = href;
@@ -54,9 +74,8 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
       try { anchor.click(); } finally { anchor.remove(); }
       window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) {
-      if (!controller.signal.aborted) setError(error instanceof ApiRequestError && error.status === 404
-        ? 'Файл недоступен для защищённого скачивания. Обновите данные или обратитесь в поддержку.'
-        : 'Не удалось скачать артефакт. Повторите попытку.');
+      if (!signal.aborted) setError('Не удалось скачать файл из хранилища. ' + (error instanceof TypeError
+        ? 'Проверьте соединение и настройки CORS.' : error instanceof Error ? error.message : 'Повторите попытку.'));
     } finally {
       downloadingRef.current = false;
       setDownloading(false);
@@ -64,7 +83,7 @@ export default function DetectionViewport({ detail, variant }: { detail: Detecti
   }
 
   const available = { raw: hasDetectionPreview(detail, 'raw'), annotated: hasDetectionPreview(detail, 'annotated'),
-    labels: detail.has_labels ?? Boolean(detail.yolo_labels_url) };
+    labels: hasDetectionArtifact(detail, 'labels') };
   return <div className="detection-viewport">
     <ImagePanes frames={variants.slice(0, 2).filter(([kind]) => comparison || kind === variant).map(([kind, title]) => ({ key: `${id}:${kind}`, detail, variant: kind as PreviewVariant, title }))}
       controls={<Button variant="ghost" aria-pressed={comparison} onClick={() => setComparison(value => !value)}>Сравнить кадры</Button>} />
@@ -165,31 +184,28 @@ function ImagePanes({ frames, controls }: { frames: { key: string; detail: Detec
 }
 
 function ReviewImage({ detail, variant, title }: { detail: DetectionRunDetail; variant: PreviewVariant; title: string }) {
-  const [preview, setPreview] = useState<{ url?: string; error?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
-  const lease = useRef<ReturnType<typeof acquireDetectionPreview>>();
+  const [resolved, setResolved] = useState<{ key: string; url?: string; error?: boolean }>();
+  const [failedKey, setFailedKey] = useState<string>();
+  const directUrl = detectionArtifactUrl(detail, variant);
+  const key = JSON.stringify([detail.camera_id, detail.canonical_detection_run_id ?? detail.detection_run_id, variant, directUrl, attempt]);
+  const preview = attempt === 0 && directUrl ? { url: directUrl, error: false } : resolved?.key === key ? resolved : undefined;
 
   useEffect(() => {
-    let active = true;
-    const image = acquireDetectionPreview(detail, variant);
-    lease.current = image;
-    void image.ready.then(url => {
-      if (active) setPreview({ url });
+    if (attempt === 0 && directUrl) return;
+    const controller = new AbortController();
+    void loadDetectionPreview(detail, variant, controller.signal, attempt > 0).then(url => {
+      if (!controller.signal.aborted) setResolved({ key, url });
     }).catch(() => {
-      if (active) setPreview({ error: true });
+      if (!controller.signal.aborted) setResolved({ key, error: true });
     });
-    return () => {
-      active = false;
-      image.release();
-    };
-  }, [detail, variant, attempt]);
+    return () => controller.abort();
+  }, [detail, variant, attempt, directUrl, key]);
 
-  if (preview.error) return <p className="empty-state" role="alert">Не удалось показать кадр.{' '}
-    <Button variant="ghost" onClick={() => { setPreview({}); setAttempt(value => value + 1); }}>Повторить</Button>
+  if (failedKey === key || preview?.error) return <p className="empty-state" role="alert">Не удалось показать кадр из хранилища.{' '}
+    <Button variant="ghost" onClick={() => setAttempt(value => value + 1)}>Повторить</Button>
   </p>;
-  if (!preview.url) return <p className="empty-state" role="status">Загрузка кадра…</p>;
-  return <img src={preview.url} alt={title} draggable={false} onError={() => {
-    lease.current?.invalidate();
-    setPreview({ error: true });
-  }} />;
+  if (!preview?.url) return <p className="empty-state" role="status">Загрузка кадра…</p>;
+  return <img key={key} src={preview.url} alt={title} referrerPolicy="no-referrer" draggable={false}
+    onError={() => setFailedKey(key)} />;
 }

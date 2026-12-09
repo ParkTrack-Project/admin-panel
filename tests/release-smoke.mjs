@@ -16,6 +16,11 @@ const token = 'local-smoke-only';
 const parkingToken = 'local-smoke-parking-only';
 const viewerToken = 'local-smoke-geometry-viewer';
 
+function storageLinks(id) {
+  const base = `http://127.0.0.1:${port}/__smoke/storage/${id}`;
+  return { raw_snapshot_url: `${base}/raw.${presentation ? 'png' : 'svg'}`, annotated_snapshot_url: `${base}/annotated.svg`, yolo_labels_url: `${base}/labels.txt` };
+}
+
 function createFixture() {
   const now = process.env.LABELER_SMOKE_TIME ? Date.parse(process.env.LABELER_SMOKE_TIME) : Date.now();
   const date = minutes => new Date(now - minutes * 60_000).toISOString();
@@ -47,10 +52,9 @@ function createFixture() {
     camera_id: 1, zone_id: 1, zone_ids: [1], observed_at: date(i + 1), started_at: date(i + 1), finished_at: date(i + 1),
     status: 'success', model_version: 'fixture-v1', detected_cars_count: i % 7, capacity: 10, occupied_count: i % 7,
     free_count: 10 - i % 7, confidence_avg: .92, processing_time_ms: 250, has_raw_snapshot: true, has_annotated_snapshot: true,
-    has_labels: true, has_feedback: i < 3, my_rating: null }));
+    has_labels: true, has_feedback: i < 3, my_rating: null, ...storageLinks(1000 - i) }));
   const legacyRun = { ...rows[0], detection_run_id: 2000, canonical_detection_run_id: undefined,
-    raw_snapshot_url: '/__smoke/legacy-snapshot?variant=raw', annotated_snapshot_url: '/__smoke/legacy-snapshot?variant=annotated',
-    has_feedback: false, has_labels: false };
+    ...storageLinks(2000), yolo_labels_url: null, has_feedback: false, has_labels: false };
   const run = id => Number(id) === legacyRun.detection_run_id ? legacyRun : rows.find(row => row.detection_run_id === Number(id));
   const feedback = [
     { feedback_id: 4, detection_run_id: 1000, rating: 'incorrect', comment: 'Пропущен автомобиль', error_type: 'false_negative_car', created_at: date(.2) },
@@ -99,6 +103,15 @@ function installMock(server) {
     const url = new URL(req.url, `http://localhost:${port}`), params = url.searchParams;
     if (url.pathname === '/__smoke/health') return json(res, { fixture: true, production });
     if (url.pathname === '/__smoke/legacy-snapshot') return snapshot(res, 2000, params.get('variant') === 'annotated');
+    const storage = /^\/__smoke\/storage\/(\d+)\/(raw\.(?:png|svg)|annotated\.svg|labels\.txt)$/.exec(url.pathname);
+    if (storage) {
+      if (req.headers.authorization) return res.writeHead(400, { 'X-Smoke-Unmocked': 'storage-authorization' }).end('Storage must not receive API authorization');
+      const [, id, file] = storage;
+      const run = state.run(id);
+      if (!run) return json(res, { detail: 'File not found' }, 404);
+      if (file === 'labels.txt') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('0 0.5 0.5 0.2 0.2\n');
+      return snapshot(res, Number(id), file === 'annotated.svg');
+    }
     if (url.pathname === '/__smoke/reset' && req.method === 'POST') {
       state = createFixture();
       return res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
@@ -172,7 +185,12 @@ function installMock(server) {
     if (path === '/sources/1') return json(res, sources[0]);
     if (/^\/admin\/cameras\/\d+\/snapshot$/.test(path)) return snapshot(res, 1000, false, [640, 360], Number(path.split('/')[3]));
     const analytics = path.replace(/^\/admin\/analytics/, '');
-    if (analytics === '/detections' || /^\/cameras\/\d+\/detections$/.test(analytics)) return page(res, presentation ? filterPresentationDetections(rows, params, Number(analytics.split('/')[2]) || undefined) : rows, params);
+    const cameraDetections = /^\/cameras\/(\d+)\/detections$/.exec(analytics);
+    if (analytics === '/detections' || cameraDetections) {
+      const cameraId = cameraDetections ? Number(cameraDetections[1]) : undefined;
+      return page(res, presentation ? filterPresentationDetections(rows, params, cameraId)
+        : cameraId === undefined ? rows : rows.filter(row => row.camera_id === cameraId), params);
+    }
     const feedbackDetail = /^\/detections\/(\d+)\/feedback\/(\d+)$/.exec(analytics);
     if (feedbackDetail) {
       const item = fixture.feedback.find(row => row.detection_run_id === Number(feedbackDetail[1]) && row.feedback_id === Number(feedbackDetail[2]));
@@ -182,8 +200,7 @@ function installMock(server) {
     if (detection) {
       const [, id, operation] = detection, item = run(id);
       if (!item) return json(res, { detail: 'Not found' }, 404);
-      if (operation === 'snapshot') return snapshot(res, Number(id), params.get('variant') === 'annotated');
-      if (operation === 'labels') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Content-Disposition': `attachment; filename="${id}.txt"` }).end('0 0.5 0.5 0.2 0.2\n');
+      if (operation === 'snapshot' || operation === 'labels') return json(res, { detail: 'Obsolete endpoint: use published storage URLs' }, 503);
       if (operation === 'my-feedback') {
         if (method === 'PUT') {
           const rating = await body(req); const saved = { ...rating, detection_run_id: Number(id), feedback_id: fixture.nextFeedbackId++, created_at: date(0), created_by_user_id: actor.user_id, created_by_email: actor.email, created_by_name: actor.full_name, is_read: false, detection: item };

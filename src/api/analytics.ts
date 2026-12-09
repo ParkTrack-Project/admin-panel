@@ -1,4 +1,4 @@
-import { buildQuery, request, requestBinary, requestBlob } from './http';
+import { buildQuery, request } from './http';
 
 export type AnalyticsGranularity = '5m' | '15m' | '1h' | '1d';
 
@@ -247,6 +247,9 @@ export type DetectionRunListItem = {
   has_raw_snapshot?: boolean;
   has_annotated_snapshot?: boolean;
   has_labels?: boolean;
+  raw_snapshot_url?: string | null;
+  annotated_snapshot_url?: string | null;
+  yolo_labels_url?: string | null;
   detection_run_id: number | string;
   camera_id: number;
   zone_id?: number | string | null;
@@ -274,9 +277,6 @@ export type DetectionRunDetail = DetectionRunListItem & {
   error_code?: string | null;
   error_message?: string | null;
   error?: string | null;
-  raw_snapshot_url?: string | null;
-  annotated_snapshot_url?: string | null;
-  yolo_labels_url?: string | null;
   feedback?: DetectionFeedback | null;
 };
 
@@ -411,14 +411,6 @@ export const analyticsApi = {
   },
   async saveMyDetectionFeedback(id: string, data: DetectionFeedbackRequest) {
     return request<DetectionFeedback>('PUT', `/admin/analytics/detections/${encodeURIComponent(id)}/my-feedback`, data);
-  },
-  async detectionArtifact(id: string, variant: 'raw' | 'annotated' | 'labels', signal?: AbortSignal) {
-    const path = `/admin/analytics/detections/${encodeURIComponent(id)}`;
-    return requestBlob(variant === 'labels' ? path + '/labels' : path + '/snapshot?variant=' + variant, signal);
-  },
-  async detectionArtifactResponse(id: string, variant: 'raw' | 'annotated' | 'labels', signal?: AbortSignal) {
-    const path = `/admin/analytics/detections/${encodeURIComponent(id)}`;
-    return requestBinary(variant === 'labels' ? path + '/labels' : path + '/snapshot?variant=' + variant, signal);
   },
   async legacyOccupancySeries(query?: LegacySeriesQuery) {
     return request<LegacyOccupancySeriesPoint[]>('GET', `/occupancy${legacySeriesQuery(query, 'series')}`);

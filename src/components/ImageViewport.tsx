@@ -37,7 +37,7 @@ export default function ImageViewport() {
   })));
   const canCreate = useSessionStore(state => state.hasPermission('zones.create'));
   const canUpdate = useSessionStore(state => state.hasPermission('zones.update'));
-  const [img] = useImage(image?.url ?? '');
+  const [img] = useImage(image?.url ?? '', undefined, 'no-referrer');
   const shortcutsId = useId();
   const stageRef = useRef<KonvaStage>(null);
   const containerRef = useRef<HTMLDivElement>(null);

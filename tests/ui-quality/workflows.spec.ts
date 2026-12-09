@@ -147,7 +147,17 @@ test('mobile feedback filters and bulk read/unread/delete with confirmation', as
 });
 
 test('detection review saves editable rating and downloads all artifact bytes', async ({ page }) => {
+  const storageRequests: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/__smoke/storage/999/')) storageRequests.push(request.url());
+  });
   const review = await openReview(page);
+  const frame = review.locator('.detection-review-media img').first();
+  await expect(frame).toHaveAttribute('src', /\/__smoke\/storage\/999\/raw\.svg$/);
+  await expect.poll(() => frame.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+  await review.getByRole('button', { name: 'С разметкой', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', /\/__smoke\/storage\/999\/annotated\.svg$/);
+  await expect.poll(() => frame.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
   await review.getByRole('combobox', { name: 'Оценка', exact: true }).selectOption('incorrect');
   await review.getByRole('spinbutton', { name: 'Ожидается занято' }).fill('4');
   await review.getByRole('spinbutton', { name: 'Ожидается свободно' }).fill('6');
@@ -173,10 +183,11 @@ test('detection review saves editable rating and downloads all artifact bytes', 
   expect(strFromU8(files[1])).toContain('#999 annotated');
   expect(strFromU8(files[2])).toBe('0 0.5 0.5 0.2 0.2\n');
   const archive = unzipSync(files[3]);
-  expect(Object.keys(archive).sort()).toEqual(['annotated.jpg', 'labels.txt', 'raw.jpg']);
-  expect(Buffer.from(archive['raw.jpg'])).toEqual(Buffer.from(files[0]));
-  expect(Buffer.from(archive['annotated.jpg'])).toEqual(Buffer.from(files[1]));
+  expect(Object.keys(archive).sort()).toEqual(['annotated.svg', 'labels.txt', 'raw.svg']);
+  expect(Buffer.from(archive['raw.svg'])).toEqual(Buffer.from(files[0]));
+  expect(Buffer.from(archive['annotated.svg'])).toEqual(Buffer.from(files[1]));
   expect(Buffer.from(archive['labels.txt'])).toEqual(Buffer.from(files[2]));
+  for (const file of ['raw.svg', 'annotated.svg', 'labels.txt']) expect(storageRequests.some(url => url.endsWith(`/${file}`))).toBeTruthy();
 });
 
 test('selected detections can be compared and added to a named list', async ({ page }) => {
@@ -189,6 +200,7 @@ test('selected detections can be compared and added to a named list', async ({ p
   await button(page, 'Сравнить детекции').click();
   const compare = page.getByRole('region', { name: 'Сравнение распознаваний' });
   await expect(compare.locator('img')).toHaveCount(2);
+  for (const id of [1000, 999]) await expect(compare.locator(`img[src$="/storage/${id}/raw.svg"]`)).toBeVisible();
   const variant = compare.getByRole('button', { name: 'С разметкой', exact: true }).first();
   await variant.focus();
   await variant.press('Enter');

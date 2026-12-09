@@ -213,23 +213,27 @@ test('incorrect registry merges both negative ratings, retains the latest feedba
   assert.deepEqual(reads, [['incorrect', undefined], ['partially_correct', undefined], ['incorrect', 'incorrect-next'], ['partially_correct', 'partial-next']]);
 });
 
-test('camera snapshot cache shares requests and revokes every cached object URL on context change', async () => {
+test('camera snapshot cache shares requests, keeps storage links and revokes live object URLs on context change', async () => {
   let context = new AbortController();
   const calls = [], revoked = [];
   const { fetchCachedCameraSnapshot } = load('api/cameraSnapshotCache', {
     './cameras': { camerasApi: { getSnapshot: async (id, mode) => {
-      calls.push([id, mode]); return { image_url: `blob:${id}-${mode}-${calls.length}` };
+      calls.push([id, mode]);
+      const image_url = mode === 'latest' ? `blob:${id}-${mode}-${calls.length}` : `https://storage.example/${id}/${mode}-${calls.length}.jpg`;
+      return { image_url };
     } } }, './http': { contextReadSignal: () => context.signal }
   }, { URL: { revokeObjectURL: url => revoked.push(url) }, DOMException });
   const first = fetchCachedCameraSnapshot(1, 'detection');
   assert.equal(fetchCachedCameraSnapshot(1, 'detection'), first);
-  assert.equal((await first).image_url, 'blob:1-detection-1');
-  assert.equal((await fetchCachedCameraSnapshot(1, 'detection')).image_url, 'blob:1-detection-1');
+  assert.equal((await first).image_url, 'https://storage.example/1/detection-1.jpg');
+  assert.equal((await fetchCachedCameraSnapshot(1, 'detection')).image_url, 'https://storage.example/1/detection-1.jpg');
   await fetchCachedCameraSnapshot(1, 'annotated');
+  await fetchCachedCameraSnapshot(1, 'latest');
+  await fetchCachedCameraSnapshot(2, 'latest');
   context.abort(); context = new AbortController();
-  assert.deepEqual(revoked, ['blob:1-detection-1', 'blob:1-annotated-2']);
-  assert.equal((await fetchCachedCameraSnapshot(1, 'detection')).image_url, 'blob:1-detection-3');
-  assert.equal(calls.length, 3);
+  assert.deepEqual(revoked, ['blob:1-latest-3', 'blob:2-latest-4']);
+  assert.equal((await fetchCachedCameraSnapshot(1, 'detection')).image_url, 'https://storage.example/1/detection-5.jpg');
+  assert.equal(calls.length, 5);
 });
 
 test('a late snapshot from the previous context is discarded rather than entering the new cache', async () => {
@@ -239,15 +243,24 @@ test('a late snapshot from the previous context is discarded rather than enterin
     './cameras': { camerasApi: { getSnapshot: () => new Promise(resolve => { finish = resolve; }) } },
     './http': { contextReadSignal: () => scope.signal }
   }, { URL: { revokeObjectURL: url => revoked.push(url) }, DOMException });
-  const old = fetchCachedCameraSnapshot(1, 'detection');
+  const old = fetchCachedCameraSnapshot(1, 'latest');
   const reject = assert.rejects(old, { name: 'AbortError' });
   scope.abort(); scope = new AbortController();
   finish({ image_url: 'blob:old-context' });
   await reject;
   assert.deepEqual(revoked, ['blob:old-context']);
-  const next = fetchCachedCameraSnapshot(1, 'detection');
+  const next = fetchCachedCameraSnapshot(1, 'latest');
   finish({ image_url: 'blob:new-context' });
   assert.equal((await next).image_url, 'blob:new-context');
+  const stored = fetchCachedCameraSnapshot(1, 'detection');
+  const storedReject = assert.rejects(stored, { name: 'AbortError' });
+  scope.abort(); scope = new AbortController();
+  finish({ image_url: 'https://storage.example/old.jpg' });
+  await storedReject;
+  assert.deepEqual(revoked, ['blob:old-context', 'blob:new-context']);
+  const storedNew = fetchCachedCameraSnapshot(1, 'detection');
+  finish({ image_url: 'https://storage.example/new.jpg' });
+  assert.equal((await storedNew).image_url, 'https://storage.example/new.jpg');
 });
 
 test('unconfirmed hash changes cannot update nested pages and cancellation restores the old route', async () => {
@@ -274,41 +287,64 @@ test('unconfirmed hash changes cannot update nested pages and cancellation resto
   assert.equal(states.at(-1), '#/zones?zoneId=42');
 });
 
-test('protected preview loads are shared, evicted URLs are revoked and context clears the cache', async () => {
+test('published previews use direct URLs, bound preloads and clear them on context change', async () => {
   let context = new AbortController();
-  const requests = [];
-  const revoked = [];
-  const { acquireDetectionPreview, preloadDetectionPreview } = load('api/detectionPreviews', {
-    './analytics': { analyticsApi: { detectionArtifact: async (id, variant) => {
-      const blob = `${id}-${variant}`;
-      requests.push(blob);
-      return { blob };
-    } } },
-    './http': { contextReadSignal: () => context.signal, ApiRequestError: class extends Error {} }
-  }, { URL: { createObjectURL: blob => `blob:${blob}`, revokeObjectURL: url => revoked.push(url) } });
-  const detail = { detection_run_id: 1, has_raw_snapshot: true, has_annotated_snapshot: true };
+  const images = [];
+  const cleared = [];
+  const artifacts = load('api/detectionArtifacts', {
+    './analytics': { analyticsApi: { detection: () => assert.fail('unexpected details') } }
+  }, { URL, fetch: () => assert.fail('unexpected binary fetch') });
+  const { loadDetectionPreview, preloadDetectionPreview } = load('api/detectionPreviews', {
+    './detectionArtifacts': artifacts, './http': { contextReadSignal: () => context.signal }
+  }, { AbortSignal, Image: class {
+    set src(url) { assert.equal(this.referrerPolicy, 'no-referrer'); this.url = url; images.push(url); }
+    removeAttribute(name) { assert.equal(name, 'src'); cleared.push(this.url); }
+  } });
+  const detail = { detection_run_id: 1, canonical_detection_run_id: 1, camera_id: 8, raw_snapshot_url: 'https://storage.example/1/raw.jpg', annotated_snapshot_url: 'https://storage.example/1/annotated.jpg' };
   preloadDetectionPreview(detail, 'raw');
-  const raw = acquireDetectionPreview(detail, 'raw');
-  const annotated = acquireDetectionPreview(detail, 'annotated');
-  assert.equal(await raw.ready, 'blob:1-raw');
-  assert.equal(await annotated.ready, 'blob:1-annotated');
-  assert.deepEqual(requests, ['1-raw', '1-annotated']);
-  annotated.release();
+  preloadDetectionPreview(detail, 'raw');
+  preloadDetectionPreview(detail, 'annotated');
+  assert.equal(await loadDetectionPreview(detail, 'raw'), detail.raw_snapshot_url);
+  assert.equal(await loadDetectionPreview(detail, 'annotated'), detail.annotated_snapshot_url);
+  assert.deepEqual(images, [detail.raw_snapshot_url, detail.annotated_snapshot_url]);
   for (let id = 2; id <= 25; id++) {
-    const preview = acquireDetectionPreview({ detection_run_id: id }, 'raw');
-    await preview.ready;
-    preview.release();
+    preloadDetectionPreview({ detection_run_id: id, raw_snapshot_url: `https://storage.example/${id}/raw.jpg` }, 'raw');
   }
-  assert.deepEqual(revoked, ['blob:1-annotated']);
-  raw.release();
-  assert.deepEqual(revoked, ['blob:1-annotated', 'blob:1-raw']);
   context.abort();
+  assert.equal(cleared.length, 24);
+  assert.ok(!cleared.includes(detail.raw_snapshot_url));
   context = new AbortController();
-  assert.equal(revoked.length, 26);
-  const newPreview = acquireDetectionPreview(detail, 'raw');
-  await newPreview.ready;
-  newPreview.release();
-  assert.equal(requests.filter(request => request === '1-raw').length, 2);
+  preloadDetectionPreview(detail, 'raw');
+  assert.equal(images.filter(url => url === detail.raw_snapshot_url).length, 2);
+});
+
+test('metadata fallback and explicit retry resolve the current storage URL, and context abort cancels pending previews', async () => {
+  const context = new AbortController();
+  const detail = { detection_run_id: 1, canonical_detection_run_id: 1, camera_id: 8, has_raw_snapshot: true };
+  const calls = [];
+  let hold = false, finish;
+  const artifacts = load('api/detectionArtifacts', {
+    './analytics': { analyticsApi: { detection: async (id, signal) => {
+      calls.push(id);
+      assert.equal(signal.aborted, false);
+      if (hold) return new Promise(resolve => { finish = resolve; });
+      return { ...detail, raw_snapshot_url: `https://storage.example/${calls.length}/raw.jpg` };
+    } } }
+  }, { URL });
+  const { loadDetectionPreview } = load('api/detectionPreviews', {
+    './detectionArtifacts': artifacts, './http': { contextReadSignal: () => context.signal }
+  }, { AbortSignal });
+  const url = await loadDetectionPreview(detail, 'raw');
+  assert.equal(url, 'https://storage.example/1/raw.jpg');
+  assert.equal(await loadDetectionPreview({ ...detail, raw_snapshot_url: url }, 'raw'), url);
+  assert.deepEqual(calls, [1]);
+  assert.equal(await loadDetectionPreview({ ...detail, raw_snapshot_url: url }, 'raw', undefined, true), 'https://storage.example/2/raw.jpg');
+  hold = true;
+  const pending = loadDetectionPreview(detail, 'raw', new AbortController().signal);
+  const rejected = assert.rejects(pending, { name: 'AbortError' });
+  context.abort();
+  finish({ ...detail, raw_snapshot_url: url });
+  await rejected;
 });
 
 test('list additions use 1000-ID batches and retry only failed IDs', async () => {

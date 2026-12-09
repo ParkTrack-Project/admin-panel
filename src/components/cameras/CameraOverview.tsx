@@ -44,7 +44,8 @@ function useCameraSnapshot(cameraId: number, active: boolean) {
     setRevision(value => value + 1);
   }
 
-  return { snapshot, mode, setMode, refresh, allowed, ...access };
+  return { snapshot, mode, setMode, refresh, allowed, ...access,
+    failImage: () => setResult({ key, error: 'Не удалось загрузить изображение. Обновите кадр.' }) };
 }
 
 function CameraLocationPreview({ camera }: { camera: Camera }) {
@@ -85,7 +86,7 @@ type CameraOverviewProps = {
 };
 
 export default function CameraOverview({ camera, active, canViewZones, zones, zonesError, partnerName }: CameraOverviewProps) {
-  const { snapshot, mode, setMode, refresh, allowed, canViewStoredSnapshots, canViewLiveSnapshot } = useCameraSnapshot(camera.camera_id, active);
+  const { snapshot, mode, setMode, refresh, failImage, allowed, canViewStoredSnapshots, canViewLiveSnapshot } = useCameraSnapshot(camera.camera_id, active);
   const preview = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string>();
@@ -166,7 +167,7 @@ export default function CameraOverview({ camera, active, canViewZones, zones, zo
           : snapshot.error ? <div className="notice warning" role="status">{snapshot.error}</div>
             : snapshot.data?.image_url ? <>
               <img className="camera-preview-image" src={snapshot.data.image_url} alt={`Кадр камеры ${camera.title}`}
-                width={camera.image_width} height={camera.image_height} />
+                width={camera.image_width} height={camera.image_height} referrerPolicy="no-referrer" onError={failImage} />
               <div className="small camera-preview-caption">
                 {snapshot.data.captured_at ? formatCameraDate(snapshot.data.captured_at) + ' · ' : ''}
                 {snapshot.data.width ?? camera.image_width} × {snapshot.data.height ?? camera.image_height}

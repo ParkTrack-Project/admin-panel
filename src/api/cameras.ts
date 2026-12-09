@@ -1,5 +1,6 @@
 import { ApiRequestError, buildQuery, request, requestBlob } from './http';
 import { analyticsApi } from './analytics';
+import { resolveDetectionArtifact } from './detectionArtifacts';
 
 export type Camera = {
   camera_id: number;
@@ -99,24 +100,11 @@ async function getStoredCameraSnapshot(
     throw new ApiRequestError('Для камеры пока нет сохранённых распознаваний.', 404);
   }
 
-  const detection = await analyticsApi.detection(latestDetection.detection_run_id, signal);
-  const annotatedUrl = detection.annotated_snapshot_url?.trim();
-  const rawUrl = detection.raw_snapshot_url?.trim();
-  let imageUrl = mode === 'annotated' ? annotatedUrl : rawUrl;
   const variant = mode === 'annotated' ? 'annotated' : 'raw';
-  const available = variant === 'annotated' ? detection.has_annotated_snapshot : detection.has_raw_snapshot;
-  if (detection.canonical_detection_run_id != null && (available ?? Boolean(imageUrl))) {
-    try {
-      const { blob } = await analyticsApi.detectionArtifact(String(detection.canonical_detection_run_id), variant, signal);
-      signal?.throwIfAborted();
-      imageUrl = URL.createObjectURL(blob);
-    } catch (error) {
-      // Published detector links are still supported for display when the detector
-      // has not supplied storage metadata for the protected artifact endpoint.
-      if (!(error instanceof ApiRequestError) || error.status !== 404 || !imageUrl?.startsWith('https://')
-        || /\/admin\/analytics\/detections\/[^/]+\/snapshot(?:\?|$)/.test(imageUrl)) throw error;
-    }
-  } else if (detection.canonical_detection_run_id != null && available === false) imageUrl = undefined;
+  if (latestDetection.camera_id != null && latestDetection.camera_id !== cameraId) {
+    throw new ApiRequestError('Сервер вернул распознавание другой камеры.');
+  }
+  const { detail: detection, url: imageUrl } = await resolveDetectionArtifact({ ...latestDetection, camera_id: cameraId }, variant, signal);
 
   if (!imageUrl) {
     const message = mode === 'annotated'
@@ -127,7 +115,7 @@ async function getStoredCameraSnapshot(
 
   return {
     image_url: imageUrl,
-    captured_at: detection.started_at || detection.finished_at || undefined,
+    captured_at: detection.observed_at || detection.started_at || detection.finished_at || undefined,
     variant,
     detection_run_id: detection.detection_run_id
   };

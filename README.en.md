@@ -333,9 +333,9 @@ The interface supports three camera snapshot modes:
 - `Last detection`: the latest detection's `raw_snapshot_url`;
 - `Latest snapshot`: a fresh frame from the video stream.
 
-The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection ID; artifact availability comes from `/admin/analytics/detections/{id}`. Current API clients load images with authorization via `/admin/analytics/detections/{id}/snapshot?variant=raw|annotated` and labels via `/admin/analytics/detections/{id}/labels`. Missing variants are not substituted. Live frames use `/admin/cameras/{camera_id}/snapshot` and require `admin.monitoring.view`. The bounded cache is cleared when the session or organization changes; refresh invalidates the active variant.
+The list `/admin/analytics/cameras/{camera_id}/detections?limit=1` supplies the latest detection and its published `raw_snapshot_url`, `annotated_snapshot_url`, and `yolo_labels_url` links. Images load directly from object storage. If a link is absent from the list, the client retrieves metadata from `/admin/analytics/detections/{id}`. Missing variants are not substituted. Live frames use `/admin/cameras/{camera_id}/snapshot` and require `admin.monitoring.view`. The bounded cache is cleared when the session or organization changes; refresh invalidates the active variant.
 
-Current API downloads preserve the original bytes and use protected endpoints. Published detector URLs remain a display fallback on HTTP 404, not on access denial. Compatibility with older APIs without canonical IDs uses published links without forwarding API credentials to storage.
+Downloads preserve the original file bytes and use the published storage URLs. API authorization is never forwarded to storage. Cross-origin downloads require the storage server to allow CORS; image previews use the published URLs directly.
 
 On the camera analytics page, start reviewing detections in order. Arrow keys navigate, and 1/2/3 select a rating. Marks can be used for comparisons and saved lists. Quick ZIP downloads of marked images/labels are limited to 64 MiB; saved list exports run in the API worker and create `images/`, `labels/` and `manifest.json` according to the selected options, even after the page is closed.
 

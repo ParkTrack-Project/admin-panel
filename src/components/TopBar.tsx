@@ -304,11 +304,11 @@ export default function TopBar({ returnHref, collapsed, onTogglePanel }: {
 
 async function loadImage(url: string) {
   const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = url;
+  img.referrerPolicy = 'no-referrer';
   await new Promise<void>((res, rej) => {
     img.onload = () => res();
     img.onerror = () => rej(new Error('Image load error'));
+    img.src = url;
   });
   return { url, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight };
 }

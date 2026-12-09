@@ -13,9 +13,14 @@ function setup(url, fetch) {
   const states = [];
   const effects = [];
   const links = [];
+  const artifacts = {};
+  const artifactSource = ts.transpileModule(readFileSync(`${__dirname}/../src/api/detectionArtifacts.ts`, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  vm.runInNewContext(artifactSource, { exports: artifacts, URL, fetch, require: () => ({ analyticsApi: {} }) });
   const exports = {};
   vm.runInNewContext(script, {
-    exports, fetch, AbortController,
+    exports, AbortController, ...artifacts,
     useState: initial => [initial, value => states.push(value)],
     useRef: () => ({}),
     useEffect: effect => effects.push(effect()),
@@ -38,6 +43,12 @@ function setup(url, fetch) {
 
 test('missing labels disable download without fetching', async () => {
   const { button } = setup(null, () => assert.fail('unexpected fetch'));
+  assert.equal(button.props.disabled, true);
+  await button.props.onClick();
+});
+
+test('obsolete labels endpoints disable download without fetching', async () => {
+  const { button } = setup('https://api.example/api/v1/admin/analytics/detections/42/labels', () => assert.fail('unexpected fetch'));
   assert.equal(button.props.disabled, true);
   await button.props.onClick();
 });

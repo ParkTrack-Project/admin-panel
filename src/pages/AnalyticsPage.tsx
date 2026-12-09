@@ -3,6 +3,7 @@ import { api } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
 import type { DetectionRegistryFilters } from '@/api/analytics';
 import { clearDetectionPreviews, preloadDetectionPreview } from '@/api/detectionPreviews';
+import { detectionArtifactUrl, fetchPublishedArtifact, publishedArtifactUrl } from '@/api/detectionArtifacts';
 import { reconcileDetectionRuns, refreshDetectionRuns, uniqueDetectionRuns } from '@/api/detectionHistory';
 import { ignoreViewerShortcut } from '@/utils/viewerShortcuts';
 import type { DetectionArchiveKind, DetectionArchiveResult } from '@/api/detectionArchives';
@@ -2249,7 +2250,7 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
       </div>
       {snapshot.error && <div className="notice error" role="alert">Снимок недоступен: {snapshot.error}</div>}
       {snapshot.data?.image_url ? (
-        <img className="analytics-snapshot" src={snapshot.data.image_url} alt="Снимок камеры" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
+        <img className="analytics-snapshot" src={snapshot.data.image_url} alt="Снимок камеры" referrerPolicy="no-referrer" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
       ) : !snapshot.error && <div className="empty-state" role="status">{snapshot.loading ? 'Загрузка снимка…' : 'Снимок недоступен'}</div>}
       {fullscreen && (
         <dialog ref={fullscreenDialog} className="fullscreen-preview analytics-snapshot-fullscreen" aria-label="Полноэкранный просмотр снимка камеры"
@@ -2265,7 +2266,7 @@ function CameraSnapshots({ cameraId }: { cameraId: number }) {
           <div className="analytics-snapshot-fullscreen-stage">
             {snapshot.error && <div className="notice error" role="alert">Снимок недоступен: {snapshot.error}</div>}
             {snapshot.data?.image_url ? (
-              <img src={snapshot.data.image_url} alt="Снимок камеры" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
+              <img src={snapshot.data.image_url} alt="Снимок камеры" referrerPolicy="no-referrer" onError={() => setSnapshot({ loading: false, error: 'Не удалось загрузить изображение.' })} />
             ) : !snapshot.loading && !snapshot.error ? (
               <div className="analytics-snapshot-fullscreen-state" role="status">Снимок недоступен</div>
             ) : (
@@ -2432,6 +2433,11 @@ function DetectionHistory({ cameraId, query, periodFilters, refreshKey }: {
     const controller = new AbortController();
     for (const item of [detections[reviewIndex - 1], detections[reviewIndex + 1]]) {
       if (!item) continue;
+      if (detectionArtifactUrl(item, 'raw') || detectionArtifactUrl(item, 'annotated')) {
+        preloadDetectionPreview(item, 'raw');
+        preloadDetectionPreview(item, 'annotated');
+        continue;
+      }
       const id = String(item.detection_run_id);
       if (detailsCache.current.has(id)) continue;
       void api.analytics.detection(id, controller.signal).then(detail => {
@@ -2562,14 +2568,17 @@ export function DetectionReview({
   const id = String(legacy ? item.detection_run_id : item.canonical_detection_run_id ?? item.detection_run_id);
   const [detail, setDetail] = useState<LoadState<DetectionRunDetail> & { id: string }>();
   const [reloadKey, setReloadKey] = useState(0);
-  const activeDetail = detail?.id === id ? detail : undefined;
+  const initial = !legacy && (detectionArtifactUrl(item, 'raw') || detectionArtifactUrl(item, 'annotated')) ? item : cached;
+  const initialMatches = initial && initial.camera_id === cameraId && String(initial.canonical_detection_run_id ?? initial.detection_run_id) === id;
+  const activeDetail: (LoadState<DetectionRunDetail> & { id: string }) | undefined = detail?.id === id
+    ? detail : !reloadKey && initialMatches ? { id, loading: false, data: initial } : undefined;
   const metadata = activeDetail?.data ?? item;
-  const image = variant === 'annotated' ? activeDetail?.data?.annotated_snapshot_url : activeDetail?.data?.raw_snapshot_url;
+  const image = activeDetail?.data && detectionArtifactUrl(activeDetail.data, variant);
   const imageTitle = variant === 'annotated' ? 'Кадр с разметкой' : 'Исходный кадр';
 
   useEffect(() => {
-    if (cached && !reloadKey && cached.camera_id === cameraId && String(cached.canonical_detection_run_id ?? cached.detection_run_id) === id) {
-      setDetail({ id, loading: false, data: cached });
+    if (initial && !reloadKey && initialMatches) {
+      setDetail({ id, loading: false, data: initial });
       return;
     }
     const controller = new AbortController();
@@ -2584,7 +2593,7 @@ export function DetectionReview({
       if (!controller.signal.aborted) setDetail({ id, loading: false, error: blockError(error) });
     });
     return () => controller.abort();
-  }, [cameraId, id, reloadKey, cached]);
+  }, [cameraId, id, reloadKey, initial, initialMatches]);
 
   return (
     <div className="detection-review-workspace">
@@ -2706,7 +2715,7 @@ function ReviewFrame({ url, title }: { url?: string | null; title: string }) {
     <div className="analytics-detection-image">
       <h3>{title}</h3>
       {url && !failed
-        ? <img src={url} alt={title} onError={() => setFailed(true)} />
+        ? <img src={url} alt={title} referrerPolicy="no-referrer" onError={() => setFailed(true)} />
         : <div className="empty-state">Изображение недоступно.</div>}
     </div>
   );
@@ -2906,7 +2915,7 @@ function DetectionLabelsDownload({ detectionRunId, url }: { detectionRunId: numb
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const requestRef = useRef<AbortController>();
-  const labelsUrl = url?.trim();
+  const labelsUrl = publishedArtifactUrl(url);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
@@ -2917,7 +2926,7 @@ function DetectionLabelsDownload({ detectionRunId, url }: { detectionRunId: numb
     setLoading(true);
     setError(undefined);
     try {
-      const response = await fetch(labelsUrl, { signal: controller.signal, credentials: 'omit' });
+      const response = await fetchPublishedArtifact(labelsUrl, controller.signal);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const labels = await response.text();
       if (controller.signal.aborted) return;
@@ -2972,8 +2981,8 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
   const [fullscreenImage, setFullscreenImage] = useState<DetectionImageVariant | null>(null);
   const fullscreenRequest = useRef(0);
   const images: DetectionImageOption[] = [
-    { key: 'raw', title: 'Исходное изображение', selectorLabel: 'Исходное', url: rawUrl },
-    { key: 'annotated', title: 'Изображение с разметкой', selectorLabel: 'С разметкой', url: annotatedUrl }
+    { key: 'raw', title: 'Исходное изображение', selectorLabel: 'Исходное', url: publishedArtifactUrl(rawUrl) },
+    { key: 'annotated', title: 'Изображение с разметкой', selectorLabel: 'С разметкой', url: publishedArtifactUrl(annotatedUrl) }
   ];
   const availableImages = images.filter(image => Boolean(image.url));
   const selectedImage = images.find(image => image.key === fullscreenImage);
@@ -3073,7 +3082,7 @@ function DetectionImageComparison({ rawUrl, annotatedUrl }: { rawUrl?: string | 
           </div>
           <button type="button" className="fullscreen-close" onClick={closeFullscreen} aria-label="Закрыть полноэкранный просмотр"><UiIcon name="x" /></button>
           <div className="analytics-detection-fullscreen-stage">
-            <img src={selectedImage.url} alt={selectedImage.title} />
+            <img src={selectedImage.url} alt={selectedImage.title} referrerPolicy="no-referrer" />
           </div>
         </dialog>
       )}
@@ -3102,7 +3111,7 @@ function DetectionImage({
           <Button variant="ghost" disabled={!url} onClick={() => url && window.open(url, '_blank', 'noopener,noreferrer')}>В новой вкладке</Button>
         </div>
       </div>
-      {available ? <img src={url!} alt={title} onError={() => setFailedUrl(url!)} /> : <div className="empty-state">Изображение недоступно</div>}
+      {available ? <img src={url!} alt={title} referrerPolicy="no-referrer" onError={() => setFailedUrl(url!)} /> : <div className="empty-state">Изображение недоступно</div>}
     </div>
   );
 }
