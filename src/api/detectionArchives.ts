@@ -29,7 +29,7 @@ function formatArchiveTimestamp(...values: Array<string | null | undefined>) {
   return '';
 }
 
-async function readArtifactBytes(response: Response, budget: number): Promise<Uint8Array | null> {
+export async function readArtifactBytes(response: Response, budget: number): Promise<Uint8Array | null> {
   if (Number(response.headers.get('content-length')) > budget) {
     await response.body?.cancel();
     return null;

@@ -1,3 +1,6 @@
+import { createPortal } from 'react-dom';
+import { lazy, Suspense } from 'react';
+import { periodFor } from '@/recognitions/data';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
@@ -56,6 +59,8 @@ import {
   canViewCameraSnapshotMode,
   defaultCameraSnapshotMode
 } from '@/components/CameraSnapshotModeSelector';
+
+const Workspace = lazy(() => import('@/recognitions/Workspace'));
 
 type LoadState<T> = {
   loading: boolean;
@@ -911,7 +916,8 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
 
   function updateFilters(change: (previous: AnalyticsFilters) => AnalyticsFilters) {
     const current = readAnalyticsState(routeQuery());
-    const href = analyticsDashboardHref(current.tab, change(current.filters));
+    const review = current.tab === 'detections' && routeQuery().get('review') === '1';
+    const href = analyticsDashboardHref(current.tab, change(current.filters)) + (review ? '&review=1' : '');
     if (window.location.hash === href) return;
     window.history.replaceState(window.history.state, '', href);
     window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -924,9 +930,7 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
   const rows = results?.key === resultsKey ? results.rows : [];
   const loading = tab !== 'detections' && (results?.key !== resultsKey || results.loading);
   const labelFor = (row: DashboardRow) => analyticsTargetLabel(row.target, zones, cameras);
-  return <section className="page-stack analytics-page analytics-dashboard">
-    <div className="page-heading"><div><h1>Аналитика</h1><p>Занятость парковок, состояние инфраструктуры и качество распознаваний</p></div></div>
-    <div className="analytics-section-tabs" role="tablist" aria-label="Разделы аналитики" onKeyDown={event => {
+  const tabs = <div className="analytics-section-tabs" role="tablist" aria-label="Разделы аналитики" onKeyDown={event => {
       const current = analyticsTabs.findIndex(([key]) => key === tab);
       const keys: Record<string, number> = { ArrowLeft: (current + 3) % 4, ArrowRight: (current + 1) % 4, Home: 0, End: 3 };
       const index = keys[event.key];
@@ -939,7 +943,28 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
       {analyticsTabs.map(([key, label]) => <button key={key} type="button" id={`analytics-tab-${key}`} role="tab"
         aria-controls="analytics-tab-panel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
         onClick={() => selectTab(key)}>{label}</button>)}
-    </div>
+    </div>;
+  const slot = document.getElementById('recognition-tabs');
+  if (tab === 'detections') {
+    const selected = cameras.find(c => String(c.camera_id) === filters.reviewCameraId) ?? scopedCameras[0] ?? cameras[0];
+    const range = rangeForFilters(filters);
+    const moscow = (v: string) => new Date(Date.parse(v) + 10800000).toISOString().slice(0,16);
+    const initialPeriod = filters.period === 'today' || !range.from || !range.to ? periodFor() :
+      { from: moscow(range.from), to: moscow(range.to), all: false };
+    return <section className="recognition-screen">
+      {slot ? createPortal(tabs,slot) : tabs}
+      <div id="analytics-tab-panel" role="tabpanel" aria-labelledby="analytics-tab-detections">
+        {catalog.loading ? <p role="status">Загрузка камер…</p> : catalog.cameras.error ?
+          <p role="alert">{catalog.cameras.error} <Button onClick={() => setCatalogKey(k => k+1)}>Повторить</Button></p> :
+          selected ? <Suspense fallback={<p role="status">Загрузка…</p>}><Workspace key={partnerId ?? 'all'} cameras={cameras} cameraId={selected.camera_id} initialPeriod={initialPeriod}
+            choose={id => updateFilters(previous => ({ ...previous, reviewCameraId: String(id) }))}
+            details={detectionRunId => setAnalyticsRoute({ view: 'detection', detectionRunId })} /></Suspense> : <p>Нет доступных камер.</p>}
+      </div>
+    </section>;
+  }
+  return <section className="page-stack analytics-page analytics-dashboard">
+    <div className="page-heading"><div><h1>Аналитика</h1><p>Занятость парковок, состояние инфраструктуры и качество распознаваний</p></div></div>
+    {tabs}
     <AnalyticsFiltersPanel tab={tab} filters={filters} cameras={cameras} zones={zones}
       catalog={catalog} onChange={updateFilters} onRefresh={() => {
         setRefreshKey(value => value + 1);
@@ -948,10 +973,7 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
     <div id="analytics-tab-panel" role="tabpanel" aria-labelledby={`analytics-tab-${tab}`} className="page-stack">
       {invalidRange ? <p className="notice warning" role="status">Укажите начало и конец периода. Начало должно быть раньше конца.</p> : <>
         {loading && <span className="small" role="status">{rows.length ? 'Обновление данных…' : 'Загрузка данных…'}</span>}
-        {tab === 'detections' ? <DashboardDetections cameras={scopedCameras} filters={filters} refreshKey={refreshKey}
-          onSelect={reviewCameraId => updateFilters(previous => ({ ...previous, reviewCameraId }))}
-          loading={catalog.loading} error={catalog.cameras.error ?? (filters.selectedZoneIds.length ? catalog.zones.error : undefined)} />
-          : !targets.length ? <p className="empty-state" role="status">{catalog.loading ? 'Загрузка списка зон…'
+        {!targets.length ? <p className="empty-state" role="status">{catalog.loading ? 'Загрузка списка зон…'
             : catalog.zones.error ?? 'Выбранные зоны не относятся к выбранным камерам.'}</p>
           : tab === 'infrastructure' ? <InfrastructureResults rows={rows} zones={scopedZones} cameras={scopedCameras} loading={loading || catalog.loading} catalogError={catalog.zones.error ?? catalog.cameras.error} labelFor={labelFor} />
           : tab === 'occupancy' ? rows.map(row => <OccupancyResults key={row.target.id} row={row} label={labelFor(row)} zones={zones} granularity={filters.granularity} />)
@@ -1055,29 +1077,6 @@ function ForecastResults({ row, label, zones, granularity }: { row: DashboardRow
         yLabel="Занятость, %" emptyMessage="Нет данных для оценки качества прогноза" />
     </Block>}
   </section>;
-}
-
-function DashboardDetections({ cameras, filters, refreshKey, loading, error, onSelect }: {
-  cameras: Camera[]; filters: AnalyticsFilters; refreshKey: number; loading: boolean; error?: string; onSelect: (id: string) => void;
-}) {
-  const selection = filters.reviewCameraId ?? '';
-  const selected = cameras.length === 1 ? String(cameras[0].camera_id) : cameras.some(camera => String(camera.camera_id) === selection) ? selection : '';
-  const { period, from, to } = filters;
-  const zoneId = filters.selectedZoneIds.length === 1 ? filters.selectedZoneIds[0] : undefined;
-  const query = useMemo<AnalyticsQuery>(() => ({ ...rangeForFilters({ period, from, to }), zone_id: zoneId }), [period, from, to, zoneId]);
-  if (!cameras.length) return <p className={error ? 'notice error' : 'empty-state'} role={error ? 'alert' : 'status'}>
-    {error ?? (loading ? 'Загрузка камер…' : 'Нет камер по выбранным условиям.')}
-  </p>;
-  return <>
-    {cameras.length > 1 && <Field label="Камера для просмотра распознаваний" htmlFor="analytics-review-camera">
-      <Select id="analytics-review-camera" value={selected} onChange={event => onSelect(event.target.value)}>
-        <option value="">Выберите камеру</option>
-        {cameras.map(camera => <option key={camera.camera_id} value={camera.camera_id}>{getCameraLabel(camera.camera_id, cameras)}</option>)}
-      </Select>
-    </Field>}
-    {!!filters.selectedZoneIds.length && <span className="small">Показана история камер, связанных с выбранными зонами.</span>}
-    {selected && <DetectionHistory key={selected} cameraId={Number(selected)} query={query} periodFilters={{ period, from, to }} refreshKey={refreshKey} />}
-  </>;
 }
 
 function KpiGrid({

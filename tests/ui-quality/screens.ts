@@ -67,8 +67,8 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   },
   'analytics-detections': async page => {
     await analyticsTab(page, 'Распознавания');
-    await page.getByRole('combobox', { name: 'Камера для просмотра распознаваний' }).selectOption('1');
-    await expect(button(page, 'Начать проверку')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Выбор камеры' })).toBeVisible();
+    await expect(page.locator('.recognition-row .item').first()).toBeVisible();
   },
   'analytics-forecast': async page => {
     await analyticsTab(page, 'Прогнозирование');

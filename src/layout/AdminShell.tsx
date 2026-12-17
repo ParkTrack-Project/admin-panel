@@ -243,6 +243,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
             {info.count !== undefined && <span className="admin-route-count"><span className="visually-hidden">Записей: </span>{info.count}</span>}
           </div>
         </div>
+        {route === 'analytics' && <div id="recognition-tabs" />}
         <div className="admin-header-actions" ref={headerActions}>
           <button type="button" className="shell-search-button" title="Быстрый переход по разделам" aria-keyshortcuts="Control+K Meta+K"
             aria-haspopup="dialog" onClick={() => setQuickNavigationOpen(true)}>

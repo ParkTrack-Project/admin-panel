@@ -1,0 +1,72 @@
+#recognition-tabs:empty { display:none }
+#recognition-tabs { flex:1; min-width:0; height:100%; overflow:auto; scrollbar-width:none }
+#recognition-tabs .analytics-section-tabs { display:flex; position:static; min-width:max-content; height:100%; align-items:stretch; gap:20px; padding:0 12px; border:0; background:transparent; border-radius:0; box-shadow:none }
+#recognition-tabs [role=tab] { flex:none; background:transparent; color:var(--text-secondary); border:0; border-bottom:3px solid transparent; border-radius:0; padding:0 2px; font:500 14px Onest,sans-serif }
+#recognition-tabs [aria-selected=true] { color:var(--text); border-bottom-color:#00815f }
+.admin-content:has(.recognition-screen) { padding:0; background:#f4f6f8; container: recognition / inline-size }
+[data-theme=dark] .admin-content:has(.recognition-screen) { background:#0d191b }
+.recognitions-ui { --shell-head-height:0px; min-width:0; padding-bottom:14px }
+.recognitions-ui .card { padding:0; min-width:0 }
+.recognitions-ui .statbox,.recognitions-ui .eval { padding:20px }
+.recognitions-ui .statbox { padding-bottom:0 }
+.recognitions-ui .row { flex-wrap:nowrap }
+.recognitions-ui .pan img { object-fit:contain }
+.recognitions-ui .fullview { z-index:100; height:100dvh }
+.admin-app:has(.fullview) .admin-content { container-type:normal }
+.recognitions-ui .list-controls { top:0 }
+.recognitions-ui dialog { margin:0; inset:auto; color:var(--ink); max-width:calc(100vw - 24px) }
+.recognitions-ui dialog.sheet { top:50%; left:50% }
+.recognitions-ui dialog::backdrop { background:#10212055 }
+.recognitions-ui dialog.popover::backdrop { background:transparent }
+.recognitions-ui .item,.recognitions-ui .opt { color:var(--ink); overflow-wrap:anywhere }
+.recognitions-ui .record-body .item .row { min-width:0 }
+.recognitions-ui .record-body .item b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.recognitions-ui .save { gap:4px }
+.recognitions-ui .item .flag { width:max-content }
+.recognitions-ui .viewer .under .row,.recognitions-ui .cam,.recognitions-ui .periodbtn { min-width:0 }
+.recognitions-ui .cam span,.recognitions-ui .periodbtn span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.recognitions-ui .scene.unavailable { color:white }
+.recognitions-ui [role=alert] { color:var(--red); overflow-wrap:anywhere }
+.recognitions-ui .list-select .icon { color:var(--deep); background:var(--tint) }
+.recognitions-ui .cb input { padding:0 }
+.recognitions-ui .filters .list-filter-actions { display:contents }
+.recognitions-ui .viewer .bar,.recognitions-ui .viewer .under { flex-wrap:nowrap }
+@container recognition (max-width: 900px) {
+  .recognitions-ui .mainarea { grid-template-columns:minmax(0,1fr) }
+  .recognitions-ui .rail { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) }
+  .recognitions-ui .viewer .seg kbd,.recognitions-ui .keyboard .lastkey { display:none }
+}
+@container recognition (max-width: 690px) {
+  .recognitions-ui .rail { display:flex }
+  .recognitions-ui .list-controls,.recognitions-ui .filters { flex-wrap:wrap; height:auto }
+  .recognitions-ui .viewer .ztools,.recognitions-ui .keyboard,.recognitions-ui .viewer .idtag,.recognitions-ui .viewer .sep { display:none }
+}
+@media(max-width:800px) {
+  .recognitions-ui dialog.sheet,.recognitions-ui dialog.popover { max-width:100vw; margin:0; top:auto; bottom:0; left:0; transform:none }
+  .recognitions-ui dialog.popover::backdrop { background:#10212055 }
+  .recognitions-ui .head { display:flex; margin-bottom:8px }
+  .recognitions-ui .head h1 { display:none }
+  .recognitions-ui .head .btns { width:100%; justify-content:space-between }
+  .recognitions-ui .statbox,.recognitions-ui .eval { padding:14px 16px }
+  .recognitions-ui .filters { flex-wrap:wrap }
+  .recognitions-ui .filters .cam { width:100%; flex-basis:100% }
+  .recognitions-ui .filters .periodbtn { flex:1 }
+  .recognitions-ui .records-page .list-heading { display:block; margin-bottom:8px }
+  .recognitions-ui .records-page h1 { font-size:20px }
+  .recognitions-ui .item .flag { white-space:normal; max-width:98px }
+  .recognitions-ui .records-page .recognition-head { display:none }
+  .recognitions-ui .record-body .item { white-space:nowrap }
+  .recognitions-ui .record-body .item .row { flex:1; gap:6px }
+  .recognitions-ui .fullview .save .long { display:none }
+}
+
+.recognitions-ui .select { border:0; min-height:0; background:none; padding:0; box-shadow:none; height:auto; width:auto }
+.recognitions-ui .select select { width:100% }
+.recognitions-ui .panel .list { min-height:0 }
+.admin-header:has(#recognition-tabs:not(:empty)) .admin-partner-switch > span { display:none }
+@media(max-width:800px) {
+  .admin-header:has(#recognition-tabs:not(:empty)) .admin-breadcrumb { display:none }
+  .admin-header:has(#recognition-tabs:not(:empty)) .admin-partner-switch { max-width:100px }
+  #recognition-tabs .analytics-section-tabs { padding:0; gap:12px }
+  #recognition-tabs [role=tab] { font-size:13px }
+}
