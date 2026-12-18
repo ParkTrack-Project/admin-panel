@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { createPortal } from 'react-dom';
 import { lazy, Suspense } from 'react';
 import { periodFor } from '@/recognitions/data';
@@ -1571,9 +1572,9 @@ function AnalyticsMap({
   const [selected, setSelected] = useState<{ kind: 'camera' | 'zone'; id: string } | null>(null);
   const [cameraSearch, setCameraSearch] = useState('');
   const query = cameraSearch.trim().toLocaleLowerCase('ru-RU');
-  const visibleCameras = useMemo(() => cameras.filter(camera => (
-    camera.title.toLocaleLowerCase('ru-RU').includes(query) || String(camera.camera_id).includes(query.replace(/^#/, ''))
-  )), [cameras, query]);
+  const cameraIdQuery = searchId(query);
+  const visibleCameras = useMemo(() => cameras.filter(camera => cameraIdQuery === undefined
+    ? camera.title.toLocaleLowerCase('ru-RU').includes(query) : camera.camera_id === cameraIdQuery), [cameras, query, cameraIdQuery]);
   const summaryByZone = useMemo(() => new Map((summary?.zones ?? []).map(item => [String(item.zone_id), item])), [summary?.zones]);
   const healthByZone = useMemo(() => new Map((health?.items ?? []).map(item => [String(item.zone_id), item])), [health?.items]);
   const summaryByCamera = useMemo(() => new Map((summary?.cameras ?? []).map(item => [item.camera_id, item])), [summary?.cameras]);

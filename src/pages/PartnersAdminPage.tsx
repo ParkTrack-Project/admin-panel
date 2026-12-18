@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
 import { usePendingChanges } from '@/router/pendingChanges';
@@ -152,6 +153,11 @@ export default function PartnersAdminPage() {
   const [memberRows, setMembers] = useState<PartnerMemberResponse[]>([]);
   const [membersFor, setMembersFor] = useState<number>();
   const members = canViewMembers && membersFor === selectedPartnerId ? memberRows : [];
+  const [memberQuery, setMemberQuery] = useState('');
+  const memberId = searchId(memberQuery);
+  const memberTerm = memberQuery.trim().toLocaleLowerCase('ru');
+  const matchingMembers = members.filter(member => memberId !== undefined ? member.user_id === memberId
+    : [member.full_name, member.email].some(value => value?.toLocaleLowerCase('ru').includes(memberTerm)));
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState<string | undefined>();
   const [selectedMemberUserId, setSelectedMemberUserId] = useState<number | undefined>();
@@ -172,8 +178,9 @@ export default function PartnersAdminPage() {
   const [userOptions, setUserOptions] = useState<UserProfileResponse[]>([]);
 
   const filteredPartners = useMemo(() => {
+    const id = searchId(query);
     return partners.filter(partner => {
-      const matchesQuery = !query.trim()
+      const matchesQuery = id !== undefined ? partner.partner_id === id : !query.trim()
         || partner.name.toLowerCase().includes(query.toLowerCase())
         || partner.slug.toLowerCase().includes(query.toLowerCase());
       const matchesStatus = statusFilter === 'all'
@@ -299,6 +306,7 @@ export default function PartnersAdminPage() {
 
     async function loadMembers() {
       setMembersFor(undefined);
+      setMemberQuery('');
       setSelectedMembers(new Set());
       setSelectedMemberUserId(undefined);
       setMemberEditor(null);
@@ -672,7 +680,7 @@ export default function PartnersAdminPage() {
 
       <div className="filter-bar">
         <Field label="Поиск">
-          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Название или код" />
+          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Название, код или ID" />
         </Field>
         <Field label="Статус">
           <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
@@ -735,6 +743,7 @@ export default function PartnersAdminPage() {
           empty={error ? 'Реестр недоступен.' : partners.length ? 'По выбранным условиям ничего не найдено.' : 'Организаций пока нет.'}
           columns={[
             { key: 'name', label: 'Организация', value: partner => partner.name, sort: partner => partner.name },
+            { key: 'id', label: 'ID', value: row => '#' + row.partner_id, sort: row => row.partner_id },
             { key: 'email', label: 'Контактный email', value: partner => partner.contact_email || '—', sort: partner => partner.contact_email ?? '' },
             { key: 'slug', label: 'Код организации', value: partner => partner.slug, sort: partner => partner.slug },
             { key: 'status', label: 'Состояние', value: row => <StatusPill tone={row.is_active ? 'success' : 'neutral'}>
@@ -852,21 +861,27 @@ export default function PartnersAdminPage() {
                 {membersError && <div className="notice warning" role="status">{membersError}</div>}
                 {membersLoading && <div className="empty-state" role="status">Загрузка сотрудников...</div>}
                 {canViewMembers && <>
+                  <Input type="search" aria-label="Поиск сотрудников" placeholder="Имя, email или ID сотрудника"
+                    value={memberQuery} disabled={membersBulkBusy} onChange={event => {
+                      setMemberQuery(event.target.value);
+                      setSelectedMembers(new Set());
+                    }} />
                   {canManageMembers && selectedMembers.size > 0 && <div className="row">
                     <span>Выбрано: {selectedMembers.size}</span>
                     <Button variant="danger" disabled={membersBulkBusy} onClick={() => void removeSelectedMembers()}>Отключить выбранных</Button>
                     <Button variant="ghost" onClick={() => setSelectedMembers(new Set())}>Снять выделение</Button>
                   </div>}
-                  <AdminRegistry<PartnerMemberResponse> registry="organization-members" label="Сотрудники организации" rows={members} identify={member => member.user_id}
+                  <AdminRegistry<PartnerMemberResponse> registry="organization-members" label="Сотрудники организации" rows={matchingMembers} identify={member => member.user_id}
                     active={selectedMemberUserId} open={async id => { if (await confirmPendingChanges()) setSelectedMemberUserId(id); }} loading={membersLoading} busy={membersBulkBusy}
-                    filterKey={String(selectedPartnerId)} empty="У организации пока нет сотрудников."
+                    filterKey={JSON.stringify([selectedPartnerId, memberQuery])} empty={memberTerm ? 'Сотрудники не найдены.' : 'У организации пока нет сотрудников.'}
                     selection={canManageMembers ? {
                       ids: selectedMembers,
                       onToggle: (id, checked) => setSelectedMembers(previous => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; }),
-                      onSelectAll: checked => setSelectedMembers(checked ? new Set(members.map(member => member.user_id)) : new Set())
+                      onSelectAll: checked => setSelectedMembers(checked ? new Set(matchingMembers.map(member => member.user_id)) : new Set())
                     } : undefined}
                     columns={[
                       { key: 'name', label: 'Сотрудник', value: member => member.full_name || member.email, sort: member => member.full_name || member.email },
+                      { key: 'id', label: 'ID', value: row => '#' + row.user_id, sort: row => row.user_id },
                       { key: 'email', label: 'Email', value: member => member.email },
                       { key: 'role', label: 'Роль', value: member => formatPartnerRole(member.user_role) },
                       { key: 'read', label: 'Чтение', value: member => formatAccessScope(member.read_scope) },

@@ -150,13 +150,13 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
   }
 
-  async function openDestination(destination: AppRoute, focusContent: boolean) {
-    if (destination === route && info.onBack) {
+  async function openDestination(destination: AppRoute, focusContent: boolean, cameraId?: number) {
+    if (cameraId === undefined && destination === route && info.onBack) {
       setMobileOpen(false);
       await info.onBack();
       return;
     }
-    const href = routeHref(destination);
+    const href = routeHref(destination, cameraId === undefined ? undefined : { cameraId: String(cameraId) });
     if (window.location.hash !== href && !await confirmPendingChanges()) return;
     setMobileOpen(false);
     setConfirmedHash(href);
@@ -176,9 +176,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (route === 'labeler') setConfirmedHash(routeHref('cameras'));
   }
 
-  function jumpTo(destination: AppRoute) {
+  function jumpTo(destination: AppRoute, cameraId?: number) {
     setQuickNavigationOpen(false);
-    void openDestination(destination, true);
+    void openDestination(destination, true, cameraId);
   }
 
   async function signOut() {
@@ -255,7 +255,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
               <Select value={currentPartnerId ?? 'all'} aria-label="Организация"
                 onChange={event => void changePartner(event.target.value)}>
                 {isAdmin && <option value="all">Все организации</option>}
-                {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+                {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name} · #{id}</option>)}
               </Select>
             </label>
           )}
@@ -316,7 +316,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       {quickNavigationOpen && <QuickNavigation route={activeSection}
         destinations={[...visibleNavigation.flatMap(group => group.items),
           { route: 'profile', label: 'Профиль', icon: 'users' }]}
-        onClose={() => setQuickNavigationOpen(false)} onNavigate={destination => void jumpTo(destination)} />}
+        onClose={() => setQuickNavigationOpen(false)} onNavigate={jumpTo} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasPartnerMemberGrant, useSessionStore } from '@/auth/sessionStore';
 import { confirmPendingChanges, setConfirmedHash, usePendingChanges } from '@/router/pendingChanges';
@@ -160,8 +161,9 @@ export default function UsersAdminPage() {
   const [addPartnerError, setAddPartnerError] = useState<string | undefined>();
 
   const filteredUsers = useMemo(() => {
+    const id = searchId(query);
     return users.filter(user => {
-      const matchesQuery = !query.trim()
+      const matchesQuery = id !== undefined ? user.user_id === id : !query.trim()
         || user.email.toLowerCase().includes(query.toLowerCase())
         || (user.full_name ?? '').toLowerCase().includes(query.toLowerCase());
       const matchesRole = roleFilter === 'all' || user.global_role === roleFilter;
@@ -613,7 +615,7 @@ export default function UsersAdminPage() {
 
       <div className="filter-bar">
         <Field label="Поиск">
-          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="email или имя" />
+          <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Email, имя или ID" />
         </Field>
         <Field label="Глобальная роль">
           <Select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
@@ -745,6 +747,7 @@ export default function UsersAdminPage() {
           empty={error ? 'Реестр недоступен.' : users.length ? 'По выбранным условиям ничего не найдено.' : 'Пользователей пока нет.'}
           columns={[
             { key: 'name', label: 'Имя', value: user => user.full_name || user.email, sort: user => user.full_name || user.email },
+            { key: 'id', label: 'ID', value: row => '#' + row.user_id, sort: row => row.user_id },
             { key: 'email', label: 'Email', value: user => user.email, sort: user => user.email },
             { key: 'role', label: 'Глобальная роль', value: user => formatGlobalRole(user.global_role), sort: user => formatGlobalRole(user.global_role) },
             { key: 'organizations', label: 'Организации', value: user => (membershipsByUserId[user.user_id] ?? []).map(item =>

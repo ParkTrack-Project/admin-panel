@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Camera } from '@/api/cameras';
-import type { DetectionList } from '@/api/detectionCollections';
+import { pages, type DetectionList } from '@/api/detectionCollections';
 import { routeQuery, useHashLocation } from '@/router/routes';
 import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges';
 import { useFeedbackStore } from '@/feedback/feedbackStore';
@@ -10,7 +10,6 @@ import {
   frames,
   matches,
   observations,
-  pages,
   periodFor,
   readLists,
   readMembers,

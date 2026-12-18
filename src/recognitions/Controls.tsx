@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useModalDialog } from '@/components/useModalDialog';
 import type { Camera } from '@/api/cameras';
@@ -155,8 +156,9 @@ export function CameraPicker({
   choose: (id: number) => void;
 }) {
   const [q, set] = useState('');
+  const id = searchId(q);
   const found = cameras.filter((c) =>
-    ('№ ' + c.camera_id + ' ' + c.title).toLowerCase().includes(q.trim().toLowerCase()),
+    id === undefined ? c.title.toLowerCase().includes(q.trim().toLowerCase()) : c.camera_id === id,
   );
   return (
     <div
@@ -296,10 +298,11 @@ function ListOptions({
   change: (ids: number[]) => void;
 }) {
   const [query, set] = useState('');
-  const results = lists.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const id = searchId(query);
+  const results = lists.filter((l) => id !== undefined ? l.list_id === id : l.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <>
-      <Search label="Поиск по названию списка" value={query} change={set} />
+      <Search label="Название или ID списка" value={query} change={set} />
       <div className="list">
         {results.map((l) => (
           <label className={'opt ' + (selected.includes(l.list_id) ? 'sel' : '')} key={l.list_id}>
@@ -308,7 +311,7 @@ function ListOptions({
               checked={selected.includes(l.list_id)}
               change={() => change(toggle(selected, l.list_id))}
             />
-            <span className="grow">{l.name}</span>
+            <span className="grow">{l.name} · #{l.list_id}</span>
             <small>{l.items_count}</small>
           </label>
         ))}

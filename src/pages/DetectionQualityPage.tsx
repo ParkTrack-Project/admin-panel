@@ -218,7 +218,8 @@ function QualityResults({ feedback }: { feedback: boolean }) {
         }}
         columns={[
           { key: 'run', label: 'Распознавание', value: row => `#${canonicalId(row.detection)}` },
-          { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
+          { key: 'camera', label: 'Камера', value: row => (cameraNames.get(row.detection.camera_id) ?? 'Камера') + ' · #' + row.detection.camera_id },
+          ...(feedback ? [{ key: 'feedback-id', label: 'ID оценки', value: (row: FeedbackRow) => row.feedback_id == null ? '—' : '#' + row.feedback_id }] : []),
           { key: 'observed', label: 'Время распознавания', value: row => collectionDate(row.detection.started_at) },
           { key: 'model', label: 'Модель', value: row => row.detection.model_version ?? '—' },
           { key: 'rating', label: 'Оценка', value: row => row.rating ? <StatusPill tone={row.rating === 'correct' ? 'success' : row.rating === 'incorrect' ? 'error' : row.rating === 'partially_correct' ? 'warning' : 'neutral'}>{ratingLabels[row.rating] ?? row.rating}</StatusPill> : '—' },

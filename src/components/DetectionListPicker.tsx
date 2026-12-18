@@ -114,7 +114,7 @@ function Picker({ runKey, closeForCurrentOpening }: { runKey: string; closeForCu
     {lists.rows.map(list => <label key={list.list_id}>
       <input type="checkbox" checked={selected.includes(list.list_id)} disabled={saving}
         onChange={event => setSelected(previous => event.target.checked ? [...previous, list.list_id] : previous.filter(id => id !== list.list_id))} />
-      {' '}{list.name}{checking ? '' : counts[list.list_id] ? ` (уже в списке: ${counts[list.list_id]}/${runs.length})` : ''}
+      {' '}#{list.list_id} · {list.name}{checking ? '' : counts[list.list_id] ? ` (уже в списке: ${counts[list.list_id]}/${runs.length})` : ''}
     </label>)}
     {lists.cursor && <Button type="button" variant="ghost" onClick={lists.more} disabled={lists.loading}>Ещё списки</Button>}
     <Input aria-label="Название нового списка" placeholder="Создать список" maxLength={100} value={name} disabled={saving} onChange={event => setName(event.target.value)} />

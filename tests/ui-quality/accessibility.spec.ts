@@ -255,11 +255,13 @@ test('artifact and analytics disclosures respond to Escape and preserve labels',
   await page.keyboard.press('Enter');
   const search = cameras.getByRole('searchbox');
   await expect(search).toBeFocused();
-  await cameras.getByRole('checkbox', { name: 'Камера 1', exact: true }).check();
+  await search.fill('ID 1');
+  await expect(cameras.getByRole('checkbox')).toHaveCount(1);
+  await cameras.getByRole('checkbox', { name: 'Камера 1 · #1', exact: true }).check();
   await page.keyboard.press('Escape');
   await expect(cameraSummary).toBeFocused();
   await expect(cameras).not.toHaveAttribute('open', '');
-  await expect(button(page, 'Убрать фильтр Камера 1')).toBeVisible();
+  await expect(button(page, 'Убрать фильтр Камера 1 · #1')).toBeVisible();
   const parameters = filters.locator('details.analytics-filter-disclosure').last();
   await parameters.locator('summary').focus();
   await page.keyboard.press('Enter');

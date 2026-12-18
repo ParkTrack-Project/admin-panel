@@ -18,6 +18,20 @@ function page<T>(path: string, params: Params, signal?: AbortSignal) {
   return request<CursorPage<T>>('GET', path + buildQuery({ limit: 50, ...params }), undefined, signal);
 }
 
+export async function pages<T>(read: (cursor?: string) => Promise<CursorPage<T>>, signal: AbortSignal) {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  do {
+    signal.throwIfAborted();
+    const page = await read(cursor);
+    items.push(...page.items);
+    if ((page.has_more && !page.next_cursor) || (cursor && cursor === page.next_cursor))
+      throw new Error('Не удалось загрузить следующую страницу.');
+    cursor = page.next_cursor ?? undefined;
+  } while (cursor);
+  return items;
+}
+
 export const collections = {
   lists: (params: Params, signal?: AbortSignal) => page<DetectionList>(lists, params, signal),
   get: (id: number, signal?: AbortSignal) => request<DetectionList>('GET', lists + '/' + id, undefined, signal),

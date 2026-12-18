@@ -1,5 +1,7 @@
+import { searchId } from '@/searchId';
+import { ApiRequestError } from '@/api/http';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { collections, type DetectionList, type ListItem } from '@/api/detectionCollections';
+import { collections, pages, type DetectionList, type ListItem } from '@/api/detectionCollections';
 import { useSessionStore } from '@/auth/sessionStore';
 import { Button, DataState, Input, Select, Textarea } from '@/components/UiKit';
 import { collectionError, useCursorRows } from '@/components/useCursorRows';
@@ -23,19 +25,36 @@ function ListRegistry() {
   const [search, setSearch] = useRegistryPreference<string>('detection-lists', 'search', '');
   const [sort, setSort] = useRegistryPreference<string>('detection-lists', 'sort', 'desc');
   const [creating, setCreating] = useState(false);
-  const lists = useCursorRows(JSON.stringify([search, sort]), (cursor, signal) => collections.lists({ cursor, search: search.trim(), sort }, signal));
+  const lists = useCursorRows<DetectionList>(JSON.stringify([search, sort]), async (cursor, signal) => {
+    const id = searchId(search);
+    if (id !== undefined) {
+      try {
+        return { items: [await collections.get(id, signal)] };
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 404) return { items: [] };
+        throw error;
+      }
+    }
+    if (sort === 'id' || sort === 'id-desc') {
+      const items = await pages(next => collections.lists({ cursor: next, search: search.trim() }, signal), signal);
+      return { items: items.sort((a, b) => (sort === 'id' ? 1 : -1) * (a.list_id - b.list_id)) };
+    }
+    return collections.lists({ cursor, search: search.trim(), sort }, signal);
+  });
   return <section className="page-stack">
     <div className="page-heading"><div><h1>Мои списки</h1><p>Личные подборки распознаваний</p></div><Button onClick={async () => {
       if (!creating || await confirmPendingChanges()) setCreating(!creating);
     }} aria-expanded={creating}><UiIcon name={creating ? 'x' : 'plus'} /> {creating ? 'Закрыть' : 'Новый список'}</Button></div>
     {creating && <ListForm onSave={collections.create} onSaved={item => setConfirmedHash(routeHref('detection-lists', { listId: String(item.list_id) }))} />}
-    <div className="registry-toolbar"><label className="registry-search"><UiIcon name="search" /><Input aria-label="Поиск списков" placeholder="Найти список" value={search} onChange={event => setSearch(event.target.value)} /></label>
-      <Select aria-label="Порядок списков" value={sort} onChange={event => setSort(event.target.value)}><option value="desc">Недавно обновлённые</option><option value="asc">Давно обновлённые</option></Select></div>
+    <div className="registry-toolbar"><label className="registry-search"><UiIcon name="search" /><Input aria-label="Поиск списков" placeholder="Название или ID списка" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <Select aria-label="Порядок списков" value={sort} onChange={event => setSort(event.target.value)}><option value="desc">Недавно обновлённые</option><option value="asc">Давно обновлённые</option>
+        <option value="id">По ID ↑</option><option value="id-desc">По ID ↓</option></Select></div>
     <AdminRegistry<DetectionList> registry="detection-lists-table" label="Мои списки" rows={lists.rows} identify={row => row.list_id}
       filterKey={JSON.stringify([search, sort])} loading={lists.loading} error={lists.error} more={lists.cursor ? lists.more : undefined}
       empty={search ? 'Списки не найдены.' : 'У вас пока нет списков.'}
       columns={[
         { key: 'name', label: 'Название', value: row => <a href={routeHref('detection-lists', { listId: String(row.list_id) })}>{row.name}</a> },
+        { key: 'id', label: 'ID', value: row => '#' + row.list_id },
         { key: 'desc', label: 'Описание', value: row => row.description || '—' },
         { key: 'count', label: 'Распознаваний', value: row => row.items_count }
       ]} />
@@ -134,7 +153,7 @@ function ListDetails({ id }: { id: number }) {
   }}>Повторить</Button></DataState> : <DataState tone="loading">Загрузка списка…</DataState>}</section>;
   return <section className="page-stack">
     <div className="list-detail-back">{back}</div>
-    <div className="page-heading"><div><h1>{record.name}</h1>{record.description && <p>{record.description}</p>}
+    <div className="page-heading"><div><h1>{record.name}</h1><span className="small">#{record.list_id}</span>{record.description && <p>{record.description}</p>}
       <p>{record.items_count} распознаваний в списке</p></div>
       <Button onClick={() => {
         const exports = document.getElementById('list-exports');
@@ -152,7 +171,7 @@ function ListDetails({ id }: { id: number }) {
         const value = event.target.value; if (await confirmPendingChanges()) setCamera(value);
       }}><option value="">Все камеры</option>
         {camera && !cameraNames.has(Number(camera)) && <option value={camera}>Камера #{camera}</option>}
-        {[...cameraNames].sort((a, b) => a[1].localeCompare(b[1], 'ru', { numeric: true })).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        {[...cameraNames].sort((a, b) => a[1].localeCompare(b[1], 'ru', { numeric: true })).map(([id, title]) => <option key={id} value={id}>{title} · #{id}</option>)}
       </Select> : <Input type="number" min={1} max={2147483647} aria-label="ID камеры" placeholder="ID камеры" value={camera} onChange={async event => {
         const value = event.target.value;
         if (value && (!Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 2147483647)) return;
@@ -178,7 +197,7 @@ function ListDetails({ id }: { id: number }) {
         }}
         columns={[
           { key: 'run', label: 'Распознавание', value: row => `#${row.detection_run_id}` },
-          { key: 'camera', label: 'Камера', value: row => cameraNames.get(row.detection.camera_id) ?? `#${row.detection.camera_id}` },
+          { key: 'camera', label: 'Камера', value: row => (cameraNames.get(row.detection.camera_id) ?? 'Камера') + ' · #' + row.detection.camera_id },
           { key: 'observed', label: 'Время распознавания', value: row => collectionDate(row.detection.started_at) },
           { key: 'added', label: 'Добавлено', value: row => collectionDate(row.added_at) }
         ]} />}

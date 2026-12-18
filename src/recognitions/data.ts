@@ -1,6 +1,6 @@
 import { buildQuery, request } from '@/api/http';
 import type { DetectionRunDetail, DetectionRunList } from '@/api/analytics';
-import { collections, type CursorPage } from '@/api/detectionCollections';
+import { collections, pages } from '@/api/detectionCollections';
 
 export type Observation = DetectionRunDetail & { zone_ids?: number[] };
 export type Frame = Observation & { id: string; zones: Observation[]; complete: boolean };
@@ -101,20 +101,6 @@ export function matches(row: Frame, f: Filters, members: Set<string>) {
     : f.availability === 'vacant'
       ? row.occupied_count === 0
       : row.free_count === 0;
-}
-
-export async function pages<T>(read: (cursor?: string) => Promise<CursorPage<T>>, signal: AbortSignal) {
-  const items: T[] = [];
-  let cursor: string | undefined;
-  do {
-    signal.throwIfAborted();
-    const page = await read(cursor);
-    items.push(...page.items);
-    if ((page.has_more && !page.next_cursor) || (cursor && cursor === page.next_cursor))
-      throw new Error('Не удалось загрузить следующую страницу.');
-    cursor = page.next_cursor ?? undefined;
-  } while (cursor);
-  return items;
 }
 
 export function readLists(signal: AbortSignal, id?: string) {
