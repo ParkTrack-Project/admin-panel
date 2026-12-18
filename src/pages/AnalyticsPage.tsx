@@ -1,6 +1,7 @@
 import { searchId } from '@/searchId';
 import { createPortal } from 'react-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useContext, useLayoutEffect } from 'react';
+import { HeaderTabsContext } from '@/layout/shellPageInfo';
 import { periodFor } from '@/recognitions/data';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
@@ -945,7 +946,18 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
         aria-controls="analytics-tab-panel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
         onClick={() => selectTab(key)}>{label}</button>)}
     </div>;
-  const slot = document.getElementById('recognition-tabs');
+  const slot = useContext(HeaderTabsContext);
+  useLayoutEffect(() => {
+    if (!slot) return;
+    const selected = slot.querySelector<HTMLElement>('[aria-selected=true]');
+    if (!selected) return;
+    const observer = new ResizeObserver(() => {
+      slot.scrollLeft += selected.getBoundingClientRect().left - slot.getBoundingClientRect().left
+        - (slot.clientWidth - selected.offsetWidth) / 2;
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [slot, tab]);
   if (tab === 'detections') {
     const selected = cameras.find(c => String(c.camera_id) === filters.reviewCameraId) ?? scopedCameras[0] ?? cameras[0];
     const range = rangeForFilters(filters);
@@ -965,7 +977,7 @@ function AnalyticsDashboard({ hash }: { hash: string }) {
   }
   return <section className="page-stack analytics-page analytics-dashboard">
     <div className="page-heading"><div><h1>Аналитика</h1><p>Занятость парковок, состояние инфраструктуры и качество распознаваний</p></div></div>
-    {tabs}
+    {slot ? createPortal(tabs, slot) : tabs}
     <AnalyticsFiltersPanel tab={tab} filters={filters} cameras={cameras} zones={zones}
       catalog={catalog} onChange={updateFilters} onRefresh={() => {
         setRefreshKey(value => value + 1);

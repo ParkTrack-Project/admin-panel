@@ -1,5 +1,8 @@
 import { createContext, useContext, useLayoutEffect } from 'react';
 
+export const HeaderTabsContext = createContext<HTMLElement | null>(null);
+export const HeaderActionsContext = createContext<HTMLElement | null>(null);
+
 export type ShellPageInfo = { detail?: string; count?: number; onBack?: () => void | Promise<void> };
 
 export const ShellPageInfoContext = createContext<(info: ShellPageInfo) => void>(() => {});

@@ -66,6 +66,7 @@ export default function Workspace({
   const active = reviewing ? lastFrame : undefined;
   const [size, resize] = useState(10);
   const [number, go] = useState(1);
+  const [targetPage, setTargetPage] = useState<number>();
   const [limit, extend] = useState(10);
   const [panel, setPanel] = useState<{ name: PanelName; anchor?: HTMLElement }>();
   const [lists, setLists] = useState<DetectionList[]>([]);
@@ -92,17 +93,6 @@ export default function Workspace({
   const checked = !!visible.length && visible.every((r) => selection.includes(r.id));
   const open: Open = (name, anchor) => setPanel({ name, anchor });
   const close = () => setPanel(undefined);
-  useEffect(() => {
-    const slot = document.getElementById('recognition-tabs');
-    const tab = slot?.querySelector<HTMLElement>('[aria-selected=true]');
-    if (!slot || !tab) return;
-    const observer = new ResizeObserver(() => {
-      slot.scrollLeft +=
-        tab.getBoundingClientRect().left - slot.getBoundingClientRect().left - (slot.clientWidth - tab.offsetWidth) / 2;
-    });
-    observer.observe(slot);
-    return () => observer.disconnect();
-  }, []);
   const date = periodFor();
   const today = period.from === date.from && period.to === date.to && !period.all;
   const label = period.all
@@ -119,6 +109,7 @@ export default function Workspace({
     fail('');
     setCursor(undefined);
     setRows([]);
+    setTargetPage(undefined);
     select([]);
     go(1);
     extend(10);
@@ -184,6 +175,18 @@ export default function Workspace({
   }
   useEffect(() => {
     if (loading || error) return;
+    if (targetPage && size) {
+      if (cursor && records.length < targetPage * size) {
+        void more();
+        return;
+      }
+      const last = Math.max(1, Math.ceil(records.length / size));
+      if (targetPage > last) useFeedbackStore.getState().info('Последняя страница — ' + last);
+      go(Math.min(targetPage, last));
+      setTargetPage(undefined);
+      document.getElementById('admin-main')?.scrollTo(0, 0);
+      return;
+    }
     if (pending.current) {
       const next = records[records.findIndex((r) => r.id === active) + 1];
       if (cursor && (pending.current === 'last' || !next)) {
@@ -200,11 +203,12 @@ export default function Workspace({
     )
       void more();
     else if (reviewing && !current) show(records[0]?.id);
-  }, [loading, error, cursor, records, active, current, reviewing, number, size]);
+  }, [loading, error, cursor, records, active, current, reviewing, number, size, targetPage]);
   async function navigate(id?: string) {
     close();
     if (id !== active && !(await confirmPendingChanges())) return;
     pending.current = undefined;
+    setTargetPage(undefined);
     if (id) show(id);
     if (Boolean(id) !== reviewing) {
       const params = routeQuery(hash);
@@ -231,6 +235,7 @@ export default function Workspace({
     close();
     if (!(await confirmPendingChanges())) return;
     change();
+    setTargetPage(undefined);
     go(1);
     extend(10);
     select([]);
@@ -386,7 +391,7 @@ export default function Workspace({
               {records.length
                 ? table
                 : complete && <div className="empty">Нет распознаваний по выбранным условиям</div>}
-              {loading && <span role="status">Загрузка…</span>}
+              {loading && !targetPage && <span role="status">Загрузка…</span>}
               {!size && !error && (limit < records.length || cursor) && (
                 <Stream
                   busy={loading}
@@ -397,15 +402,28 @@ export default function Workspace({
                 />
               )}
             </div>
+            {targetPage && (
+              <div className="page-progress">
+                <span role="status">Переход на страницу {targetPage} · загружено кадров {records.length}</span>
+                <button type="button" onClick={() => setTargetPage(undefined)}>Отменить</button>
+              </div>
+            )}
             <Pagination
               size={size}
               resize={(v) => {
+                setTargetPage(undefined);
                 resize(v);
                 go(1);
                 extend(10);
               }}
               page={page}
               visit={(p) => {
+                if (!Number.isSafeInteger(p) || p < 1) return;
+                if (cursor && p * size > records.length) {
+                  setTargetPage(p);
+                  return;
+                }
+                setTargetPage(undefined);
                 go(p);
                 document.getElementById('admin-main')?.scrollTo(0, 0);
               }}

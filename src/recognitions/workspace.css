@@ -1,8 +1,3 @@
-#recognition-tabs:empty { display:none }
-#recognition-tabs { flex:1; min-width:0; height:100%; overflow:auto; scrollbar-width:none }
-#recognition-tabs .analytics-section-tabs { display:flex; position:static; min-width:max-content; height:100%; align-items:stretch; gap:20px; padding:0 12px; border:0; background:transparent; border-radius:0; box-shadow:none }
-#recognition-tabs [role=tab] { flex:none; background:transparent; color:var(--text-secondary); border:0; border-bottom:3px solid transparent; border-radius:0; padding:0 2px; font:500 14px Onest,sans-serif }
-#recognition-tabs [aria-selected=true] { color:var(--text); border-bottom-color:#00815f }
 .admin-content:has(.recognition-screen) { padding:0; background:#f4f6f8; container: recognition / inline-size }
 [data-theme=dark] .admin-content:has(.recognition-screen) { background:#0d191b }
 .recognitions-ui { --shell-head-height:0px; min-width:0; padding-bottom:14px }
@@ -63,10 +58,13 @@
 .recognitions-ui .select { border:0; min-height:0; background:none; padding:0; box-shadow:none; height:auto; width:auto }
 .recognitions-ui .select select { width:100% }
 .recognitions-ui .panel .list { min-height:0 }
-.admin-header:has(#recognition-tabs:not(:empty)) .admin-partner-switch > span { display:none }
-@media(max-width:800px) {
-  .admin-header:has(#recognition-tabs:not(:empty)) .admin-breadcrumb { display:none }
-  .admin-header:has(#recognition-tabs:not(:empty)) .admin-partner-switch { max-width:100px }
-  #recognition-tabs .analytics-section-tabs { padding:0; gap:12px }
-  #recognition-tabs [role=tab] { font-size:13px }
+.recognitions-ui .page-progress { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; padding:10px; color:var(--dim) }
+.recognitions-ui .page-jump { display:flex; align-items:center; gap:3px }
+.recognitions-ui .page-jump .icon { width:32px; min-height:34px }
+.recognitions-ui .page-nav .page-numbers { flex-wrap:nowrap }
+@media(max-width:760px) {
+  .admin-app .recognitions-ui .records-page .list-heading { display:none }
+  .recognitions-ui .pagination { gap:8px }
+  .recognitions-ui .page-nav { width:100%; justify-content:center; row-gap:8px }
+  .recognitions-ui .page-jump { margin-left:auto }
 }

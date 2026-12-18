@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { HeaderActionsContext } from '@/layout/shellPageInfo';
+import { UiIcon } from '@/components/UiIcon';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   analyticsApi,
   type DetectionFeedback,
@@ -158,6 +161,7 @@ export default function Viewer({
   back: () => void;
   filters: ReactNode;
 }) {
+  const actionsHost = useContext(HeaderActionsContext);
   const canWrite = useSessionStore((s) => s.hasPermission('analytics.feedback.create'));
   const [marked, mark] = useState(true);
   const [zoom, setZoom] = useState(100);
@@ -469,6 +473,15 @@ export default function Viewer({
         </div>
       ) : (
         <div className="workspace">
+          {actionsHost && createPortal(<>
+            <button type="button" className="shell-icon-button" onClick={back} aria-label="К списку распознаваний">
+              <UiIcon name="list" />
+            </button>
+            <button type="button" className="shell-icon-button" disabled={failed} aria-label="Экспорт"
+              onClick={(event) => open('export', event.currentTarget)}>
+              <UiIcon name="file-archive" />
+            </button>
+          </>, actionsHost)}
           <div className="head">
             <h1>Проверка распознаваний</h1>
             <div className="btns g16">

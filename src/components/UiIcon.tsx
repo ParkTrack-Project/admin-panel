@@ -7,6 +7,7 @@ const icons = import.meta.glob<string>('./glyphs/*.svg', {
 });
 
 export type IconName =
+  | 'layout-grid' | 'map-pin' | 'chart-no-axes-column' | 'bookmark' | 'layers' | 'file-archive'
   | 'layout-dashboard' | 'video' | 'panels-top-left' | 'chart-no-axes-combined'
   | 'database' | 'users' | 'building' | 'panel-left' | 'sun' | 'moon'
   | 'menu' | 'chevron-down' | 'chevron-up' | 'search' | 'arrow-up-right'

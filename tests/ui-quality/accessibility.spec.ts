@@ -1,3 +1,4 @@
+import { analyticsTab } from './screens';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, button, openFixture, openLabeler, openReview, waitForRoute, settleLayout } from './fixtures';
 import { scanAccessibility } from './baseline-metrics';
@@ -404,8 +405,7 @@ test('legacy fullscreen closes correctly when Chromium grants the native fullscr
 
 test('recognition, health, and feedback data expose column headings and keyboard row actions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openFixture(page, 'analytics');
-  await page.getByRole('tab', { name: 'Инфраструктура' }).click();
+  await analyticsTab(page, 'Инфраструктура');
   const health = page.getByRole('table', { name: 'Состояние зон' });
   await expect(health.getByRole('columnheader')).toHaveCount(12);
   const zone = health.getByRole('button', { name: 'Зона #1 — открыть аналитику' });
@@ -413,8 +413,7 @@ test('recognition, health, and feedback data expose column headings and keyboard
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Аналитика зоны #1' })).toBeVisible();
 
-  await openFixture(page, 'analytics');
-  await page.getByRole('tab', { name: 'Распознавания' }).click();
+  await analyticsTab(page, 'Распознавания');
   const detections = page.getByRole('region', { name: 'Список распознаваний' });
   await expect(detections).toBeVisible();
   const checkbox = detections.getByRole('checkbox').first();

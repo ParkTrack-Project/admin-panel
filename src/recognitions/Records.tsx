@@ -148,9 +148,9 @@ export function Pagination({
   busy: boolean;
 }) {
   const count = size ? Math.max(1, Math.ceil(length / size)) : 1;
-  const numbers = Array.from({ length: count }, (_, i) => i + 1).filter(
-    (n) => count <= 5 || n === 1 || n === count || Math.abs(n - page) <= 1,
-  );
+  const start = Math.max(1, Math.min(page - 1, count - 2));
+  const numbers = Array.from({ length: Math.min(3, count) }, (_, i) => start + i);
+  if (!more && !numbers.includes(count)) numbers.push(count);
   return (
     <div className="pagination">
       {size ? (
@@ -176,6 +176,7 @@ export function Pagination({
                 </button>
               </Fragment>
             ))}
+            {more && <span title="Есть ещё страницы">…</span>}
           </div>
           <button
             className="page-arrow"
@@ -199,11 +200,14 @@ export function Pagination({
               aria-label="Перейти на страницу"
               name="page"
               min={1}
-              max={count}
+              max={more ? undefined : count}
               placeholder="Стр. №"
               required
-              disabled={count === 1}
+              disabled={!more && count === 1}
             />
+            <button type="submit" className="icon" aria-label="Перейти" disabled={!more && count === 1}>
+              <Icon name="ChevronRight" />
+            </button>
           </form>
         </nav>
       ) : (

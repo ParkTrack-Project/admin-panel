@@ -85,3 +85,33 @@ test('recognition viewer groups observations across cursor pages and exports a s
   await page.getByRole('button', { name: /Все 3 файла/ }).click();
   expect((await download).suggestedFilename()).toBe('recognitions.zip');
 });
+
+test('recognition pagination accepts a distant page before the last cursor is known', async ({ page }) => {
+  await openFixture(page, 'analytics');
+  const offsets: number[] = [];
+  await page.route('**/cameras/1/detections?*', async route => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('cursor'));
+    offsets.push(offset);
+    const items = Array.from({ length: 100 }, (_, i) => ({
+      camera_id: 1, zone_id: 1, detection_run_id: offset + i + 1, status: 'success',
+      observed_at: new Date(Date.UTC(2026, 5, 1, 0, 0, offset + i)).toISOString(),
+    }));
+    const more = offset < 900;
+    await route.fulfill({ json: { items, has_more: more, next_cursor: more ? String(offset + 100) : null } });
+  });
+  await page.getByRole('tab', { name: 'Распознавания' }).click();
+  const pager = page.getByRole('navigation', { name: 'Страницы распознаваний' });
+  await expect(page.locator('.found-count')).toContainText('Загружено · 100');
+  await expect(pager.getByRole('button', { name: '10', exact: true })).toHaveCount(0);
+  const jump = pager.getByRole('spinbutton');
+  await expect(jump).not.toHaveAttribute('max');
+  await jump.fill('100');
+  await jump.press('Enter');
+  await expect(pager.locator('[aria-current=page]')).toHaveText('100');
+  await expect(page.locator('.recognition-row .item').first()).toContainText('#991');
+  await expect(jump).toHaveAttribute('max', '100');
+  await expect(pager.getByRole('button', { name: 'Далее' })).toBeDisabled();
+  expect(offsets).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900]);
+  await pager.getByRole('button', { name: 'В начало' }).click();
+  await expect(pager.getByRole('button', { name: '100' })).toBeVisible();
+});
