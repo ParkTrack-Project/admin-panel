@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type DataSource } from '@/api/client';
 import { ApiRequestError } from '@/api/http';
@@ -53,7 +54,7 @@ function sourceError(error: unknown, detail = false) {
 }
 
 type Filters = { query: string; type: string; status: string };
-type RegistryPreferences = { filters: Filters; ascending: boolean; page: number };
+type RegistryPreferences = { filters: Filters; ascending: boolean; byId?: boolean; page: number };
 const initialFilters: Filters = { query: '', type: 'all', status: 'all' };
 const pageSize = 25;
 
@@ -67,7 +68,7 @@ function initialPreferences(key: string): RegistryPreferences {
     if (typeof filters?.query === 'string' && typeof filters.type === 'string'
       && (filters.status === 'all' || Object.hasOwn(descriptions, filters.status))
       && typeof ascending === 'boolean' && typeof page === 'number' && Number.isSafeInteger(page) && page >= 0) {
-      return { filters, ascending, page };
+      return { filters, ascending, page, byId: value.byId === true };
     }
   } catch {
     return defaults;
@@ -92,7 +93,7 @@ export default function SourcesPage() {
   const preferencesKey = 'sources.' + userId + '.' + (currentPartnerId ?? 'all');
   const [preferences, setPreferences] = useState(() => initialPreferences(preferencesKey));
   const [hidden, setHidden] = useRegistryPreference<string[]>('sources', 'columns', []);
-  const { filters, ascending, page } = preferences;
+  const { filters, ascending, page, byId } = preferences;
   const tableScroll = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -126,15 +127,16 @@ export default function SourcesPage() {
   const sourceTypes = useMemo(() => [...new Set(list.items.map(source => source.entity_type))].sort(), [list.items]);
   const filtered = useMemo(() => {
     const query = filters.query.trim().toLocaleLowerCase('ru');
+    const id = searchId(query);
     return list.items.filter(source => {
-      const match = !query || [
+      const match = id !== undefined ? source.source_id === id : !query || [
         source.title, source.source_type, entityLabel(source.entity_type), source.entity_type,
         descriptions[sourceStatus(source)].name, partnerNames.get(source.partner_id ?? -1), String(source.source_id)
       ].some(value => value?.toLocaleLowerCase('ru').includes(query));
       return match && (filters.type === 'all' || source.entity_type === filters.type)
         && (filters.status === 'all' || sourceStatus(source) === filters.status);
-    }).sort((a, b) => (ascending ? 1 : -1) * a.title.localeCompare(b.title, 'ru', { numeric: true }));
-  }, [list.items, filters, ascending, partnerNames]);
+    }).sort((a, b) => (ascending ? 1 : -1) * (byId ? a.source_id - b.source_id : a.title.localeCompare(b.title, 'ru', { numeric: true })));
+  }, [list.items, filters, ascending, byId, partnerNames]);
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
   const boundedPage = Math.min(page, lastPage);
   const items = filtered.slice(boundedPage * pageSize, (boundedPage + 1) * pageSize);
@@ -203,7 +205,7 @@ export default function SourcesPage() {
       <div className="registry-toolbar">
         <label className="registry-search">
           <UiIcon name="search" />
-          <Input type="search" aria-label="Найти источник" placeholder="Найти источник"
+          <Input type="search" aria-label="Найти источник" placeholder="Название или ID источника"
             value={filters.query} onChange={event => updateFilters('query', event.target.value)} />
         </label>
         <Select aria-label="Тип источника" value={filters.type} onChange={event => updateFilters('type', event.target.value)}>
@@ -239,13 +241,19 @@ export default function SourcesPage() {
                 <table className="registry-table">
                   <thead>
                     <tr>
-                      <th scope="col" aria-sort={ascending ? 'ascending' : 'descending'}>
+                      <th scope="col" aria-sort={byId ? undefined : ascending ? 'ascending' : 'descending'}>
                         <button type="button" className="registry-sort" onClick={() => {
-                          setPreferences(previous => ({ ...previous, ascending: !previous.ascending }));
+                          setPreferences(previous => ({ ...previous, byId: false, ascending: previous.byId || !previous.ascending }));
                           goToPage(0);
                         }}>
-                          Источник <UiIcon name={ascending ? 'chevron-up' : 'chevron-down'} />
+                          Источник {!byId && <UiIcon name={ascending ? 'chevron-up' : 'chevron-down'} />}
                         </button>
+                      </th>
+                      <th scope="col" aria-sort={!byId ? undefined : ascending ? 'ascending' : 'descending'}>
+                        <button type="button" className="registry-sort" onClick={() => {
+                          setPreferences(previous => ({ ...previous, byId: true, ascending: !previous.byId || !previous.ascending }));
+                          goToPage(0);
+                        }}>ID {byId && <UiIcon name={ascending ? 'chevron-up' : 'chevron-down'} />}</button>
                       </th>
                       {['Тип', 'Состояние', 'Объект', 'Организация'].filter(label => !hidden.includes(label))
                         .map(label => <th key={label} scope="col">{label}</th>)}
@@ -259,6 +267,7 @@ export default function SourcesPage() {
                             {item.title}
                           </a>
                         </th>
+                        <td>#{item.source_id}</td>
                         {!hidden.includes('Тип') && <td>{item.source_type}</td>}
                         {!hidden.includes('Состояние') && <td>{sourceStatusPill(item)}</td>}
                         {!hidden.includes('Объект') && <td>{linkedObject(item)}</td>}

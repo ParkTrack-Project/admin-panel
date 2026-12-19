@@ -188,6 +188,7 @@ function installMock(server) {
     const cameraDetections = /^\/cameras\/(\d+)\/detections$/.exec(analytics);
     if (analytics === '/detections' || cameraDetections) {
       const cameraId = cameraDetections ? Number(cameraDetections[1]) : undefined;
+      if (params.get('group_by') === 'observation') return page(res, filterPresentationDetections(rows, params, cameraId), params);
       return page(res, presentation ? filterPresentationDetections(rows, params, cameraId)
         : cameraId === undefined ? rows : rows.filter(row => row.camera_id === cameraId), params);
     }

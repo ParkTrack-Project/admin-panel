@@ -25,8 +25,15 @@ async function selectIncorrect(page: Page) {
   }
 }
 
-async function analyticsTab(page: Page, name: string) {
+export async function analyticsTab(page: Page, name: string) {
   await openFixture(page, 'analytics');
+  const menu = button(page, 'Открыть меню');
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.locator('.shell-mobile-title')).toHaveText(name);
+    return;
+  }
   const tab = page.getByRole('tab', { name, exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -67,8 +74,8 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   },
   'analytics-detections': async page => {
     await analyticsTab(page, 'Распознавания');
-    await page.getByRole('combobox', { name: 'Камера для просмотра распознаваний' }).selectOption('1');
-    await expect(button(page, 'Начать проверку')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Выбор камеры' })).toBeVisible();
+    await expect(page.locator('.recognition-row .item').first()).toBeVisible();
   },
   'analytics-forecast': async page => {
     await analyticsTab(page, 'Прогнозирование');

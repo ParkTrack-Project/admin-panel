@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useId, useState } from 'react';
 import { UiIcon, type IconName } from '@/components/UiIcon';
 import { Button, Input } from '@/components/UiKit';
@@ -20,13 +21,15 @@ const keywords: Partial<Record<AppRoute, string>> = {
 };
 
 export default function QuickNavigation({ destinations, route, onClose, onNavigate }: {
-  destinations: Destination[]; route: AppRoute; onClose: () => void; onNavigate: (route: AppRoute) => void;
+  destinations: Destination[]; route: AppRoute; onClose: () => void; onNavigate: (route: AppRoute, cameraId?: number) => void;
 }) {
   const [query, setQuery] = useState('');
   const headingId = useId();
   const ref = useModalDialog(true, '[data-quick-search]');
+  const cameraId = searchId(query.replace(/^камера\s+/i, ''));
   const words = query.trim().toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
   const matches = destinations.filter(item => {
+    if (cameraId !== undefined) return item.route === 'cameras';
     const search = (item.label + ' ' + (keywords[item.route] ?? '')).toLocaleLowerCase('ru');
     return words.every(word => search.includes(word));
   });
@@ -51,18 +54,18 @@ export default function QuickNavigation({ destinations, route, onClose, onNaviga
       <h2 id={headingId}>Быстрый переход</h2>
       <Button variant="ghost" className="icon-button" aria-label="Закрыть поиск" onClick={onClose}><UiIcon name="x" /></Button>
     </div>
-    <form onSubmit={event => { event.preventDefault(); if (matches[0]) onNavigate(matches[0].route); }}>
+    <form onSubmit={event => { event.preventDefault(); if (matches[0]) onNavigate(matches[0].route, cameraId); }}>
       <label className="registry-search quick-navigation-search">
         <UiIcon name="search" />
-        <Input data-quick-search aria-label="Поиск по разделам" placeholder="Найти раздел ParkTrack" value={query}
+        <Input data-quick-search aria-label="Поиск по разделам" placeholder="Раздел или ID камеры" value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>
     </form>
     <div className="quick-navigation-results">
       {matches.length ? matches.map(item => <button key={item.route} data-quick-result type="button"
-        className="quick-navigation-result" onClick={() => onNavigate(item.route)}>
-        <UiIcon name={item.icon} /><span>{item.label}</span>
-        {item.route === route ? <small>Текущий раздел</small> : <UiIcon name="arrow-up-right" />}
+        className="quick-navigation-result" onClick={() => onNavigate(item.route, cameraId)}>
+        <UiIcon name={item.icon} /><span>{cameraId !== undefined ? 'Открыть камеру #' + cameraId : item.label}</span>
+        {cameraId === undefined && item.route === route ? <small>Текущий раздел</small> : <UiIcon name="arrow-up-right" />}
       </button>) : <p className="empty-state" role="status">Раздел не найден. Попробуйте другое название.</p>}
     </div>
     <p className="small quick-navigation-hint"><kbd>↑</kbd> <kbd>↓</kbd> выбор · <kbd>Enter</kbd> перейти · <kbd>Esc</kbd> закрыть</p>

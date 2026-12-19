@@ -227,7 +227,7 @@ test('sidebar resizing supports drag, cancellation, keyboard and persistent resp
   await checkLayout(page, info, { width: 390, height: 844 });
   await expect(handle).toBeHidden();
   await button(page, 'Открыть меню').click();
-  await expectWidth(300);
+  await expectWidth(320);
   await button(page, 'Закрыть меню').click();
   await checkLayout(page, info, { width: 1440, height: 900 });
   await expectWidth(384);
@@ -456,4 +456,25 @@ test('fullscreen camera and portrait detection previews fit and close in both or
   const compare = page.getByRole('dialog', { name: 'Полноэкранное сравнение изображений' });
   await compare.getByRole('button', { name: 'С разметкой' }).click();
   await verify(compare, compare.getByRole('img', { name: 'Изображение с разметкой' }));
+});
+
+test('mobile drawer overlays sticky recognition filters and opens nested analytics links', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await screens['analytics-detections'](page);
+  await page.locator('main').evaluate(main => { main.scrollTop = main.scrollHeight; });
+  await expect(page.locator('.shell-tabs')).toBeHidden();
+  await expect(page.locator('.shell-mobile-title')).toHaveText('Распознавания');
+  await button(page, 'Открыть меню').click();
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  await expect(nav.getByRole('link', { name: 'Распознавания' })).toHaveAttribute('aria-current', 'page');
+  expect(await page.locator('.list-controls').evaluate(filters => {
+    const bounds = filters.getBoundingClientRect();
+    return Boolean(document.elementFromPoint(85, bounds.top + 24)?.closest('#admin-sidebar'));
+  })).toBe(true);
+  await button(page, 'Аналитика').click();
+  await expect(nav.getByRole('link', { name: 'Распознавания' })).toBeHidden();
+  await button(page, 'Аналитика').click();
+  await nav.getByRole('link', { name: 'Занятость' }).click();
+  await expect(nav).toBeHidden();
+  await expect(page.locator('.shell-mobile-title')).toHaveText('Занятость');
 });

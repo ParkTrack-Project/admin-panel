@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useRef, useState } from 'react';
 import type { Camera } from '@/api/cameras';
 import type { ParkingZone } from '@/types';
@@ -21,7 +22,7 @@ type Props = {
 };
 
 export default function AnalyticsFiltersPanel({ filters, tab, cameras, zones, catalog, onChange, onRefresh }: Props) {
-  const cameraOptions = cameras.map(camera => ({ id: String(camera.camera_id), label: camera.title || `Камера #${camera.camera_id}` }));
+  const cameraOptions = cameras.map(camera => ({ id: String(camera.camera_id), label: (camera.title || 'Камера') + ' · #' + camera.camera_id }));
   const names = new Map(cameraOptions.map(camera => [camera.id, camera.label]));
   const zoneOptions = zones.map(zone => ({ id: String(zone.id), label: `Зона #${zone.id}`, hint: names.get(String(zone.camera_id)) || `Камера #${zone.camera_id}` }));
   const groups = [
@@ -86,7 +87,8 @@ function EntityPicker({ title, options, selected, loading, error, onChange }: {
   const [search, setSearch] = useState('');
   const input = useRef<HTMLDivElement>(null);
   const query = search.trim().toLocaleLowerCase('ru');
-  const matching = options.filter(option => `${option.id} ${option.label} ${option.hint ?? ''}`.toLocaleLowerCase('ru').includes(query));
+  const id = searchId(query);
+  const matching = options.filter(option => id !== undefined ? option.id === String(id) : `${option.id} ${option.label} ${option.hint ?? ''}`.toLocaleLowerCase('ru').includes(query));
   return <details className="analytics-filter-disclosure" onToggle={event => {
     const disclosure = event.currentTarget;
     if (disclosure.open) {

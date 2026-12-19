@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/store/useStore';
@@ -170,7 +171,7 @@ function YandexCamerasMap({
         const placemark = new ymaps.Placemark(
           yandexPoint(camera.latitude, camera.longitude),
           {
-            hintContent: camera.title,
+            hintContent: '#' + camera.camera_id + ' · ' + escapeHtml(camera.title),
             balloonContent: `
               <div class="yandex-map-balloon">
                 <div class="yandex-map-balloon-title">${escapeHtml(camera.title)}</div>
@@ -397,13 +398,15 @@ export default function CamerasPage() {
     setError(undefined);
     try {
       const preferred = requestedCamera.current;
+      const id = searchId(filters.q);
       const loaded = await api.listCameras({
-        q: preferred ? undefined : filters.q || undefined,
+        q: preferred || id !== undefined ? undefined : filters.q.trim() || undefined,
         is_active: preferred || filters.isActive === 'all' ? undefined : filters.isActive === 'active',
         partner_id: currentPartnerId
       }, controller.signal);
       if (controller.signal.aborted) return;
-      const list = coordinatesFilter && !preferred ? loaded.filter(camera => !cameraHasCoordinates(camera)) : loaded;
+      const list = preferred ? loaded : loaded.filter(camera =>
+        (id === undefined || camera.camera_id === id) && (!coordinatesFilter || !cameraHasCoordinates(camera)));
       requestedCamera.current = undefined;
       setCameras(list);
       if (preferred && !list.some(cam => cam.camera_id === preferred)) {
@@ -471,6 +474,8 @@ export default function CamerasPage() {
   }, [linkedZones]);
 
   const orderedCameras = useMemo(() => [...cameras].sort((a, b) => {
+    if (sort === 'id') return a.camera_id - b.camera_id;
+    if (sort === 'id-desc') return b.camera_id - a.camera_id;
     if (sort === 'freshness') return (lastObservation.get(b.camera_id) ?? 0) - (lastObservation.get(a.camera_id) ?? 0);
     if (sort === 'zones') return (linkedZones?.get(b.camera_id)?.length ?? 0) - (linkedZones?.get(a.camera_id)?.length ?? 0);
     return (sort === 'name-desc' ? -1 : 1) * a.title.localeCompare(b.title, 'ru', { numeric: true });
@@ -721,7 +726,7 @@ export default function CamerasPage() {
             <Input
               value={filters.q}
               aria-label="Поиск камер" onChange={e => setSearch(e.target.value)}
-              placeholder="Найти камеру"
+              placeholder="Название или ID камеры"
             />
           </label>
             <Select
@@ -755,6 +760,8 @@ export default function CamerasPage() {
             <Select aria-label="Сортировка камер" value={sort} onChange={event => { setSort(event.target.value); goPage(0); }}>
               <option value="name">По названию ↑</option>
               <option value="name-desc">По названию ↓</option>
+              <option value="id">По ID ↑</option>
+              <option value="id-desc">По ID ↓</option>
               <option value="freshness">Сначала свежие данные</option>
               <option value="zones">Сначала больше зон</option>
             </Select>
@@ -809,7 +816,7 @@ export default function CamerasPage() {
                     <th scope="row"><button type="button" className="camera-row-select"
                       data-camera-id={id}
                       onMouseEnter={() => setHoverId(id)} onMouseLeave={() => setHoverId(undefined)}
-                      onClick={() => void openCameraRow(id)}>{camera.title}</button>
+                      onClick={() => void openCameraRow(id)}>{camera.title}</button> <small className="small">#{id}</small>
                       {!cameraHasCoordinates(camera) && <small className="camera-coordinate-hint">Без координат</small>}</th>
                     {!hidden.includes('Статус') && <td><StatusPill tone={inactive ? 'neutral' : stale ? 'warning' : 'success'}>{inactive ? 'Отключена' : stale ? 'Данные устарели' : 'Включена'}</StatusPill></td>}
                     {!hidden.includes('Данные зон') && <td>{timestamp === undefined ? '—' : formatCameraDate(new Date(timestamp).toISOString())}</td>}
@@ -831,7 +838,7 @@ export default function CamerasPage() {
                   <button type="button" className="camera-row-select camera-map-list-select" data-camera-id={id} aria-pressed={id === selectedId}
                     onMouseEnter={() => setHoverId(id)} onMouseLeave={() => setHoverId(undefined)} onClick={() => void openCameraRow(id)}>
                     <strong>{camera.title}</strong>
-                    <span className="small">{linkedZones ? 'Зон: ' + (linkedZones.get(id)?.length ?? 0) : 'Зоны: —'}{!cameraHasCoordinates(camera) ? ' · Без координат' : ''}</span>
+                    <span className="small">#{id} · {linkedZones ? 'Зон: ' + (linkedZones.get(id)?.length ?? 0) : 'Зоны: —'}{!cameraHasCoordinates(camera) ? ' · Без координат' : ''}</span>
                   </button>
                   <StatusPill tone={camera.is_active === false ? 'neutral' : 'success'}>{camera.is_active === false ? 'Откл.' : 'Вкл.'}</StatusPill>
                 </div>;

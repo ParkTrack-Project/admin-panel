@@ -1,3 +1,4 @@
+import { analyticsTab } from './screens';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, button, openFixture, openLabeler, openReview, waitForRoute, settleLayout } from './fixtures';
 import { scanAccessibility } from './baseline-metrics';
@@ -255,11 +256,13 @@ test('artifact and analytics disclosures respond to Escape and preserve labels',
   await page.keyboard.press('Enter');
   const search = cameras.getByRole('searchbox');
   await expect(search).toBeFocused();
-  await cameras.getByRole('checkbox', { name: 'Камера 1', exact: true }).check();
+  await search.fill('ID 1');
+  await expect(cameras.getByRole('checkbox')).toHaveCount(1);
+  await cameras.getByRole('checkbox', { name: 'Камера 1 · #1', exact: true }).check();
   await page.keyboard.press('Escape');
   await expect(cameraSummary).toBeFocused();
   await expect(cameras).not.toHaveAttribute('open', '');
-  await expect(button(page, 'Убрать фильтр Камера 1')).toBeVisible();
+  await expect(button(page, 'Убрать фильтр Камера 1 · #1')).toBeVisible();
   const parameters = filters.locator('details.analytics-filter-disclosure').last();
   await parameters.locator('summary').focus();
   await page.keyboard.press('Enter');
@@ -402,8 +405,7 @@ test('legacy fullscreen closes correctly when Chromium grants the native fullscr
 
 test('recognition, health, and feedback data expose column headings and keyboard row actions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openFixture(page, 'analytics');
-  await page.getByRole('tab', { name: 'Инфраструктура' }).click();
+  await analyticsTab(page, 'Инфраструктура');
   const health = page.getByRole('table', { name: 'Состояние зон' });
   await expect(health.getByRole('columnheader')).toHaveCount(12);
   const zone = health.getByRole('button', { name: 'Зона #1 — открыть аналитику' });
@@ -411,22 +413,22 @@ test('recognition, health, and feedback data expose column headings and keyboard
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Аналитика зоны #1' })).toBeVisible();
 
-  await openFixture(page, 'analytics');
-  await page.getByRole('tab', { name: 'Распознавания' }).click();
-  await page.getByRole('combobox', { name: 'Камера для просмотра распознаваний' }).selectOption('1');
-  const detections = page.getByRole('table', { name: 'Распознавания', exact: true });
-  await expect(detections.getByRole('columnheader')).toHaveCount(10);
-  const scroller = page.getByRole('region', { name: 'Таблица распознаваний' });
-  await scroller.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
-  const checkbox = detections.getByRole('checkbox', { name: 'Выбрать распознавание #1000 для действий' });
+  await analyticsTab(page, 'Распознавания');
+  const detections = page.getByRole('region', { name: 'Список распознаваний' });
+  await expect(detections).toBeVisible();
+  const checkbox = detections.getByRole('checkbox').first();
   await checkbox.focus();
   await page.keyboard.press('Space');
   await expect(checkbox).toBeChecked();
-  const detail = detections.getByRole('button', { name: 'Открыть детали распознавания #1000' });
+  await expect(detections.getByText('Выбрано · 1')).toBeVisible();
+  await page.locator('#rows-per-page').selectOption('100');
+  await button(page, 'Далее').click();
+  const detail = detections.getByRole('button', { name: /#1000/ });
   await detail.focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Результат' })).toBeVisible();
+  await button(page, 'Параметры').press('Enter');
+  await button(page, 'Подробности и история оценок').press('Enter');
   await expect(page.getByRole('heading', { name: 'Распознавание #1000' })).toBeVisible();
   const feedback = page.getByRole('table', { name: 'История оценок качества' });
   await expect(feedback.getByRole('columnheader')).toHaveCount(7);

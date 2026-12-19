@@ -12,7 +12,9 @@ import { confirmPendingChanges, setConfirmedHash } from '@/router/pendingChanges
 import { routeHref, routeQuery, useHashLocation, type AppRoute } from '@/router/routes';
 import { formatGlobalRole } from '@/utils/accessLabels';
 import { keepTabFocus, tabbableElements } from '@/utils/focus';
-import { PartnerNamesContext, ShellPageInfoContext, type ShellPageInfo } from './shellPageInfo';
+import './navigation.css';
+import { analyticsTabs, analyticsDashboardHref, readAnalyticsState } from '@/router/analyticsViewState';
+import { HeaderActionsContext, HeaderTabsContext, PartnerNamesContext, ShellPageInfoContext, type ShellPageInfo } from './shellPageInfo';
 import QuickNavigation from './QuickNavigation';
 import SidebarResizeHandle from './SidebarResizeHandle';
 
@@ -41,6 +43,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   const [labelerExpanded, setLabelerExpanded] = useState(false);
   const sidebarCollapsed = route === 'labeler' ? !labelerExpanded : collapsed;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [tabsHost, setTabsHost] = useState<HTMLDivElement | null>(null);
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
+  const [analyticsOpen, setAnalyticsOpen] = useState(true);
   const [quickNavigationOpen, setQuickNavigationOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [partners, setPartners] = useState<PartnerResponse[]>([]);
@@ -73,6 +78,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
   const roleLabel = formatGlobalRole(session.user?.global_role);
   const detail = info.detail || (route === 'analytics' ? analyticsBreadcrumb(hash) : undefined);
   const title = routeLabel(route);
+  const analytics = readAnalyticsState(route === 'analytics' ? routeQuery(hash) : new URLSearchParams());
+  const analyticsDashboard = route === 'analytics' && !detail;
+  const mobileTitle = analyticsDashboard ? analyticsTabs.find(([key]) => key === analytics.tab)?.[1] : detail || title;
   const activeSection = route === 'labeler' ? (routeQuery(hash).has('zoneId') ? 'zones' : 'cameras') : route;
   const visibleNavigation = navigationGroups.map(group => ({ ...group, items: group.items.filter(item => canAccessRoute(item.route, session)) }))
     .filter(group => group.items.length > 0);
@@ -101,7 +109,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (!mobileOpen) return;
     const narrow = window.matchMedia('(max-width: 760px)');
     if (!narrow.matches) { setMobileOpen(false); return; }
-    const background = [main.current, skipLink.current, breadcrumb.current, headerActions.current];
+    const background = [main.current, skipLink.current, mobileToggle.current, breadcrumb.current, headerActions.current];
     const previous = background.map(element => ({ element, inert: element?.inert ?? false }));
     for (const element of background) if (element) element.inert = true;
     (sidebar.current?.querySelector<HTMLElement>('a[aria-current="page"]') ?? sidebar.current?.querySelector('a'))?.focus();
@@ -117,7 +125,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
 
   function closeMobileMenu() {
     setMobileOpen(false);
-    mobileToggle.current?.focus();
+    requestAnimationFrame(() => mobileToggle.current?.focus());
   }
 
   useEffect(() => {
@@ -150,13 +158,13 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     writePreference('sidebar', collapsed ? 'expanded' : 'collapsed');
   }
 
-  async function openDestination(destination: AppRoute, focusContent: boolean) {
-    if (destination === route && info.onBack) {
+  async function openDestination(destination: AppRoute, focusContent: boolean, cameraId?: number) {
+    if (cameraId === undefined && destination === route && info.onBack) {
       setMobileOpen(false);
       await info.onBack();
       return;
     }
-    const href = routeHref(destination);
+    const href = routeHref(destination, cameraId === undefined ? undefined : { cameraId: String(cameraId) });
     if (window.location.hash !== href && !await confirmPendingChanges()) return;
     setMobileOpen(false);
     setConfirmedHash(href);
@@ -176,9 +184,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     if (route === 'labeler') setConfirmedHash(routeHref('cameras'));
   }
 
-  function jumpTo(destination: AppRoute) {
+  function jumpTo(destination: AppRoute, cameraId?: number) {
     setQuickNavigationOpen(false);
-    void openDestination(destination, true);
+    void openDestination(destination, true, cameraId);
   }
 
   async function signOut() {
@@ -197,6 +205,18 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
     }
   }
 
+  const partnerSwitch = (isAdmin || partnerOptions.size > 0) && (
+    <label className="admin-partner-switch">
+      <UiIcon name="layers" />
+      <Select value={currentPartnerId ?? 'all'} aria-label="Организация"
+        onChange={event => void changePartner(event.target.value)}>
+        {isAdmin && <option value="all">Все организации</option>}
+        {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name} · #{id}</option>)}
+      </Select>
+      <UiIcon name="chevron-down" />
+    </label>
+  );
+
   return (
     <div
       className="admin-app"
@@ -209,7 +229,7 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           event.stopPropagation();
           closeMobileMenu();
         } else if (event.key === 'Tab' && sidebar.current && mobileToggle.current) {
-          keepTabFocus(event, [mobileToggle.current, ...tabbableElements(sidebar.current)]);
+          keepTabFocus(event, tabbableElements(sidebar.current));
         }
       }}
     >
@@ -228,10 +248,11 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           </button>
           <button ref={mobileToggle} type="button" className="shell-icon-button shell-mobile-toggle"
             aria-controls="admin-sidebar" aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'}
+            aria-label="Открыть меню"
             onClick={() => setMobileOpen(!mobileOpen)}>
             <UiIcon name="menu" />
           </button>
+          <strong className="shell-mobile-title">{mobileTitle}</strong>
           <div className="admin-breadcrumb" ref={breadcrumb}>
             {detail ? (
               <>
@@ -243,21 +264,14 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
             {info.count !== undefined && <span className="admin-route-count"><span className="visually-hidden">Записей: </span>{info.count}</span>}
           </div>
         </div>
+        {route === 'analytics' && <div className="shell-tabs" ref={setTabsHost} />}
         <div className="admin-header-actions" ref={headerActions}>
           <button type="button" className="shell-search-button" title="Быстрый переход по разделам" aria-keyshortcuts="Control+K Meta+K"
             aria-haspopup="dialog" onClick={() => setQuickNavigationOpen(true)}>
             <UiIcon name="search" /><span className="shell-search-label">Поиск</span>{' '}<kbd>Ctrl K</kbd>
           </button>
-          {(isAdmin || partnerOptions.size > 0) && (
-            <label className="admin-partner-switch">
-              <span>Организация</span>
-              <Select value={currentPartnerId ?? 'all'} aria-label="Организация"
-                onChange={event => void changePartner(event.target.value)}>
-                {isAdmin && <option value="all">Все организации</option>}
-                {[...partnerOptions].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-              </Select>
-            </label>
-          )}
+          <div className="shell-mobile-actions" ref={setActionsHost} />
+          {!mobileOpen && partnerSwitch}
           <button type="button" className="shell-icon-button shell-theme-toggle"
             aria-label={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'}
             title={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'} onClick={toggleTheme}>
@@ -269,6 +283,9 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       {mobileOpen && <button className="admin-mobile-backdrop" type="button" tabIndex={-1}
         aria-label="Закрыть меню вне панели" onClick={closeMobileMenu} />}
       <aside className="admin-sidebar" id="admin-sidebar" ref={sidebar}>
+        {mobileOpen && <button type="button" className="drawer-close" aria-label="Закрыть меню" onClick={closeMobileMenu}>
+          <UiIcon name="x" />
+        </button>}
         <a className="brand-block" href={routeHref('dashboard')} aria-label="ParkTrack — обзор"
           onClick={event => void followNavigation(event, 'dashboard')}>
           <img className="brand-mark" src="/parktrack.png" alt="" width="32" height="32" />
@@ -278,7 +295,24 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
           {visibleNavigation.map(group => (
               <div className="admin-nav-group" key={group.label}>
                 <div className="admin-nav-heading">{group.label}</div>
-                {group.items.map(item => (
+                {group.items.map(item => mobileOpen && item.route === 'analytics' ? (
+                  <div key={item.route}>
+                    <button type="button" className="admin-nav-item drawer-analytics" aria-expanded={analyticsOpen}
+                      aria-controls="analytics-subsections" onClick={() => setAnalyticsOpen(!analyticsOpen)}>
+                      <UiIcon name={item.icon} /><span>{item.label}</span>
+                      <UiIcon name={analyticsOpen ? 'chevron-down' : 'chevron-right'} />
+                    </button>
+                    <div id="analytics-subsections" className="drawer-subsections" hidden={!analyticsOpen}>
+                      {analyticsTabs.map(([key, label]) => <a key={key} className="admin-nav-item"
+                        aria-current={analyticsDashboard && analytics.tab === key ? 'page' : undefined}
+                        href={analyticsDashboardHref(key, analytics.filters)}
+                        onClick={event => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          closeMobileMenu();
+                        }}>{label}</a>)}
+                    </div>
+                  </div>
+                ) : (
                   <a
                     className="admin-nav-item" key={item.route} href={routeHref(item.route)}
                     data-label={item.label} aria-label={item.label} title={sidebarCollapsed ? item.label : undefined}
@@ -291,7 +325,11 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
                 ))}
               </div>
             ))}
+          {mobileOpen && partnerSwitch}
         </nav>
+        {mobileOpen && <button type="button" className="admin-nav-item drawer-theme" onClick={toggleTheme}>
+          <UiIcon name={theme === 'light' ? 'moon' : 'sun'} />Сменить тему
+        </button>}
         <div className="admin-profile admin-profile-direct">
           <a className="admin-profile-link" href={routeHref('profile')} title={username} onClick={event => void followNavigation(event, 'profile')}>
             <span className="visually-hidden">Мой профиль — </span>
@@ -309,13 +347,17 @@ export default function AdminShell({ route, children, theme, toggleTheme }: {
       <main id="admin-main" ref={main} tabIndex={-1} className={'admin-content admin-content-' + route}
         key={(session.user?.user_id ?? '') + ':' + (currentPartnerId ?? 'all')}>
         <PartnerNamesContext.Provider value={partnerNameById}>
-          <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>
+          <HeaderTabsContext.Provider value={tabsHost}>
+            <HeaderActionsContext.Provider value={actionsHost}>
+              <ShellPageInfoContext.Provider value={setInfo}>{children}</ShellPageInfoContext.Provider>
+            </HeaderActionsContext.Provider>
+          </HeaderTabsContext.Provider>
         </PartnerNamesContext.Provider>
       </main>
       {quickNavigationOpen && <QuickNavigation route={activeSection}
         destinations={[...visibleNavigation.flatMap(group => group.items),
           { route: 'profile', label: 'Профиль', icon: 'users' }]}
-        onClose={() => setQuickNavigationOpen(false)} onNavigate={destination => void jumpTo(destination)} />}
+        onClose={() => setQuickNavigationOpen(false)} onNavigate={jumpTo} />}
     </div>
   );
 }

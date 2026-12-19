@@ -1,3 +1,4 @@
+import { searchId } from '@/searchId';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { camerasApi, type Camera } from '@/api/cameras';
 import { listAllZones, zonesApi } from '@/api/zones';
@@ -61,7 +62,7 @@ function zoneFacts(zone: ParkingZone, now: number) {
 
 function searchRank(zone: ParkingZone, cameraName: string, query: string) {
   if (!query) return 0;
-  const id = query.replace(/^#\s*/, '');
+  const id = String(searchId(query) ?? query);
   if (String(zone.id) === id) return 0;
   if (String(zone.camera_id) === id) return 1;
   if (cameraName.toLocaleLowerCase('ru-RU').includes(query)) return 2;
@@ -244,7 +245,7 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
       <div className="registry-toolbar zone-toolbar">
         <label className="registry-search">
           <UiIcon name="search" />
-          <Input type="search" aria-label="Найти зону или камеру" placeholder="Найти зону или камеру" value={search}
+          <Input type="search" aria-label="Найти зону или камеру" placeholder="Зона или камера по ID, названию" value={search}
             onChange={event => { setSearch(event.target.value); resetPageAndSelection(); }} />
         </label>
         <div className="zone-filters" role="group" aria-label="Фильтры зон">
@@ -283,8 +284,8 @@ export default function ZonesRegistry({ query }: { query: URLSearchParams }) {
           </details>
           <Select aria-label="Сортировка" value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
             <option value="relevance">По релевантности</option>
-            <option value="zone-asc">По названию ↑</option>
-            <option value="zone-desc">По названию ↓</option>
+            <option value="zone-asc">По ID зоны ↑</option>
+            <option value="zone-desc">По ID зоны ↓</option>
             <option value="camera">По названию камеры</option>
           </Select>
         </div>

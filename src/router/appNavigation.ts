@@ -7,22 +7,22 @@ type NavigationItem = { route: AppRoute; label: string; icon: IconName };
 
 export const navigationGroups: { label: string; items: NavigationItem[] }[] = [
   {
-    label: 'Рабочее пространство',
+    label: 'Рабочая область',
     items: [
-      { route: 'dashboard', label: 'Обзор', icon: 'layout-dashboard' },
+      { route: 'dashboard', label: 'Обзор', icon: 'layout-grid' },
       { route: 'cameras', label: 'Камеры', icon: 'video' },
-      { route: 'zones', label: 'Парковки', icon: 'panels-top-left' },
-      { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-combined' },
-      { route: 'detection-lists', label: 'Мои списки', icon: 'list' }
+      { route: 'zones', label: 'Парковки', icon: 'map-pin' },
+      { route: 'analytics', label: 'Аналитика', icon: 'chart-no-axes-column' },
+      { route: 'detection-lists', label: 'Мои списки', icon: 'bookmark' }
     ]
   },
   {
     label: 'Управление',
     items: [
       { route: 'sources', label: 'Источники', icon: 'database' },
-      { route: 'quality', label: 'Качество', icon: 'message-square-check' },
+      { route: 'quality', label: 'Качество', icon: 'circle-check' },
       { route: 'users', label: 'Пользователи', icon: 'users' },
-      { route: 'partners', label: 'Организации', icon: 'building' }
+      { route: 'partners', label: 'Организации', icon: 'layers' }
     ]
   }
 ];

@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
+const searchModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(`${__dirname}/../src/searchId.ts`, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText, searchModule);
 
 // Run the actual component's effects against a small Yandex Maps double.
 // No network, browser session or Maps API key is needed for viewport regressions.
@@ -39,6 +43,7 @@ function setup() {
   const exports = {};
   const context = {
     exports,
+    searchId: searchModule.exports.searchId,
     React: { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }) },
     useRef: value => {
       const index = cursor++;
@@ -138,10 +143,13 @@ test('search matches camera name without case sensitivity, ID and empty results'
   tree = state.render({ cameras });
   assert.equal(cameraButtons(tree).length, 1);
   assert.equal(cameraButtons(tree)[0].children[0].children[0], 'Невский');
-  search.props.onChange({ target: { value: '#2' } });
-  tree = state.render({ cameras });
-  assert.equal(cameraButtons(tree).length, 1);
-  assert.equal(cameraButtons(tree)[0].children[0].children[0], 'Петроградская');
+  const catalog = [...cameras, { ...cameras[0], camera_id: 27, title: 'Въезд 2' }];
+  for (const value of ['2', '#2', 'ID 2', '№ 2']) {
+    search.props.onChange({ target: { value } });
+    tree = state.render({ cameras: catalog });
+    assert.equal(cameraButtons(tree).length, 1);
+    assert.equal(cameraButtons(tree)[0].children[0].children[0], 'Петроградская');
+  }
   search.props.onChange({ target: { value: 'Несуществующая' } });
   tree = state.render({ cameras });
   assert.equal(cameraButtons(tree).length, 0);
